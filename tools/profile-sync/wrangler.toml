@@ -9,7 +9,7 @@ workers_dev = true
 [[d1_databases]]
 binding = "DB"
 database_name = "hank-sync"
-database_id = "" # yours, from: npx wrangler d1 create hank-sync
+database_id = "7811a703-1070-4dea-87e9-5dcc51126b36"
 
 # Each address can sync 60 times a minute, each account 30 times (a device syncs once a minute at most,
 # and a few times in a row at most when a lot changes)

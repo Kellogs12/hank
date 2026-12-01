@@ -10069,8 +10069,8 @@
   // only, which checks it with Stremio and never keeps it. The parental PIN stays on each device.
   // ---------------------------------------------------------------------------
 
-  // Hank's own sync server (tools/profile-sync): empty until it is deployed, and nothing is sent meanwhile
-  const SYNC_ENDPOINT = "";
+  // Hank's own sync server (tools/profile-sync); empty turns viewer sync off
+  const SYNC_ENDPOINT = "https://hank-sync.keeganlabutte77.workers.dev/sync";
   const SYNCED = /^(viewers|libraryOwners|kidsAllow|(homeLayout|hidden|cwDismissed|progress):[\w-]{1,40})$/;
   const SYNC_MAX_VALUE = 100 * 1024;
 
@@ -11440,8 +11440,8 @@
 
   // Reports go to dx.bi's relay (tools/report-relay, a Cloudflare Worker), which checks them and posts
   // them to a private Discord channel. The channel's webhook is the relay's secret, not in this code.
-  // Hank's own report relay (tools/report-relay): empty until it is deployed ("Reporting isn't set up")
-  const REPORT_ENDPOINT = "";
+  // Hank's own report relay (tools/report-relay); empty turns Report a problem off
+  const REPORT_ENDPOINT = "https://hank-reports.keeganlabutte77.workers.dev/report";
 
   function redact(text) {
     return String(text == null ? "" : text)
