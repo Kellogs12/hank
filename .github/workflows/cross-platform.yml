@@ -59,6 +59,7 @@ jobs:
           node tools/sync-older-service-test.mjs
           node tools/profile-sync/test.mjs
           node tools/report-relay/test.mjs
+          node tools/plugin-signature-test.mjs
 
       - name: Check watch party roles
         run: node tools/party-roles-test.mjs

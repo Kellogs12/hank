@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.util.Base64
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.FileProvider
@@ -12,6 +13,9 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
 import java.io.File
+import java.security.KeyFactory
+import java.security.Signature
+import java.security.spec.X509EncodedKeySpec
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
@@ -33,6 +37,9 @@ object Updates {
     // each app updates to its own: hank-tv.apk or hank-mobile.apk
     private const val APK_ASSET = BuildConfig.APK_NAME
     private const val UPDATED_PLUGIN = "dxbi.plugin.js"
+    // The update runs with the bridge's access, so it must be signed with the release key (tools/sign-plugin.mjs);
+    // a build without the public key (tv/plugin-signing.pub) only gets plugin updates with the app
+    private const val PLUGIN_KEY = BuildConfig.PLUGIN_PUBLIC_KEY
 
     private val http by lazy {
         OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).build()
@@ -59,10 +66,10 @@ object Updates {
         .replace(Regex("""(\n  function anime4kShaders\(\) \{\n    return )\{[^\n]*"""), "$1{};")
 
     fun checkPlugin(context: Context) = thread(name = "dxbi-plugin-update") {
-        if (!ENABLED) return@thread
+        if (!ENABLED || PLUGIN_KEY.isEmpty()) return@thread
         try {
             val text = get(PLUGIN_URL) ?: return@thread
-            if (!text.contains("@name Hank")) return@thread
+            if (!text.contains("@name Hank") || !signed(text, get("$PLUGIN_URL.sig"))) return@thread
             if (isNewer(version(text), version(pluginSource(context)))) {
                 // Written next to it and swapped in whole: a half-written copy (power cut, app closed)
                 // would otherwise keep its new version number and be loaded, and never fetched again
@@ -233,6 +240,16 @@ object Updates {
         if (!partial.renameTo(apk)) return "the update couldn't be saved"
         return null
     }
+
+    /** An ECDSA P-256 signature (base64 DER) over the plugin's bytes, checked against the built-in key */
+    private fun signed(text: String, signature: String?): Boolean = try {
+        val key = KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(Base64.decode(PLUGIN_KEY, Base64.DEFAULT)))
+        signature != null && Signature.getInstance("SHA256withECDSA").run {
+            initVerify(key)
+            update(text.toByteArray(Charsets.UTF_8))
+            verify(Base64.decode(signature.trim(), Base64.DEFAULT))
+        }
+    } catch (_: Exception) { false }
 
     private fun get(url: String): String? =
         http.newCall(Request.Builder().url(url).header("User-Agent", "dxbi-tv").build()).execute().use { r ->

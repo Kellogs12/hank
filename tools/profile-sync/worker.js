@@ -118,7 +118,8 @@ export default {
     // What the account has: the most recent of each key wins, and it all has to fit in its share
     const stored = await env.DB.prepare("SELECT k, t, LENGTH(v) AS l FROM entries WHERE account = ?").bind(account).all();
     const have = new Map((stored.results || []).map((r) => [r.k, r]));
-    let size = (stored.results || []).reduce((n, r) => n + r.l, 0);
+    const storedSize = (stored.results || []).reduce((n, r) => n + r.l, 0);
+    let size = storedSize;
     const writes = [];
     const written = new Set();
     for (const e of entries) {
@@ -128,7 +129,8 @@ export default {
       writes.push(e);
       written.add(e.k);
     }
-    if (size > MAX_ACCOUNT) return reply(request, 413, { error: "These profiles are too big to sync." });
+    // Only growing past the limit is refused: an account already over it (two devices at once) can still read and shrink
+    if (size > MAX_ACCOUNT && size > storedSize) return reply(request, 413, { error: "These profiles are too big to sync." });
     if (writes.length) {
       const upsert = env.DB.prepare(
         "INSERT INTO entries (account, k, t, v, s) VALUES (?, ?, ?, ?, ?) ON CONFLICT (account, k) DO UPDATE SET t = excluded.t, v = excluded.v, s = excluded.s WHERE excluded.t > entries.t"

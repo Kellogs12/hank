@@ -10424,14 +10424,17 @@
       this.save(v);
       return viewer;
     },
-    remove(id) {
+    async remove(id, pin) {
+      // removing the kids profile you're on would leave it for someone else's
+      if (id === this.list().current && !(await this.kidsMayLeave("Removing this viewer needs the parental PIN.", pin))) return false;
       const v = this.list();
-      if (v.list.length < 2) return;
+      if (v.list.length < 2) return false;
       viewerLibrary.forget(id);
       v.list = v.list.filter((x) => x.id !== id);
       if (v.current === id) v.current = v.list[0].id;
       v.removed = [...(v.removed || []), id].slice(-50); // so another device doesn't bring them back
       this.save(v);
+      return true;
     },
     rename(id, name) {
       const v = this.list();
@@ -10439,9 +10442,14 @@
       if (viewer && name.trim()) viewer.name = name.trim().slice(0, 20);
       this.save(v);
     },
-    select(id) {
+    // Leaving a kids profile needs the parental PIN, whichever screen asks (the phone passes the PIN it asked for)
+    async kidsMayLeave(why, pin) {
+      return !this.current().kids || await parentPin.check(why, pin);
+    },
+    async select(id, pin) {
+      if (!this.list().list.some((x) => x.id === id)) return false;
+      if (id !== this.list().current && !(await this.kidsMayLeave(`Switching away from ${this.current().name} needs the parental PIN.`, pin))) return false;
       const v = this.list();
-      if (!v.list.some((x) => x.id === id)) return;
       stats.flush();
       v.current = id;
       this.save(v);
@@ -10454,6 +10462,7 @@
       hero.reset();
       restrict.apply();
       viewerLibrary.switched();
+      return true;
     },
     setKids(id, age) {
       const v = this.list();
@@ -10959,7 +10968,7 @@
         if (del) {
           // two clicks, so a viewer (and their stats) is never removed by accident
           if (this.confirming === id) {
-            viewers.remove(id);
+            if ((await viewers.remove(id)) === false) return;
             store.set(`stats:${id}`, null);
             store.set(`playback:${id}`, null);
             store.set(`hidden:${id}`, null);
@@ -10990,10 +10999,7 @@
       }
       const tile = e.target.closest("[data-viewer]");
       if (tile && !this.managing) {
-        // leaving a kids profile for another needs the PIN
-        const from = viewers.current();
-        if (from.kids && tile.dataset.viewer !== from.id && !(await parentPin.check(`Switching away from ${from.name} needs the parental PIN.`))) return;
-        viewers.select(tile.dataset.viewer);
+        if (!(await viewers.select(tile.dataset.viewer))) return;
         this.close();
       }
     },
@@ -11272,9 +11278,10 @@
       const route = currentRoute();
       const block = document.querySelector(".dxe-kids-block");
       const limit = this.kidsAge();
-      if (!limit || this.unlocked) { if (block) block.remove(); return; }
+      if (!limit) { if (block) block.remove(); return; }
       if (route === "settings" || route === "addons") {
         if (block) block.remove();
+        if (this.unlocked) return;
         navigate("/");
         if (await parentPin.check("Settings and Addons need the parental PIN.")) {
           this.unlocked = true;
@@ -11282,6 +11289,8 @@
         }
         return;
       }
+      // the PIN opened Settings and Addons only: anywhere else, kids rules apply and the next visit asks again
+      this.unlocked = false;
       const t = this.titleOnScreen();
       if (!t) { if (block) block.remove(); return; }
       const ok = await this.decide(t.type, t.id);
@@ -11418,9 +11427,10 @@
       return true;
     },
     // true when there's no PIN, or the right one is given
-    async check(why) {
+    async check(why, given) {
       const saved = store.get("parentPin", null);
       if (!saved) return true;
+      if (typeof given === "string") return (await this.hash(given.replace(/\s/g, ""))) === saved;
       const prompt = window.StremioEnhancedAPI && window.StremioEnhancedAPI.showPrompt;
       if (typeof prompt !== "function") return false;
       const pin = await prompt("dxbi-viewer", "Parental PIN", why || "Enter the parental PIN.", "");

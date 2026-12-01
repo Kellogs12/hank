@@ -2,6 +2,7 @@ package com.notdxbi.dxbi.tv.phone.ui
 
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -144,13 +145,21 @@ fun ProfileScreen(
 private fun WhoIsWatching(stremio: Stremio, viewers: List<Viewer>, current: Viewer?) {
     var adding by rememberSaveable { mutableStateOf(false) }
     var removing by remember { mutableStateOf<Viewer?>(null) }
-    if (adding) AddViewerDialog(onAdd = { stremio.addViewer(it); adding = false }, onClose = { adding = false })
+    // On a kids profile, leaving it asks for the parental PIN first (Hank checks it; with no PIN set, anything passes)
+    val context = LocalContext.current
+    var pinFor by remember { mutableStateOf<((String?) -> Unit)?>(null) }
+    val wrongPin = { Toast.makeText(context, "That isn't the parental PIN.", Toast.LENGTH_SHORT).show() }
+    fun withPin(action: (String?) -> Unit) {
+        if (current?.kids == true) pinFor = action else action(null)
+    }
+    pinFor?.let { action -> PinDialog(onPin = { action(it); pinFor = null }, onClose = { pinFor = null }) }
+    if (adding) AddViewerDialog(onAdd = { name -> withPin { stremio.addViewer(name, it, wrongPin) }; adding = false }, onClose = { adding = false })
     removing?.let { v ->
         AlertDialog(
             onDismissRequest = { removing = null },
             title = { Text("Remove ${v.name}?") },
             text = { Text("Their list, progress and stats on Hank go too. Titles in your Stremio library stay.", color = Dx.Muted) },
-            confirmButton = { TextButton(onClick = { stremio.removeViewer(v.id); removing = null }) { Text("Remove") } },
+            confirmButton = { TextButton(onClick = { withPin { stremio.removeViewer(v.id, it, wrongPin) }; removing = null }) { Text("Remove") } },
             dismissButton = { TextButton(onClick = { removing = null }) { Text("Cancel") } },
         )
     }
@@ -162,7 +171,7 @@ private fun WhoIsWatching(stremio: Stremio, viewers: List<Viewer>, current: View
                 Column(
                     Modifier.width(64.dp).clip(RoundedCornerShape(10.dp)).combinedClickable(
                         onClickLabel = "Switch to ${v.name}",
-                        onClick = { if (!on) stremio.chooseViewer(v.id) },
+                        onClick = { if (!on) withPin { stremio.chooseViewer(v.id, it, wrongPin) } },
                         onLongClickLabel = "Remove ${v.name}",
                         onLongClick = { if (viewers.size > 1) removing = v },
                     ).padding(vertical = 4.dp),
@@ -186,6 +195,21 @@ private fun WhoIsWatching(stremio: Stremio, viewers: List<Viewer>, current: View
             }
         }
     }
+}
+
+@Composable
+private fun PinDialog(onPin: (String) -> Unit, onClose: () -> Unit) {
+    var pin by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("Parental PIN") },
+        text = {
+            OutlinedTextField(value = pin, onValueChange = { pin = it.filter(Char::isDigit).take(8) }, singleLine = true, label = { Text("PIN") },
+                visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword))
+        },
+        confirmButton = { TextButton(onClick = { onPin(pin) }) { Text("OK") } },
+        dismissButton = { TextButton(onClick = onClose) { Text("Cancel") } },
+    )
 }
 
 @Composable

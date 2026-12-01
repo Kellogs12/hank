@@ -424,21 +424,22 @@ class Stremio(context: Context, val engine: Engine, private val scope: Coroutine
         refreshExtras()
     }
 
-    fun chooseViewer(id: String) = scope.launch {
-        dx("viewers.select", id)
+    /** [pin]: the parental PIN when leaving a kids profile; [refused] runs when Hank says no */
+    fun chooseViewer(id: String, pin: String? = null, refused: () -> Unit = {}) = scope.launch {
+        if (dx("viewers.select", id, pin) == false) refused()
         refreshExtras()
     }
 
     /** A new viewer (their own library, progress and stats), who's then watching */
-    fun addViewer(name: String) = scope.launch {
+    fun addViewer(name: String, pin: String? = null, refused: () -> Unit = {}) = scope.launch {
         val added = dx("viewers.add", name.trim().take(20)) as? JSONObject
-        added?.optString("id")?.takeIf { it.isNotEmpty() }?.let { dx("viewers.select", it) }
+        added?.optString("id")?.takeIf { it.isNotEmpty() }?.let { if (dx("viewers.select", it, pin) == false) refused() }
         refreshExtras()
     }
 
     /** (never the last one: dx.bi always has someone watching) */
-    fun removeViewer(id: String) = scope.launch {
-        dx("viewers.remove", id)
+    fun removeViewer(id: String, pin: String? = null, refused: () -> Unit = {}) = scope.launch {
+        if (dx("viewers.remove", id, pin) == false) refused()
         refreshExtras()
     }
 }

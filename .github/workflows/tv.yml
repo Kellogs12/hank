@@ -75,3 +75,15 @@ jobs:
         run: gh release upload "${{ github.event.release.tag_name }}" hank-tv.apk hank-mobile.apk --clobber
         env:
           GH_TOKEN: ${{ github.token }}
+
+      # The plugin the apps update to between releases, with its signature (tools/sign-plugin.mjs)
+      - name: Attach the signed plugin
+        if: env.HAS_KEY == 'true' && github.event_name == 'release'
+        working-directory: .
+        run: |
+          if [ -z "$HANK_PLUGIN_KEY" ]; then echo "::warning::HANK_PLUGIN_KEY isn't set: apps get plugin updates only with app releases"; exit 0; fi
+          node tools/sign-plugin.mjs dxbi.plugin.js
+          gh release upload "${{ github.event.release.tag_name }}" dxbi.plugin.js dxbi.plugin.js.sig --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HANK_PLUGIN_KEY: ${{ secrets.HANK_PLUGIN_KEY }}

@@ -21,6 +21,8 @@ fun signingValue(key: String, env: String): String? = keystoreProps.getProperty(
 // Where the app looks for its updates: the repository it was built from (GitHub Actions says which), so
 // a fork's TVs follow the fork's own releases rather than being offered builds signed with another key
 val updateRepo = System.getenv("DXBI_UPDATE_REPO") ?: System.getenv("GITHUB_REPOSITORY") ?: "Kellogs12/hank"
+// The key plugin updates must be signed with (tools/sign-plugin.mjs); without it, no plugin updates between releases
+val pluginPublicKey = rootProject.file("plugin-signing.pub").takeIf { it.exists() }?.readText()?.replace(Regex("\\s"), "") ?: ""
 
 android {
     namespace = "com.notdxbi.dxbi.tv"
@@ -33,6 +35,7 @@ android {
         versionName = dxbiVersion
         versionCode = versionParts[0] * 10000 + versionParts[1] * 100 + versionParts[2]
         buildConfigField("String", "UPDATE_REPO", "\"$updateRepo\"")
+        buildConfigField("String", "PLUGIN_PUBLIC_KEY", "\"$pluginPublicKey\"")
         // Released builds keep themselves current; test builds run the plugin they were built with
         buildConfigField("boolean", "SELF_UPDATE", "true")
     }
