@@ -10068,7 +10068,8 @@
   // only, which checks it with Stremio and never keeps it. The parental PIN stays on each device.
   // ---------------------------------------------------------------------------
 
-  const SYNC_ENDPOINT = "https://dxbi-sync.dxbialt.workers.dev/sync";
+  // Hank's own sync server (tools/profile-sync): empty until it is deployed, and nothing is sent meanwhile
+  const SYNC_ENDPOINT = "";
   const SYNCED = /^(viewers|libraryOwners|kidsAllow|(homeLayout|hidden|cwDismissed|progress):[\w-]{1,40})$/;
   const SYNC_MAX_VALUE = 100 * 1024;
 
@@ -10199,7 +10200,7 @@
 
     async run({ keepalive = false } = {}) {
       clearTimeout(this.timer);
-      if (!this.on() || this.busy) return;
+      if (!SYNC_ENDPOINT || !this.on() || this.busy) return;
       const auth = this.auth();
       if (!auth || this.rejectedKey === auth.key) return;
       if (Date.now() < this.retryAt && !keepalive) return;
@@ -11438,7 +11439,8 @@
 
   // Reports go to dx.bi's relay (tools/report-relay, a Cloudflare Worker), which checks them and posts
   // them to a private Discord channel. The channel's webhook is the relay's secret, not in this code.
-  const REPORT_ENDPOINT = "https://dxbi-reports.dxbialt.workers.dev/report";
+  // Hank's own report relay (tools/report-relay): empty until it is deployed ("Reporting isn't set up")
+  const REPORT_ENDPOINT = "";
 
   function redact(text) {
     return String(text == null ? "" : text)

@@ -10,7 +10,8 @@ import vm from "node:vm";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const source = readFileSync(join(root, "dxbi.plugin.js"), "utf8").replace(/\r\n/g, "\n");
 const pick = (from, to) => { const a = source.indexOf(from); const b = source.indexOf(to, a); assert.ok(a > 0 && b > a, from); return source.slice(a, b); };
-const consts = pick("  const SYNC_ENDPOINT", "  const syncMerge = {");
+// The release ships with no server set until Hank's is deployed: test against one
+const consts = pick("  const SYNC_ENDPOINT", "  const syncMerge = {").replace(/const SYNC_ENDPOINT = ""/, 'const SYNC_ENDPOINT = "https://sync.test/sync"');
 const merge = pick("  const syncMerge = {", "  const cloudSync = {");
 const sync = pick("  const cloudSync = {", "\n  // ---------------------------------------------------------------------------\n  // Viewers");
 

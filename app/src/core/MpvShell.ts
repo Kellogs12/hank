@@ -176,6 +176,22 @@ const INVOKE_METHOD = 6;
 
 // Properties Stremio sets that dx.bi decides itself
 const IGNORED_PROPS = new Set(["vo", "osc", "input-default-bindings", "input-vo-keyboard"]);
+// The page (and any script in it) talks to mpv: only playback commands, so it can't `run` programs
+const PAGE_COMMANDS = new Set([
+    "loadfile", "stop", "seek", "revert-seek", "frame-step", "frame-back-step",
+    "set", "set_property", "get_property", "add", "cycle", "cycle-values", "multiply",
+    "sub-add", "sub-remove", "sub-reload", "sub-step", "sub-seek",
+    "audio-add", "audio-remove", "audio-reload", "video-add", "video-remove", "video-reload",
+    "playlist-clear", "playlist-next", "playlist-prev", "playlist-remove", "show-text",
+    "observe_property", "unobserve_property",
+]);
+// …and no properties that write files or open another way in
+const UNSAFE_PROPS = new Set([
+    "input-ipc-server", "input-conf", "input-commands", "scripts", "script", "script-opts",
+    "stream-record", "record-file", "screenshot-directory", "screenshot-dir", "watch-later-directory",
+    "watch-later-dir", "include", "config-dir", "log-file", "dump-stats",
+]);
+const unsafeArgs = (args: unknown[]) => args.some((a) => typeof a === "string" && UNSAFE_PROPS.has(a));
 
 export default class MpvShell {
     private static mpv: ChildProcess | null = null;
@@ -689,6 +705,10 @@ export default class MpvShell {
         switch (method) {
             case "mpv-command": {
                 const args = Array.isArray(data) ? data : [data];
+                if (!PAGE_COMMANDS.has(String(args[0])) || unsafeArgs(args)) {
+                    logger.warn(`Refused mpv command from the page: ${String(args[0])}`);
+                    break;
+                }
                 if (args[0] === "loadfile") {
                     this.taskbarPreview?.setPlaying(false);
                     this.setPlaying(true);
@@ -700,6 +720,7 @@ export default class MpvShell {
             case "mpv-set-prop": {
                 const [name, value] = data as [string, unknown];
                 if (IGNORED_PROPS.has(name)) break;
+                if (UNSAFE_PROPS.has(name)) { logger.warn(`Refused mpv property from the page: ${name}`); break; }
                 this.command(["set_property", name, this.subtitleStyle.property(name, value)]);
                 break;
             }

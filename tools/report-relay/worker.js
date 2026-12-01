@@ -11,7 +11,8 @@
 
 const ALLOWED_ORIGINS = new Set(["https://web.stremio.com"]);
 const MAX_BODY = 256 * 1024;
-const WHERE = new Set(["dx.bi app", "dx.bi TV", "Stremio Enhanced plugin"]);
+// Hank's names, plus dx.bi's for builds from before the rename
+const WHERE = new Set(["Hank app", "Hank TV", "dx.bi app", "dx.bi TV", "Stremio Enhanced plugin"]);
 
 function cors(request) {
   const origin = request.headers.get("Origin") || "";
