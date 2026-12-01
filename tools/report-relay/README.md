@@ -20,7 +20,7 @@ npx wrangler login
 npx wrangler deploy
 ```
 
-Then add the Discord webhook as a secret: Cloudflare dashboard → *Workers & Pages* → *dxbi-reports*
+Then add the Discord webhook as a secret: Cloudflare dashboard → *Workers & Pages* → *hank-reports*
 → *Settings* → *Variables and Secrets* → *Add* → type *Secret*, name `DISCORD_WEBHOOK`, value = the
 webhook URL (Discord: channel → *Edit Channel* → *Integrations* → *Webhooks*).
 

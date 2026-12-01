@@ -191,7 +191,9 @@ const UNSAFE_PROPS = new Set([
     "stream-record", "record-file", "screenshot-directory", "screenshot-dir", "watch-later-directory",
     "watch-later-dir", "include", "config-dir", "log-file", "dump-stats",
 ]);
-const unsafeArgs = (args: unknown[]) => args.some((a) => typeof a === "string" && UNSAFE_PROPS.has(a));
+// mpv also answers to "options/<name>" and "file-local-options/<name>"
+const unsafeProp = (name: string) => UNSAFE_PROPS.has(name.replace(/^(file-local-)?options\//, ""));
+const unsafeArgs = (args: unknown[]) => args.some((a) => typeof a === "string" && unsafeProp(a));
 
 export default class MpvShell {
     private static mpv: ChildProcess | null = null;
@@ -720,7 +722,7 @@ export default class MpvShell {
             case "mpv-set-prop": {
                 const [name, value] = data as [string, unknown];
                 if (IGNORED_PROPS.has(name)) break;
-                if (UNSAFE_PROPS.has(name)) { logger.warn(`Refused mpv property from the page: ${name}`); break; }
+                if (typeof name !== "string" || unsafeProp(name)) { logger.warn(`Refused mpv property from the page: ${name}`); break; }
                 this.command(["set_property", name, this.subtitleStyle.property(name, value)]);
                 break;
             }

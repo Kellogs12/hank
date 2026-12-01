@@ -496,7 +496,8 @@
       await window.StremioEnhancedAPI?.clearRegisteredSettings?.(PLUGIN_KEY);
     } catch (_) { /* nothing registered yet */ }
     // dx.bi TV's own options stay out of the app's and Stremio Enhanced's settings
-    Promise.resolve(API.registerSettings(SCHEMA.filter((o) => IN_TV || !o.tvOnly))).catch((err) => log("settings not registered", err));
+    // …and viewer sync only once there is a sync server to send to
+    Promise.resolve(API.registerSettings(SCHEMA.filter((o) => (IN_TV || !o.tvOnly) && (o.key !== "profileSync" || SYNC_ENDPOINT)))).catch((err) => log("settings not registered", err));
     const values = await Promise.all(
       Object.keys(DEFAULTS).map((key) => API.getSetting(key).then((v) => [key, v]).catch(() => [key, null]))
     );
@@ -7790,7 +7791,7 @@
       let html = '<div class="dxw-head"><h2>HANK</h2><span>Saved in this browser</span></div>';
       for (const o of SCHEMA) {
         // (Stremio Enhanced can do what a browser can't: there every option is shown)
-        if (o.tvOnly || (!API && this.HIDDEN.has(o.key))) continue;
+        if (o.tvOnly || (!API && this.HIDDEN.has(o.key)) || (o.key === "profileSync" && !SYNC_ENDPOINT)) continue;
         if (o.group !== group) { group = o.group; html += `<h3 class="dxw-group">${esc(group)}</h3>`; }
         const v = settings[o.key];
         const id = `dxw-${o.key}`;

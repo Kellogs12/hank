@@ -99,6 +99,22 @@ assert.equal(routed["sub-color"], "#FF123456");
 assert.equal(Shell.answers.size, 0);
 console.log("PASS actual mpv shell transport applies styles and restores ordinary player writes");
 
+// The page can't make mpv run programs or write files, under any of a property's names
+const sent = [];
+Shell.socket = { write(line) { sent.push(JSON.parse(line).command); } };
+message("mpv-command", ["run", "cmd.exe", "/c", "calc"]);
+message("mpv-command", ["subprocess", ["calc"]]);
+message("mpv-command", ["set_property", "options/stream-record", "x.mkv"]);
+message("mpv-command", ["set", "file-local-options/input-ipc-server", "x"]);
+message("mpv-set-prop", ["stream-record", "x.mkv"]);
+message("mpv-set-prop", ["options/input-ipc-server", "x"]);
+assert.deepEqual(sent, []);
+message("mpv-command", ["seek", 10, "relative"]);
+message("mpv-set-prop", ["pause", true]);
+assert.deepEqual(sent.map((c) => c[0]), ["seek", "set_property"]);
+Shell.socket = null;
+console.log("PASS the page only reaches mpv's playback commands");
+
 if (process.argv[2]) {
     const dir = mkdtempSync(join(tmpdir(), "dxbi-subtitle-style-"));
     const pipe = process.platform === "win32" ? `\\\\.\\pipe\\dxbi-style-test-${process.pid}` : join(dir, "mpv.sock");
