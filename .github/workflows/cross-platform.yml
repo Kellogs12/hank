@@ -63,7 +63,7 @@ jobs:
         run: node tools/party-roles-test.mjs
       - name: Just press Play picks the right stream
         run: node tools/quick-play-test.mjs
-      - name: Signed out, dx.bi starts with its addons (no keys)
+      - name: Signed out, Hank starts with its addons (no keys)
         run: node tools/starter-addons-test.mjs
       - name: Times follow the device's clock
         run: node tools/device-clock-test.mjs
@@ -76,10 +76,10 @@ jobs:
       - name: Published installer (Windows PowerShell 5.1)
         if: runner.os == 'Windows'
         shell: powershell
-        run: irm https://github.com/notdxbi/dxbi-stremio/releases/latest/download/install.ps1 | iex
+        run: irm https://github.com/Kellogs12/hank/releases/latest/download/install.ps1 | iex
       - name: Published installer (bash)
         if: runner.os != 'Windows'
-        run: curl -fsSL https://github.com/notdxbi/dxbi-stremio/releases/latest/download/install.sh | bash
+        run: curl -fsSL https://github.com/Kellogs12/hank/releases/latest/download/install.sh | bash
 
       # Then this commit's installers and plugin, served locally
       - name: Serve this commit
@@ -228,13 +228,13 @@ jobs:
           printf '%s\n' \
             "web.stremio.com is serving a new build: \`$build\` (published $modified)." \
             "" \
-            "dx.bi runs inside it on every platform. The nightly smoke test only covers Stremio Enhanced on desktop, so check:" \
+            "Hank runs inside it on every platform. The nightly smoke test only covers Stremio Enhanced on desktop, so check:" \
             "" \
-            "- [ ] Desktop app: Home, a title page, the player, Settings → dx.bi" \
-            "- [ ] Android phone app (emulator dxbi_phone): starts on dx.bi's own screens, sign in / guest, a title, playback handoff" \
+            "- [ ] Desktop app: Home, a title page, the player, Settings → Hank" \
+            "- [ ] Android phone app (emulator dxbi_phone): starts on Hank's own screens, sign in / guest, a title, playback handoff" \
             "- [ ] Android TV app: Home and playback handoff" \
             "- [ ] iPhone app (TestFlight or a CI build)" \
             "- [ ] Browser version (notdxbi.github.io/dxbi-web) at phone and desktop sizes" \
-            "- [ ] Anything new of Stremio's on screen that clashes with dx.bi (banners, pop-ups, settings, profiles)" \
+            "- [ ] Anything new of Stremio's on screen that clashes with Hank (banners, pop-ups, settings, profiles)" \
             > body.md
           gh issue create --title "$title" --body-file body.md

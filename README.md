@@ -74,7 +74,7 @@ Hank signs in with a free [Stremio account](https://www.stremio.com), so your ad
 | Android TV, Google TV, Fire TV | [`hank-tv.apk`](https://github.com/Kellogs12/hank/releases/latest): see [TV steps](#tv) |
 | Android phone or tablet | [`hank-mobile.apk`](https://github.com/Kellogs12/hank/releases/latest) |
 | iPhone (iOS 18+) | [`hank.ipa`](https://github.com/Kellogs12/hank/releases/latest): see [iPhone steps](#iphone) |
-| Stremio Enhanced plugin | [`hank.plugin.js`](https://github.com/Kellogs12/hank/releases/latest): see [plugin steps](#stremio-enhanced-plugin) |
+| Stremio Enhanced plugin | [`dxbi.plugin.js`](https://github.com/Kellogs12/hank/releases/latest): see [plugin steps](#stremio-enhanced-plugin) |
 
 <details>
 <summary><b>Windows</b></summary>
@@ -128,10 +128,10 @@ Apple only allows App Store apps to install directly, so install `hank.ipa` with
 <summary><b>Stremio Enhanced plugin</b></summary>
 
 1. In [Stremio Enhanced](https://github.com/REVENGE977/stremio-enhanced/releases) (latest full release, not a preview), go to *Settings → Enhanced → Open Plugins Folder*.
-2. Put `hank.plugin.js` in that folder.
+2. Put `dxbi.plugin.js` in that folder.
 3. Restart Stremio Enhanced and switch the plugin on.
 
-Don't run the dx.bi plugin and the Hank plugin at the same time.
+Hank's plugin uses the same file name as dx.bi's, so it replaces it.
 </details>
 
 ## Roadmap

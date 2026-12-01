@@ -56,7 +56,7 @@ function showBar(): void {
         "font:500 14px/1.4 Inter,system-ui,sans-serif;box-shadow:0 12px 40px rgba(0,0,0,0.5);border:1px solid rgba(255,255,255,0.08)";
     const text = document.createElement("div");
     text.style.cssText = "flex:1 1 280px";
-    text.textContent = "Show what you're watching on Discord? Your status would say the title and episode. You can change this in Settings → dx.bi → App.";
+    text.textContent = "Show what you're watching on Discord? Your status would say the title and episode. You can change this in Settings → Hank → App.";
     const button = (label: string, primary: boolean) => {
         const b = document.createElement("button");
         b.textContent = label;

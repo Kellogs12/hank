@@ -179,7 +179,7 @@ async function useStremioService() {
 }
 
 app.on("ready", async () => {
-    logger.info("dx.bi version: v" + Updater.getCurrentVersion());
+    logger.info("Hank version: v" + Updater.getCurrentVersion());
     logger.info("Running on NodeJS version: " + process.version);
     logger.info("Running on Electron version: v" + process.versions.electron);
     logger.info("Running on Chromium version: v" + process.versions.chrome);

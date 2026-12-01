@@ -1,12 +1,12 @@
 # dx.bi installer for Stremio Enhanced (Windows)
-#   irm https://github.com/notdxbi/dxbi-stremio/releases/latest/download/install.ps1 | iex
+#   irm https://github.com/Kellogs12/hank/releases/latest/download/install.ps1 | iex
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$baseUrl = if ($env:DXBI_BASE_URL) { $env:DXBI_BASE_URL } else { 'https://github.com/notdxbi/dxbi-stremio/releases/latest/download' }
+$baseUrl = if ($env:DXBI_BASE_URL) { $env:DXBI_BASE_URL } else { 'https://github.com/Kellogs12/hank/releases/latest/download' }
 $data = Join-Path $env:APPDATA 'stremio-enhanced'
 
-Write-Host "DX.BI - installing into: $data" -ForegroundColor White
+Write-Host "HANK - installing into: $data" -ForegroundColor White
 $plugins = Join-Path $data 'plugins'
 New-Item -ItemType Directory -Force -Path $plugins | Out-Null
 
@@ -46,7 +46,7 @@ try {
 Write-Host ''
 Write-Host 'Done. Now in Stremio Enhanced:' -ForegroundColor White
 Write-Host '  1. Restart the app'
-Write-Host '  2. Settings -> Enhanced -> Plugins -> switch "dx.bi" on (the theme is built in)'
+Write-Host '  2. Settings -> Enhanced -> Plugins -> switch "Hank" on (the theme is built in)'
 Write-Host ''
 Write-Host 'Made for Stremio Enhanced 1.2.0 (the latest full release, not a preview build).'
 Write-Host 'Tip: turn off Dynamic Hero, Horizontal Navigation, Enhanced Covers and Enhanced Title Bar if you use them.'

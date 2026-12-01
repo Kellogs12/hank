@@ -10,7 +10,7 @@ import vm from "node:vm";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const source = readFileSync(join(root, "dxbi.plugin.js"), "utf8");
-const schema = vm.runInNewContext(source.slice(source.indexOf("  const DEFAULTS ="), source.indexOf("  const settings =")) + "\n({DEFAULTS, SCHEMA})", { IN_TV: false, SETTINGS_SECTION: "dx.bi" });
+const schema = vm.runInNewContext(source.slice(source.indexOf("  const DEFAULTS ="), source.indexOf("  const settings =")) + "\n({DEFAULTS, SCHEMA})", { IN_TV: false, SETTINGS_SECTION: "Hank" });
 assert.ok(schema.SCHEMA.find(s => s.key === "subtitleFont").options.some(o => o.value === "custom"));
 assert.equal(schema.SCHEMA.find(s => s.key === "subtitleCustomFont").group, "Subtitles");
 assert.equal(schema.DEFAULTS.subtitleCustomFont, "");

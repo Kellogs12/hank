@@ -169,5 +169,5 @@ function escapeAttr(text: string): string {
 // The plugin's file name, or its proper name for dx.bi's own
 function displayName(pluginName: string): string {
     const base = pluginName.replace(FILE_EXTENSIONS.PLUGIN, "");
-    return base === "dxbi" ? "dx.bi" : base;
+    return base === "dxbi" ? "Hank" : base;
 }

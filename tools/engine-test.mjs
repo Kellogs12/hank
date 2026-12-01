@@ -184,7 +184,7 @@ assert.equal((await ask(27, "dx", { method: "phone.nope" })).ok, false);
 assert.equal((await ask(28, "go", { hash: "javascript:alert(1)" })).ok, false, "only the page's own addresses");
 assert.equal((await ask(29, "go", { hash: "#/settings" })).ok, true);
 assert.equal(window.location.hash, "#/settings");
-console.log("PASS dx.bi's features and the page's own screens");
+console.log("PASS Hank's features and the page's own screens");
 
 // Addons: installed from Stremio's lists or a link, uninstalled (never the ones Stremio needs); Stremio's settings
 const cinemeta = { manifest: { id: "c", name: "Cinemeta", behaviorHints: { configurable: false } }, transportUrl: "https://c/manifest.json", flags: { official: true, protected: true }, installed: true };
@@ -199,7 +199,7 @@ assert.deepEqual(dispatched.at(-1).action.args, { action: "InstallAddon", args: 
 states.ctx.profile.addons = [cinemeta, extra];
 await ask(32, "addonUninstall", { transportUrl: "https://x/manifest.json" });
 assert.equal(dispatched.at(-1).action.args.action, "UninstallAddon");
-assert.match((await ask(33, "addonUninstall", { transportUrl: "https://c/manifest.json" })).error, /dx\.bi needs/);
+assert.match((await ask(33, "addonUninstall", { transportUrl: "https://c/manifest.json" })).error, /Hank needs/);
 states.addon_details = { remoteAddon: { content: { type: "Ready", content: extra } } };
 const fromLink = await ask(34, "addonFromUrl", { url: "stremio://x/manifest.json" });
 assert.equal(fromLink.data, "Extra");

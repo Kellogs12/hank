@@ -20,7 +20,7 @@ fun signingValue(key: String, env: String): String? = keystoreProps.getProperty(
 
 // Where the app looks for its updates: the repository it was built from (GitHub Actions says which), so
 // a fork's TVs follow the fork's own releases rather than being offered builds signed with another key
-val updateRepo = System.getenv("DXBI_UPDATE_REPO") ?: System.getenv("GITHUB_REPOSITORY") ?: "notdxbi/dxbi-stremio"
+val updateRepo = System.getenv("DXBI_UPDATE_REPO") ?: System.getenv("GITHUB_REPOSITORY") ?: "Kellogs12/hank"
 
 android {
     namespace = "com.notdxbi.dxbi.tv"
@@ -45,13 +45,13 @@ android {
         create("tv") {
             dimension = "device"
             buildConfigField("boolean", "PHONE_UI", "false")
-            buildConfigField("String", "APK_NAME", "\"dxbi-tv.apk\"")
+            buildConfigField("String", "APK_NAME", "\"hank-tv.apk\"")
         }
         create("mobile") {
             dimension = "device"
             applicationId = "com.notdxbi.dxbi.mobile"
             buildConfigField("boolean", "PHONE_UI", "true")
-            buildConfigField("String", "APK_NAME", "\"dxbi-mobile.apk\"")
+            buildConfigField("String", "APK_NAME", "\"hank-mobile.apk\"")
             proguardFiles("proguard-mobile.pro")
         }
     }

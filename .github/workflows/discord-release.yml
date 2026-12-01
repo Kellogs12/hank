@@ -34,7 +34,7 @@ jobs:
           TAG: ${{ github.event.release.tag_name }}
         run: |
           set -euo pipefail
-          want="dxbi-Setup-x64.exe dxbi-mac-arm64.dmg dxbi-mac-x64.dmg dxbi-linux-x86_64.AppImage dxbi-tv.apk dxbi.ipa dxbi-mobile.apk"
+          want="hank-Setup-x64.exe hank-mac-arm64.dmg hank-mac-x64.dmg hank-linux-x86_64.AppImage hank-tv.apk hank.ipa hank-mobile.apk"
           for i in $(seq 1 120); do
             have=$(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets --jq '[.assets[] | select(.state == "uploaded") | .name] | join(" ")')
             missing=""
@@ -60,25 +60,25 @@ jobs:
             # what is new: the notes without their Download list, kept within Discord limits
             (.body | split("\n## Download")[0] | gsub("\r"; "") | gsub("^\\s+|\\s+$"; "")) as $notes
             | {
-                username: "dx.bi",
+                username: "Hank",
                 # the release role is pinged (and only it: never @everyone or anyone named in the notes)
                 content: (if $role != "" then "<@&\($role)>" else null end),
                 allowed_mentions: { parse: [], roles: (if $role != "" then [$role] else [] end) },
                 embeds: [{
-                  title: ("dx.bi " + (.tagName | ltrimstr("v")) + " is out"),
+                  title: ("Hank " + (.tagName | ltrimstr("v")) + " is out"),
                   url: .url,
                   color: 15010068,
                   description: (if ($notes | length) > 3800 then $notes[0:3800] + "…" else $notes end),
                   fields: [{
                     name: "Download",
-                    value: ("[Windows](\($base)/dxbi-Setup-x64.exe) · [Mac (Apple chip)](\($base)/dxbi-mac-arm64.dmg) · [Mac (Intel)](\($base)/dxbi-mac-x64.dmg) · [Linux](\($base)/dxbi-linux-x86_64.AppImage) · [TV](\($base)/dxbi-tv.apk) · [iPhone](\($base)/dxbi.ipa) · [Android](\($base)/dxbi-mobile.apk)\nThe app updates itself on Windows and Linux.")
+                    value: ("[Windows](\($base)/hank-Setup-x64.exe) · [Mac (Apple chip)](\($base)/hank-mac-arm64.dmg) · [Mac (Intel)](\($base)/hank-mac-x64.dmg) · [Linux](\($base)/hank-linux-x86_64.AppImage) · [TV](\($base)/hank-tv.apk) · [iPhone](\($base)/hank.ipa) · [Android](\($base)/hank-mobile.apk)\nThe app updates itself on Windows and Linux.")
                   }],
                   footer: { text: "Full notes on GitHub" }
                 }]
               }' release.json > post.json
           cat post.json
           if [ "$SEND" = "true" ]; then
-            [ -n "$WEBHOOK" ] || { echo "DISCORD_RELEASE_WEBHOOK is not set"; exit 1; }
+            [ -n "$WEBHOOK" ] || { echo "::notice::DISCORD_RELEASE_WEBHOOK is not set: no Discord post"; exit 0; }
             curl -fsS -H "Content-Type: application/json" -d @post.json "$WEBHOOK"
             echo "posted"
           else
