@@ -97,8 +97,8 @@ function ensureNewLayout(): void {
 function buildOldLayout(): void {
     Helpers.waitForElm("#enhanced").then(() => { building = false; }, () => { building = false; });
 
-    logger.info("Adding 'dx.bi' sections...");
-    settingsBuilder.addSection("enhanced", "dx.bi");
+    logger.info("Adding 'Hank' sections...");
+    settingsBuilder.addSection("enhanced", "Hank");
     settingsBuilder.addCategory("Themes", "enhanced", getThemeIcon());
     settingsBuilder.addCategory("Plugins", "enhanced", getPluginIcon());
     settingsBuilder.addCategory("About", "enhanced", getAboutIcon());

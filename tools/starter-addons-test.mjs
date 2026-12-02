@@ -73,7 +73,7 @@ assert.equal(await starterAddons.apply(), true);
 assert.equal(JSON.stringify(hosts()), JSON.stringify(dxbiOrder));
 await starterAddons.apply();
 assert.equal(JSON.stringify(hosts()), JSON.stringify(dxbiOrder), "nothing changes the second time");
-console.log("PASS signed out: YouTube, WatchHub and Public Domain out; dx.bi's addons in order, once");
+console.log("PASS signed out: YouTube, WatchHub and Public Domain out; Hank's addons in order, once");
 
 // A visitor from 2.37.0 (starter addons appended after Stremio's defaults): arranged the same way
 storage.clear();

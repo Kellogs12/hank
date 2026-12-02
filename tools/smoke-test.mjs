@@ -101,7 +101,7 @@ async function main() {
   listeners.push((msg) => {
     if (msg.method === "Debugger.scriptParsed" && msg.params.length > 200000 && !msg.params.url.startsWith("http")) {
       scriptChecks.push(send("Debugger.getScriptSource", { scriptId: msg.params.scriptId })
-        .then(({ scriptSource }) => { if (scriptSource.includes("@name dx.bi")) pluginScripts.add(msg.params.scriptId); })
+        .then(({ scriptSource }) => { if (scriptSource.includes("@name Hank")) pluginScripts.add(msg.params.scriptId); })
         .catch(() => {}));
     }
     // Anything that would freeze the page for the remaining checks: report it and carry on
@@ -118,8 +118,8 @@ async function main() {
     if (msg.method === "Runtime.exceptionThrown") errors.push(msg.params.exceptionDetails);
     if (msg.method === "Runtime.consoleAPICalled") {
       const text = msg.params.args.map((a) => a.value ?? a.description ?? "").join(" ");
-      if (text.startsWith("[dx.bi]")) console.log(`    console: ${text.slice(0, 200)}`);
-      if (msg.params.type === "error" && text.includes("dx.bi")) errors.push({ text, console: true });
+      if (text.startsWith("[Hank]")) console.log(`    console: ${text.slice(0, 200)}`);
+      if (msg.params.type === "error" && text.includes("Hank")) errors.push({ text, console: true });
     }
   });
   await send("Runtime.enable");
@@ -138,10 +138,10 @@ async function main() {
   await sleep(2000);
 
   try {
-    await waitFor("dx.bi to start", () => evaluate("typeof window.__dxbi === 'object' && !!window.__dxbi.settings"), 60000);
-    pass("dx.bi loaded (window.__dxbi present)");
+    await waitFor("Hank to start", () => evaluate("typeof window.__dxbi === 'object' && !!window.__dxbi.settings"), 60000);
+    pass("Hank loaded (window.__dxbi present)");
   } catch (e) {
-    fail(`dx.bi never started: ${e.message}`);
+    fail(`Hank never started: ${e.message}`);
   }
   try {
     await waitFor("the built-in theme", () => evaluate("!!document.getElementById('dx-builtin-theme') && !!document.getElementById('dx-extras-style')"), 20000);
@@ -178,7 +178,7 @@ async function main() {
   // One option of a kind the app doesn't know makes it refuse them all, and Settings is left empty
   const options = await evaluate("window.StremioEnhancedAPI.getRegisteredSettings('dxbi').then((s) => (s || []).length)");
   if (options) console.log(`  ok: ${options} settings registered`);
-  else fail("dx.bi's settings were not registered");
+  else fail("Hank's settings were not registered");
   await sleep(4000);
   await screenshot("settings");
 
@@ -191,8 +191,8 @@ async function main() {
     await sleep(3000);
     const heights = await evaluate("JSON.stringify([...document.querySelectorAll('[class*=\"board-row-poster\"]')].slice(0, 3).map((r) => Math.round(r.getBoundingClientRect().height)))");
     const tallest = Math.max(...JSON.parse(heights));
-    if (tallest > 0 && tallest < 560) pass(`Home rows keep their height without the dx.bi look (${heights} px)`);
-    else fail(`Home rows are stretched without the dx.bi look: ${heights} px`);
+    if (tallest > 0 && tallest < 560) pass(`Home rows keep their height without the Hank look (${heights} px)`);
+    else fail(`Home rows are stretched without the Hank look: ${heights} px`);
   } catch (e) {
     fail(`Home without the built-in look: ${e.message}`);
   }
@@ -212,7 +212,7 @@ async function main() {
   }
 
   await Promise.all(scriptChecks);
-  if (!pluginScripts.size) fail("couldn't find the dx.bi script among the page's scripts");
+  if (!pluginScripts.size) fail("couldn't find the Hank script among the page's scripts");
   const fromPlugin = (d) => d.console
     || pluginScripts.has(d.scriptId)
     || (d.stackTrace?.callFrames || []).some((f) => pluginScripts.has(f.scriptId));
@@ -221,9 +221,9 @@ async function main() {
   if (otherErrors) console.log(`  (${otherErrors} error(s) from Stremio itself ignored)`);
   for (const d of pluginErrors) {
     const where = d.lineNumber != null ? ` at line ${d.lineNumber + 1}` : "";
-    fail(`dx.bi threw${where}: ${(d.exception?.description || d.text || "").split("\n").slice(0, 3).join(" | ")}`);
+    fail(`Hank threw${where}: ${(d.exception?.description || d.text || "").split("\n").slice(0, 3).join(" | ")}`);
   }
-  if (!pluginErrors.length) pass("no errors from dx.bi");
+  if (!pluginErrors.length) pass("no errors from Hank");
 }
 
 let exitCode = 0;

@@ -259,7 +259,7 @@ console.log("PASS Stremio's core events reach the engine");
 // 6. What the native player did reaches Report a problem: dxbi-tv.js writes it through the plugin's api.note,
 // describing the stream without its address (a report KIZWQ4 had nothing after "ready")
 assert.match(plugin, /\n    note: \(text\) => log\(text\),/, "the plugin's api offers note()");
-assert.match(tv, /note\(`playing in dx\.bi's player: /, "dxbi-tv.js notes each stream it hands to the native player");
+assert.match(tv, /note\(`playing in Hank's player: /, "dxbi-tv.js notes each stream it hands to the native player");
 assert.match(tv, /note\(`player closed at /, "dxbi-tv.js notes how the native player closed");
 {
   const describe = vm.runInNewContext(`(${block(tv, "function describeStream(stream, url, torrent, headers) {", false).replace(/^function describeStream/, "function")})`, { URL });

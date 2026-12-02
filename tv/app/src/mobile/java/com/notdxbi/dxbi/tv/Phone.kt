@@ -98,7 +98,7 @@ object Phone {
         if (activity.isFinishing) return false
         android.app.AlertDialog.Builder(activity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
             .setTitle("This stream didn't play here")
-            .setMessage("dx.bi's player stopped: $reason.\n\nAnother video app (VLC, mpv or MX Player) may play it.")
+            .setMessage("Hank's player stopped: $reason.\n\nAnother video app (VLC, mpv or MX Player) may play it.")
             .setPositiveButton("Open in another app") { _, _ ->
                 try {
                     activity.startActivity(chooser)
@@ -142,7 +142,7 @@ object Phone {
                     activity, id, Intent(activity, UpdateReceiver::class.java),
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
                 )
-                activity.runOnUiThread { Toast.makeText(activity, "Installing the update: dx.bi will close and open as the new version", Toast.LENGTH_LONG).show() }
+                activity.runOnUiThread { Toast.makeText(activity, "Installing the update: Hank will close and open as the new version", Toast.LENGTH_LONG).show() }
                 session.commit(done.intentSender)
             }
             true

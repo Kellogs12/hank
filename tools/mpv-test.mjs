@@ -209,8 +209,8 @@ $owner = [S]::GetWindow($script:target, 4)
 $ex = [S]::GetWindowLongPtr($script:target, -20).ToInt64()
 "$($owner -ne [IntPtr]::Zero) $(($ex -band 0x40000) -ne 0) $(($ex -band 0x80) -ne 0)"`;
     const [owned, appWindow, toolWindow] = execFileSync("powershell", ["-NoProfile", "-Command", ps], { encoding: "utf8" }).trim().split(" ").map((v) => v === "True");
-    if ((!owned || appWindow) && !toolWindow) pass(`dx.bi is in the taskbar and Alt+Tab ${when}`);
-    else fail(`dx.bi is missing from the taskbar and Alt+Tab ${when} (owned: ${owned}, WS_EX_APPWINDOW: ${appWindow}, tool window: ${toolWindow})`);
+    if ((!owned || appWindow) && !toolWindow) pass(`Hank is in the taskbar and Alt+Tab ${when}`);
+    else fail(`Hank is missing from the taskbar and Alt+Tab ${when} (owned: ${owned}, WS_EX_APPWINDOW: ${appWindow}, tool window: ${toolWindow})`);
   };
 
   let area = await place(Math.round(sw * 0.05), Math.round(sh * 0.05), Math.round(sw * 0.8), Math.round(sh * 0.8));
@@ -220,7 +220,7 @@ $ex = [S]::GetWindowLongPtr($script:target, -20).ToInt64()
   let home = screen("1-home", area);
   for (let i = 0; i < 2 && home >= 10; i++) { await sleep(1500); home = Math.min(home, screen("1-home", area)); }
 
-  const stream = { url: `http://127.0.0.1:${CLIP_PORT}/clip.mkv`, name: "dx.bi test", title: "10-bit HEVC + AC3" };
+  const stream = { url: `http://127.0.0.1:${CLIP_PORT}/clip.mkv`, name: "Hank test", title: "10-bit HEVC + AC3" };
   const encoded = encodeURIComponent(zlib.deflateSync(Buffer.from(JSON.stringify(stream))).toString("base64"));
   const hash = `#/player/${encoded}/${encodeURIComponent(`http://127.0.0.1:${CLIP_PORT}/manifest.json`)}/${encodeURIComponent("https://v3-cinemeta.strem.io/manifest.json")}/movie/tt1727587/tt1727587`;
   await evaluate(`location.hash = ${JSON.stringify(hash)}; true`);
@@ -238,8 +238,8 @@ $ex = [S]::GetWindowLongPtr($script:target, -20).ToInt64()
     pass(`playing in mpv: ${state.w}×${state.h}, ${state.t.toFixed(1)} s in (${state.cls})`);
     // mpv's picture is a child of the dx.bi window itself (what Discord records)
     for (let i = 0; i < 30 && !appLog.includes("Merged window: found mpv's picture"); i++) await new Promise((r) => setTimeout(r, 200));
-    if (appLog.includes("Merged window: found mpv's picture")) pass("merged window: mpv draws inside the dx.bi window");
-    else fail("merged window: mpv's picture isn't inside the dx.bi window");
+    if (appLog.includes("Merged window: found mpv's picture")) pass("merged window: mpv draws inside the Hank window");
+    else fail("merged window: mpv's picture isn't inside the Hank window");
   } catch (e) {
     fail(e.message);
     console.log("  page's view of mpv: " + JSON.stringify(await evaluate(`({ mpv: window.__dxbiMpvState, debug: window.__dxbiMpvDebug, proxy: !!${V}, body: document.body.getAttribute("style"), hash: location.hash.slice(0, 12), container: !!document.querySelector('[class*="player-container"]') })`)).slice(0, 1500));

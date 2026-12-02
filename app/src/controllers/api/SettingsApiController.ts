@@ -4,11 +4,20 @@ import { ENHANCED_PLUGINS_API, FILE_EXTENSIONS } from '../../constants';
 import Properties from '../../core/Properties';
 import logger from '../../utils/logger';
 import { existsSync, readFileSync, writeFileSync } from 'fs';
+import { basename } from 'path';
 
 const registeredPluginSchemas: Record<string, PluginOption[]> = {};
 
+// The name comes from the page: a plain file name only, so "../x" can't write outside the plugins folder
+const badName = (name: unknown) => typeof name !== 'string' || !name || basename(name) !== name;
+const refuse = (name: unknown) => {
+    logger.error(`Refused plugin settings for an invalid name: ${String(name)}`);
+    return Promise.reject(new Error("Invalid plugin file name."));
+};
+
 export function setupPluginSettingsAPI() {
     ipcMain.handle(ENHANCED_PLUGINS_API.GET_SETTING, (_, pluginFileName, key) => {
+        if (badName(pluginFileName)) return refuse(pluginFileName);
         let configFileExists = existsSync(`${Properties.pluginsPath}//${pluginFileName}${FILE_EXTENSIONS.PLUGIN_CONFIG}`);
         if(!configFileExists) {
             logger.warn(`No config found for plugin ${pluginFileName}`);
@@ -23,6 +32,7 @@ export function setupPluginSettingsAPI() {
     });
 
     ipcMain.handle(ENHANCED_PLUGINS_API.GET_SETTINGS, (_, pluginFileName) => {
+        if (badName(pluginFileName)) return refuse(pluginFileName);
         let configFileExists = existsSync(`${Properties.pluginsPath}//${pluginFileName}${FILE_EXTENSIONS.PLUGIN_CONFIG}`);
         if(!configFileExists) {
             logger.warn(`No config found for plugin ${pluginFileName}`);
@@ -38,7 +48,7 @@ export function setupPluginSettingsAPI() {
     });
 
     ipcMain.handle(ENHANCED_PLUGINS_API.SAVE_SETTING, (event, pluginFileName, key, value) => {
-        if (typeof pluginFileName !== 'string' || typeof key !== 'string') return false;
+        if (badName(pluginFileName) || typeof key !== 'string') return false;
 
         let configFileExists = existsSync(`${Properties.pluginsPath}//${pluginFileName}${FILE_EXTENSIONS.PLUGIN_CONFIG}`);
         if(!configFileExists) {
@@ -62,7 +72,7 @@ export function setupPluginSettingsAPI() {
     });
 
     ipcMain.handle(ENHANCED_PLUGINS_API.REGISTER_SETTINGS, (_, pluginFileName, pluginSchema) => {
-        if (typeof pluginFileName !== 'string' || !Array.isArray(pluginSchema)) {
+        if (badName(pluginFileName) || !Array.isArray(pluginSchema)) {
             logger.error("Invalid plugin options schema received. Expected an array of options.");
             return Promise.reject(new Error("Invalid plugin options schema. Ensure it follows the correct structure."));
         }

@@ -68,6 +68,12 @@ check(r.status === 413, "a value over 100 KB is refused");
 const big = Array.from({ length: 12 }, (_, i) => ({ k: `hidden:p${i}`, t: Date.now(), v: "x".repeat(95 * 1024) }));
 r = await sync("key-u1", { since: 0, entries: big });
 check(r.status === 413, "an account over 1 MB is refused");
+// Two devices at once can leave an account over 1 MB: it must still read, and be able to shrink
+for (const k of ["hidden:a", "hidden:b"]) await env.DB.prepare("INSERT INTO entries (account, k, t, v, s) VALUES (?, ?, ?, ?, ?)").bind("u2", k, Date.now() - 5000, JSON.stringify("x".repeat(600 * 1024)), 1).run();
+check((await sync("key-u2", { since: 0, entries: [] })).status === 200, "an account over 1 MB can still read");
+check((await sync("key-u2", { since: 0, entries: [{ k: "hidden:c", t: Date.now(), v: "more" }] })).status === 413, "…but can't grow");
+check((await sync("key-u2", { since: 0, entries: [{ k: "hidden:a", t: Date.now(), v: [] }] })).status === 200, "…and can shrink");
+await env.DB.prepare("DELETE FROM entries WHERE account = ?").bind("u2").run();
 r = await sync("key-u1", { since: 0, entries: [{ k: "kidsAllow", t: Date.now() + 3 * 86400000, v: [] }] });
 check(r.status === 400, "a time far in the future is refused");
 

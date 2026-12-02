@@ -6,7 +6,7 @@ import { getLogger } from '../utils/logger';
 import { IPC_CHANNELS } from '../constants';
 import { ipcMain, BrowserWindow, shell } from 'electron';
 import { homedir, tmpdir } from 'os';
-import { join } from 'path';
+import { basename, join } from 'path';
 import { VALID_EXTERNAL_PLAYERS, type ExternalPlayer, type ExternalPlayerOptions, type ExternalPlayerStatus } from '../interfaces/ExternalPlayerTypes';
 
 const logger = getLogger("ExternalPlayerController");
@@ -200,7 +200,11 @@ export const externalPlayerController = {
                 return { success: false, error: "This stream link can't be opened in an external player." };
             }
 
-            const playerPath = customPath || findPlayerPath(player as 'vlc' | 'mpv');
+            // The custom path comes from the page's storage: only run a file that is named like the player
+            const custom = typeof customPath === 'string' && existsSync(customPath)
+                && basename(customPath).toLowerCase().replace(/\.exe$/, '') === player ? customPath : null;
+            if (customPath && !custom) logger.warn(`Ignoring a custom ${player} path that isn't ${player}: ${customPath}`);
+            const playerPath = custom || findPlayerPath(player as 'vlc' | 'mpv');
             if (!playerPath) {
                 logger.error(`${player} not found at any known path.`);
                 return { success: false, error: `${player} not found. Please install it or set a custom path in settings.` };

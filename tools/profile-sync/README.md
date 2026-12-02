@@ -20,8 +20,8 @@ Limits: 1 MB per account, 100 KB per value, 200 entries per request, 60 requests
 ```sh
 cd tools/profile-sync
 npx wrangler@4.154.0 login
-npx wrangler@4.154.0 d1 create dxbi-sync     # put the database_id in wrangler.toml
-npx wrangler@4.154.0 d1 execute dxbi-sync --remote --file schema.sql
+npx wrangler@4.154.0 d1 create hank-sync     # put the database_id in wrangler.toml
+npx wrangler@4.154.0 d1 execute hank-sync --remote --file schema.sql
 npx wrangler@4.154.0 deploy
 ```
 

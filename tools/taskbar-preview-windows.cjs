@@ -35,7 +35,7 @@ const deadline = setTimeout(() => { console.error("FAIL test timed out"); app.ex
 app.whenReady().then(async () => {
     Shell = fromApp("./dist/core/MpvShell").default;
     win = new BrowserWindow({ width: 960, height: 540, frame: false, transparent: true, show: false,
-        resizable: false, backgroundColor: "#00000000", title: "dx.bi preview regression test" });
+        resizable: false, backgroundColor: "#00000000", title: "Hank preview regression test" });
     await win.loadURL("about:blank");
     Shell.setup(win);
     win.show(); // Match the app: establish ownership/taskbar styles before revealing the window.
@@ -100,7 +100,7 @@ app.whenReady().then(async () => {
     await waitFor("an updated thumbnail while minimized", () => hashes.some(hash => hash !== firstHash) || errors.length);
     assert.deepEqual(errors, []);
     assert.ok(win.isMinimized());
-    console.log("PASS thumbnail frames continue changing while dx.bi is minimized");
+    console.log("PASS thumbnail frames continue changing while Hank is minimized");
 
     command(["set_property", "pause", true]);
     await sleep(1300);

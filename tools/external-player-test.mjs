@@ -159,7 +159,7 @@ function serveClip() {
   }).listen(CLIP_PORT, "127.0.0.1");
 }
 
-const stream = { url: `http://127.0.0.1:${CLIP_PORT}/clip.mp4`, name: "dx.bi test", title: "external player" };
+const stream = { url: `http://127.0.0.1:${CLIP_PORT}/clip.mp4`, name: "Hank test", title: "external player" };
 const playerHashFor = (type, metaId, videoId) => `#/player/${encodeURIComponent(zlib.deflateSync(Buffer.from(JSON.stringify(stream))).toString("base64"))}/${encodeURIComponent(`http://127.0.0.1:${CLIP_PORT}/manifest.json`)}/${encodeURIComponent("https://v3-cinemeta.strem.io/manifest.json")}/${type}/${metaId}/${encodeURIComponent(videoId)}`;
 const playerHash = playerHashFor("movie", MOVIE, MOVIE);
 // A series episode (Breaking Bad S1 E1), and the one after it
@@ -183,10 +183,10 @@ async function main() {
 
   launch();
   // Stops before touching anything unless dx.bi really is in the test profile
-  const dataDir = await waitFor("dx.bi's user data path", () => appLog.match(/User data path: (.*)/)?.[1]?.trim(), 30000);
-  if (!dataDir.startsWith(profile)) throw new Error(`dx.bi is using ${dataDir}, not the test profile: stopping`);
+  const dataDir = await waitFor("Hank's user data path", () => appLog.match(/User data path: (.*)/)?.[1]?.trim(), 30000);
+  if (!dataDir.startsWith(profile)) throw new Error(`Hank is using ${dataDir}, not the test profile: stopping`);
   await connect();
-  pass(`dx.bi running in a test profile (${dataDir})`);
+  pass(`Hank running in a test profile (${dataDir})`);
 
   await evaluate(`localStorage.setItem("checkForUpdatesOnStartup","false"); localStorage.setItem("externalPlayer","mpv"); ${mpvPath ? `localStorage.setItem("externalPlayerMpvPath", ${JSON.stringify(mpvPath)});` : ""} true`);
 
@@ -194,7 +194,7 @@ async function main() {
   console.log("\nFirst watch");
   let socket = await play([]);
   pass("Play opened the stream in mpv");
-  check(!(await evaluate("location.hash")).startsWith("#/player"), "dx.bi went back from its own player", "dx.bi stayed on its own player page");
+  check(!(await evaluate("location.hash")).startsWith("#/player"), "Hank went back from its own player", "Hank stayed on its own player page");
   check(await evaluate(`!!document.getElementById("dxbi-ext-progress")`), "the progress pop-up shows", "no progress pop-up");
   const title = await mpv(socket, ["get_property", "media-title"]).catch(() => "");
   check(title && title !== "clip.mp4", `mpv's window is named after the title ("${title}")`, `mpv's title is "${title}"`);
@@ -248,20 +248,20 @@ async function main() {
   check(watched && watched.flaggedWatched && watched.timesWatched >= 1, `Stremio marked it watched (${(watched?.timeWatched / 1000).toFixed(0)} s of ${(watched?.duration / 1000).toFixed(0)} s watched)`, `after watching to 70%: ${JSON.stringify(watched)}`);
 
   // 3. Close dx.bi while mpv plays: the place is saved before the window goes
-  console.log("\nClosing dx.bi while mpv plays");
+  console.log("\nClosing Hank while mpv plays");
   socket = await play([]);
   await mpv(socket, ["set_property", "speed", 1]);
   await mpv(socket, ["set_property", "time-pos", 15]);
   await sleep(2500);
   const leftAt = await mpv(socket, ["get_property", "time-pos"]);
   await evaluate(`window.close(); true`).catch(() => { /* the page goes */ });
-  await waitFor("dx.bi to close", () => app.exitCode !== null, 15000).catch((e) => fail(e.message));
+  await waitFor("Hank to close", () => app.exitCode !== null, 15000).catch((e) => fail(e.message));
   await mpv(socket, ["quit"]).catch(() => { /* quits */ });
   launch();
   await connect();
   const kept = await waitFor("Continue Watching after restarting", continueWatching, 20000).catch(() => null);
   const keptAt = kept ? (kept.progress / 100) * CLIP_SECONDS : NaN;
-  check(Math.abs(keptAt - leftAt) < 2.5, `after restarting, Continue Watching has it at ${keptAt.toFixed(1)} s (dx.bi closed at ${leftAt.toFixed(1)} s)`, `after restarting: ${JSON.stringify(kept)}, dx.bi closed at ${leftAt}`);
+  check(Math.abs(keptAt - leftAt) < 2.5, `after restarting, Continue Watching has it at ${keptAt.toFixed(1)} s (Hank closed at ${leftAt.toFixed(1)} s)`, `after restarting: ${JSON.stringify(kept)}, Hank closed at ${leftAt}`);
 
   // 4. Stremio's own Settings → Player → "Play in external player" (the plugin opens it): the same
   console.log("\nStremio's \"Play in external player\" setting");

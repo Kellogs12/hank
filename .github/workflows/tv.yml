@@ -1,7 +1,7 @@
 name: Android apps
 
 # Publishing a release builds dx.bi TV (Android TV) and dx.bi for Android phones, and attaches
-# dxbi-tv.apk and dxbi-mobile.apk to that release.
+# hank-tv.apk and hank-mobile.apk to that release.
 # Running it by hand just builds them (kept as a workflow artifact).
 #
 # Release builds are signed with dx.bi TV's key, kept in the repository's secrets:
@@ -30,7 +30,7 @@ jobs:
         if: env.HAS_KEY != 'true'
         working-directory: .
         run: |
-          echo "::warning::DXBI_TV_KEYSTORE_B64 isn't set: dx.bi TV wasn't built. Attach a locally built, signed dxbi-tv.apk instead."
+          echo "::warning::DXBI_TV_KEYSTORE_B64 isn't set: Hank TV wasn't built. Attach a locally built, signed hank-tv.apk instead."
           exit 0
 
       - uses: actions/checkout@v4
@@ -53,8 +53,8 @@ jobs:
         # two apps from the same code: dx.bi TV, and dx.bi for phones (build.gradle.kts, productFlavors)
         run: |
           ./gradlew assembleTvRelease assembleMobileRelease --no-daemon
-          cp app/build/outputs/apk/tv/release/app-tv-release.apk dxbi-tv.apk
-          cp app/build/outputs/apk/mobile/release/app-mobile-release.apk dxbi-mobile.apk
+          cp app/build/outputs/apk/tv/release/app-tv-release.apk hank-tv.apk
+          cp app/build/outputs/apk/mobile/release/app-mobile-release.apk hank-mobile.apk
         env:
           DXBI_TV_KEYSTORE: ${{ runner.temp }}/dxbi-tv.jks
           DXBI_TV_KEYSTORE_PASSWORD: ${{ secrets.DXBI_TV_KEYSTORE_PASSWORD }}
@@ -66,12 +66,24 @@ jobs:
         with:
           name: dxbi-android
           path: |
-            tv/dxbi-tv.apk
-            tv/dxbi-mobile.apk
+            tv/hank-tv.apk
+            tv/hank-mobile.apk
           if-no-files-found: error
 
       - name: Attach to the release
         if: env.HAS_KEY == 'true' && github.event_name == 'release'
-        run: gh release upload "${{ github.event.release.tag_name }}" dxbi-tv.apk dxbi-mobile.apk --clobber
+        run: gh release upload "${{ github.event.release.tag_name }}" hank-tv.apk hank-mobile.apk --clobber
         env:
           GH_TOKEN: ${{ github.token }}
+
+      # The plugin the apps update to between releases, with its signature (tools/sign-plugin.mjs)
+      - name: Attach the signed plugin
+        if: env.HAS_KEY == 'true' && github.event_name == 'release'
+        working-directory: .
+        run: |
+          if [ -z "$HANK_PLUGIN_KEY" ]; then echo "::warning::HANK_PLUGIN_KEY isn't set: apps get plugin updates only with app releases"; exit 0; fi
+          node tools/sign-plugin.mjs dxbi.plugin.js
+          gh release upload "${{ github.event.release.tag_name }}" dxbi.plugin.js dxbi.plugin.js.sig --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HANK_PLUGIN_KEY: ${{ secrets.HANK_PLUGIN_KEY }}

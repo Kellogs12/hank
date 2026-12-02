@@ -243,7 +243,7 @@ class Stremio(context: Context, val engine: Engine, private val scope: Coroutine
      */
     suspend fun downloadStream(type: String, metaId: String, videoId: String, quality: String): Result<JSONObject> = runCatching {
         val args = JSONObject().put("method", "phone.download").put("args", JSONArray(listOf(type, metaId, videoId, quality)))
-        val answer = engine.call("dx", args, 60_000) as? JSONObject ?: error("dx.bi didn't answer. Try again.")
+        val answer = engine.call("dx", args, 60_000) as? JSONObject ?: error("Hank didn't answer. Try again.")
         answer.optJSONObject("stream") ?: error(answer.optString("error").ifEmpty { "Couldn't find a stream to download." })
     }
 
@@ -300,7 +300,7 @@ class Stremio(context: Context, val engine: Engine, private val scope: Coroutine
         ask("signIn", JSONObject().put("email", email).put("password", password))
         val answer = withTimeoutOrNull(20_000) {
             engine.events.filter { it.first == "UserAuthenticated" || it.first == "Error" }.first()
-        } ?: return "dx.bi couldn't connect. Check your connection and try again."
+        } ?: return "Hank couldn't connect. Check your connection and try again."
         if (answer.first == "UserAuthenticated") return null
         return answer.second?.optJSONObject("error")?.text("message") ?: "That email and password didn't work."
     }
@@ -424,21 +424,22 @@ class Stremio(context: Context, val engine: Engine, private val scope: Coroutine
         refreshExtras()
     }
 
-    fun chooseViewer(id: String) = scope.launch {
-        dx("viewers.select", id)
+    /** [pin]: the parental PIN when leaving a kids profile; [refused] runs when Hank says no */
+    fun chooseViewer(id: String, pin: String? = null, refused: () -> Unit = {}) = scope.launch {
+        if (dx("viewers.select", id, pin) == false) refused()
         refreshExtras()
     }
 
     /** A new viewer (their own library, progress and stats), who's then watching */
-    fun addViewer(name: String) = scope.launch {
+    fun addViewer(name: String, pin: String? = null, refused: () -> Unit = {}) = scope.launch {
         val added = dx("viewers.add", name.trim().take(20)) as? JSONObject
-        added?.optString("id")?.takeIf { it.isNotEmpty() }?.let { dx("viewers.select", it) }
+        added?.optString("id")?.takeIf { it.isNotEmpty() }?.let { if (dx("viewers.select", it, pin) == false) refused() }
         refreshExtras()
     }
 
     /** (never the last one: dx.bi always has someone watching) */
-    fun removeViewer(id: String) = scope.launch {
-        dx("viewers.remove", id)
+    fun removeViewer(id: String, pin: String? = null, refused: () -> Unit = {}) = scope.launch {
+        if (dx("viewers.remove", id, pin) == false) refused()
         refreshExtras()
     }
 }
