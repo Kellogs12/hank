@@ -60,6 +60,7 @@ jobs:
           node tools/profile-sync/test.mjs
           node tools/report-relay/test.mjs
           node tools/plugin-signature-test.mjs
+          node tools/kids-pin-test.mjs
 
       - name: Check watch party roles
         run: node tools/party-roles-test.mjs
