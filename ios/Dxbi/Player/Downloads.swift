@@ -89,7 +89,8 @@ final class Downloads: NSObject {
     private func save(_ item: Item) {
         let o: JSON = ["payload": item.payload, "state": item.state.rawValue, "written": item.written, "expected": item.expected, "file": item.file ?? NSNull()]
         guard let data = try? JSONSerialization.data(withJSONObject: o) else { return }
-        try? data.write(to: Self.folder(item.id).appendingPathComponent("item.json"))
+        // atomic: iOS can stop the app mid-write, and a half-written record would drop the finished video from the list
+        try? data.write(to: Self.folder(item.id).appendingPathComponent("item.json"), options: .atomic)
     }
 
     private func update(_ id: String, persist: Bool = true, _ change: (inout Item) -> Void) {

@@ -191,9 +191,13 @@ const UNSAFE_PROPS = new Set([
     "stream-record", "record-file", "screenshot-directory", "screenshot-dir", "watch-later-directory",
     "watch-later-dir", "include", "config-dir", "log-file", "dump-stats",
 ]);
-// mpv also answers to "options/<name>" and "file-local-options/<name>"
-const unsafeProp = (name: string) => UNSAFE_PROPS.has(name.replace(/^(file-local-)?options\//, ""));
-const unsafeArgs = (args: unknown[]) => args.some((a) => typeof a === "string" && unsafeProp(a));
+// mpv also answers to "options/<name>", "file-local-options/<name>" and list forms like "<name>-append"
+const unsafeProp = (name: string) =>
+    UNSAFE_PROPS.has(name.replace(/^(file-local-)?options\//, "").replace(/-(append|add|set|pre|clr|remove|del|toggle)$/, ""));
+// …and loadfile takes "name=value,name=value" options: every name in such a string is checked
+// (splitting on every comma finds each real name, plus some that aren't: the safe side)
+const unsafeArgs = (args: unknown[]) => args.some((a) => typeof a === "string" &&
+    (unsafeProp(a) || (a.includes("=") && a.split(",").some((part) => unsafeProp(part.split("=")[0].trim())))));
 
 export default class MpvShell {
     private static mpv: ChildProcess | null = null;

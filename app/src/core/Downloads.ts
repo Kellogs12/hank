@@ -2,7 +2,7 @@ import { app, BrowserWindow, dialog, ipcMain, net, powerSaveBlocker, shell } fro
 import { createServer, IncomingMessage, Server, ServerResponse } from "http";
 import { AddressInfo } from "net";
 import { randomBytes } from "crypto";
-import { createReadStream, existsSync, promises as fsp, readFileSync, statSync, writeFileSync } from "fs";
+import { copyFileSync, createReadStream, existsSync, promises as fsp, readFileSync, renameSync, statSync, writeFileSync } from "fs";
 import { basename, dirname, extname, join } from "path";
 import { homedir } from "os";
 import { execFile } from "child_process";
@@ -117,7 +117,10 @@ class DownloadsImpl {
         try {
             const saved = JSON.parse(readFileSync(this.indexPath, "utf8"));
             if (Array.isArray(saved)) this.entries = saved.filter((e) => e && typeof e.id === "string");
-        } catch { /* nothing yet */ }
+        } catch {
+            // unreadable (not just missing): keep a copy before the next save replaces it
+            if (existsSync(this.indexPath)) try { copyFileSync(this.indexPath, this.indexPath + ".bad"); } catch { /* read-only */ }
+        }
         // whatever was running when dx.bi closed carries on where its file got to
         for (const e of this.entries) {
             if (e.state === "downloading") e.state = "queued";
@@ -425,8 +428,10 @@ class DownloadsImpl {
             if (e.size > 0 && e.size < 20e6 && !e.torrent) throw fatal("That link gave a short clip instead of the video: usually your debrid service doesn't have it ready yet (it's fetching it now). Try again in a few minutes, or pick another stream.");
             if (!e.file) e.file = await this.pathFor(e, res.headers.get("content-type") || "");
             await fsp.mkdir(dirname(e.file), { recursive: true });
+            // the other running downloads still need their share of the same space
+            const others = this.entries.reduce((n, x) => n + (x !== e && x.state === "downloading" && x.size > 0 ? Math.max(0, x.size - x.received) : 0), 0);
             const needed = (e.size || 0) - e.received;
-            const free = await this.freeSpace(dirname(e.file));
+            const free = await this.freeSpace(dirname(e.file)) - others;
             if (needed > 0 && free >= 0 && free < needed + 200e6) throw fatal(`Not enough space: it needs ${(needed / 1e9).toFixed(1)} GB and ${(free / 1e9).toFixed(1)} GB is free. Free some up or choose another folder in Downloads → Settings.`);
 
             const out = await fsp.open(e.file, e.received > 0 ? "a" : "w");
@@ -592,7 +597,10 @@ class DownloadsImpl {
     private changed(): void {
         if (!this.saveTimer) this.saveTimer = setTimeout(() => {
             this.saveTimer = null;
-            fsp.writeFile(this.indexPath, JSON.stringify(this.entries)).catch((err) => logger.warn(`Couldn't save the downloads list: ${err}`));
+            // a new file, then a rename: a crash mid-save leaves the old list, never half of one
+            const tmp = this.indexPath + ".tmp";
+            fsp.writeFile(tmp, JSON.stringify(this.entries)).then(() => fsp.rename(tmp, this.indexPath))
+                .catch((err) => logger.warn(`Couldn't save the downloads list: ${err}`));
         }, 1500);
         if (!this.sendTimer) this.sendTimer = setTimeout(() => {
             this.sendTimer = null;
@@ -602,7 +610,10 @@ class DownloadsImpl {
     }
 
     flush(): void {
-        try { writeFileSync(this.indexPath, JSON.stringify(this.entries)); } catch { /* closing anyway */ }
+        try {
+            writeFileSync(this.indexPath + ".tmp", JSON.stringify(this.entries));
+            renameSync(this.indexPath + ".tmp", this.indexPath);
+        } catch { /* closing anyway */ }
     }
 
     // ---------------------------------------------------------------------------------------------

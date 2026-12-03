@@ -735,20 +735,26 @@
     }
   }
 
-  // Keep the cache bounded: drop expired entries, then the oldest beyond `limit`
+  // The other caches kept per title (each entry has its time in `t`); they only ever grow otherwise
+  const CACHE_PREFIXES = [META_PREFIX, "dxbi.age:", "dxbi.eps.", "dxbi.tmdb2imdb.", "dxbi.afl."];
+
+  // Keep the caches bounded: drop expired metadata, then the oldest of each cache beyond `limit`
   function pruneCache(limit) {
     try {
-      const entries = [];
+      const byPrefix = new Map(CACHE_PREFIXES.map((p) => [p, []]));
       for (const k of Object.keys(localStorage)) {
-        if (!k.startsWith(META_PREFIX)) continue;
+        const prefix = CACHE_PREFIXES.find((p) => k.startsWith(p));
+        if (!prefix) continue;
         let t = 0;
         try { t = JSON.parse(localStorage.getItem(k)).t || 0; } catch (_) { /* corrupt entry */ }
-        if (Date.now() - t > META_TTL) localStorage.removeItem(k);
-        else entries.push([k, t]);
+        if (prefix === META_PREFIX && Date.now() - t > META_TTL) localStorage.removeItem(k);
+        else byPrefix.get(prefix).push([k, t]);
       }
-      const keep = limit || Math.floor(entries.length / 2);
-      entries.sort((a, b) => a[1] - b[1]);
-      entries.slice(0, Math.max(0, entries.length - keep)).forEach(([k]) => localStorage.removeItem(k));
+      for (const entries of byPrefix.values()) {
+        const keep = limit || Math.floor(entries.length / 2);
+        entries.sort((a, b) => a[1] - b[1]);
+        entries.slice(0, Math.max(0, entries.length - keep)).forEach(([k]) => localStorage.removeItem(k));
+      }
     } catch (_) { /* ignore */ }
   }
 
@@ -10431,7 +10437,14 @@
     save(v) {
       store.set("viewers", v);
     },
+    // Sync takes two viewers with the same name for one person and merges them, so one device
+    // never has two (a rename to "Dad " next to "Dad" would lose one's progress and stats)
+    nameTaken(name, except) {
+      const n = name.trim().slice(0, 20).toLowerCase();
+      return this.list().list.some((x) => x.id !== except && String(x.name || "").trim().toLowerCase() === n);
+    },
     add(name) {
+      if (this.nameTaken(name)) return null;
       const v = this.list();
       const used = new Set(v.list.map((x) => x.colour));
       const colour = VIEWER_COLOURS.find((c) => !used.has(c)) || VIEWER_COLOURS[v.list.length % VIEWER_COLOURS.length];
@@ -10455,8 +10468,10 @@
     rename(id, name) {
       const v = this.list();
       const viewer = v.list.find((x) => x.id === id);
-      if (viewer && name.trim()) viewer.name = name.trim().slice(0, 20);
+      if (!viewer || !name.trim() || this.nameTaken(name, id)) return false;
+      viewer.name = name.trim().slice(0, 20);
       this.save(v);
+      return true;
     },
     // Leaving a kids profile needs the parental PIN, whichever screen asks (the phone passes the PIN it asked for)
     async kidsMayLeave(why, pin) {
@@ -10994,7 +11009,7 @@
           }
         } else {
           const name = await this.ask("Rename viewer", viewer.name);
-          if (name) viewers.rename(id, name);
+          if (name && !viewers.rename(id, name)) await this.nameInUse(name);
         }
         this.render();
         return;
@@ -11009,7 +11024,7 @@
       }
       if (e.target.closest("[data-add]")) {
         const name = await this.ask("Add viewer", "");
-        if (name) viewers.add(name);
+        if (name && !viewers.add(name)) await this.nameInUse(name);
         this.render();
         return;
       }
@@ -11025,6 +11040,10 @@
       if (typeof prompt !== "function") return null;
       const answer = await prompt("dxbi-viewer", title, "Name (up to 20 characters)", value);
       return answer && answer.trim() ? answer.trim().slice(0, 20) : null;
+    },
+
+    nameInUse(name) {
+      return window.StremioEnhancedAPI?.showAlert?.("warning", "Name in use", `There's already a viewer called ${name}. Pick another name.`, ["OK"]);
     },
 
     close() {
@@ -11442,16 +11461,39 @@
       store.set("parentPin", await this.hash(clean));
       return true;
     },
+    // After 5 wrong PINs, a wait before the next try: 30 s, doubling each time, at most an hour.
+    // Kept in the store (not synced), so reloading the page doesn't reset it.
+    lockedFor(now = Date.now()) {
+      const f = store.get("parentPinFails", null);
+      if (!f || f.n < 5) return 0;
+      return Math.max(0, f.at + Math.min(3600000, 30000 * 2 ** (f.n - 5)) - now);
+    },
+
+    async verify(pin, saved) {
+      if ((await this.hash(String(pin).replace(/\s/g, ""))) === saved) {
+        store.set("parentPinFails", null);
+        return true;
+      }
+      const f = store.get("parentPinFails", null);
+      store.set("parentPinFails", { n: (f ? f.n : 0) + 1, at: Date.now() });
+      return false;
+    },
+
     // true when there's no PIN, or the right one is given
     async check(why, given) {
       const saved = store.get("parentPin", null);
       if (!saved) return true;
-      if (typeof given === "string") return (await this.hash(given.replace(/\s/g, ""))) === saved;
+      const wait = this.lockedFor();
+      if (wait) {
+        await window.StremioEnhancedAPI?.showAlert?.("warning", "Too many wrong PINs", `Try again in ${Math.ceil(wait / 60000)} min.`, ["OK"]);
+        return false;
+      }
+      if (typeof given === "string") return this.verify(given, saved);
       const prompt = window.StremioEnhancedAPI && window.StremioEnhancedAPI.showPrompt;
       if (typeof prompt !== "function") return false;
       const pin = await prompt("dxbi-viewer", "Parental PIN", why || "Enter the parental PIN.", "");
       if (pin == null) return false;
-      if ((await this.hash(String(pin).replace(/\s/g, ""))) === saved) return true;
+      if (await this.verify(pin, saved)) return true;
       await window.StremioEnhancedAPI.showAlert?.("warning", "Wrong PIN", "That isn't the parental PIN.", ["OK"]);
       return false;
     },
