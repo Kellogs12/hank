@@ -541,6 +541,8 @@ final class Stremio {
             "error": error ?? NSNull(),
             "hash": active?.string("hash") ?? "",
             "videoId": active?.string("videoId") ?? "",
+            "audioLang": playback?.pickedAudio ?? NSNull(),
+            "subLang": playback?.pickedSub ?? NSNull(),
         ]
         page.js("window.__dxbiIos.active = ''; window.__dxbiIos.pendingClose = \(Json.quote(Json.encode(close))); window.__dxbiTv && window.__dxbiTv.playerClosed && window.__dxbiTv.playerClosed()")
         playback = nil

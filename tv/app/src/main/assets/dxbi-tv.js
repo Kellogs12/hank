@@ -632,6 +632,35 @@
     }
   }
 
+  // The audio and subtitle languages picked in Hank's player, per series, so its next episodes start
+  // in them ("" for subtitles: turned off). { [metaId]: { audio, sub, t } }, the newest 300 series
+  const TRACKS_KEY = "dxbi.tracks";
+  const tracksMemory = {
+    all() {
+      try { return JSON.parse(localStorage.getItem(TRACKS_KEY) || "{}") || {}; } catch (_) { return {}; }
+    },
+    get(metaId) {
+      return (metaId && this.all()[metaId]) || null;
+    },
+    // picked: what the player says was chosen (null/undefined: left as it was)
+    keep(metaId, audio, sub) {
+      if (!metaId || (typeof audio !== "string" && typeof sub !== "string")) return;
+      const all = this.all();
+      const was = all[metaId] || {};
+      all[metaId] = { audio: typeof audio === "string" && audio ? audio : was.audio, sub: typeof sub === "string" ? sub : was.sub, t: Date.now() };
+      const ids = Object.keys(all).sort((a, b) => (all[b].t || 0) - (all[a].t || 0));
+      for (const id of ids.slice(300)) delete all[id];
+      try { localStorage.setItem(TRACKS_KEY, JSON.stringify(all)); } catch (_) { /* storage full: just not remembered */ }
+    },
+  };
+
+  // Scrobble hooks (dx.bi's scrobble.emit): start, pause and stop for Hank's own player
+  const scrobbleEmit = (action, media, progress) => {
+    const dx = window.__dxbi;
+    if (dx && dx.scrobble) dx.scrobble.emit(action, media, progress);
+  };
+  const percent = (timeMs, durationMs) => (durationMs > 0 ? (timeMs / durationMs) * 100 : 0);
+
   async function startHandoff() {
     const hash = location.hash;
     if (!/^#\/player\//.test(hash) || (handoff && handoff.hash === hash)) return;
@@ -761,7 +790,11 @@
     const episode = video && video.season != null ? `S${video.season} E${video.episode}${video.title || video.name ? ` · ${video.title || video.name}` : ""}` : "";
 
     const profile = await profileSettings();
-    const subtitleLanguage = await startSubtitleLanguage();
+    // A series: the languages picked in its earlier episodes come first
+    const seriesId = video && video.season != null ? meta.id || (state.selected.metaRequest && state.selected.metaRequest.path && state.selected.metaRequest.path.id) : null;
+    const kept = tracksMemory.get(seriesId);
+    const subtitleLanguage = kept && typeof kept.sub === "string" ? kept.sub : await startSubtitleLanguage();
+    const audioLanguage = (kept && kept.audio) || profile.audioLanguage || "";
     // Skip intro / recap / credits: the times dx.bi has for this episode (looked up while the player
     // gets ready, never holding it up for long). Meanwhile the subtitle addons get a moment to answer
     const metaPath = state.selected.metaRequest && state.selected.metaRequest.path;
@@ -780,7 +813,9 @@
     ], subtitleLanguage);
     // (where the end credits start, in seconds: stopped past there counts as finished)
     const credits = (skips || []).find((s) => s && s.type === "credits");
-    handoff = { hash, videoId, started: Date.now(), creditsAt: credits && credits.start > 0 ? credits.start : 0 };
+    const media = metaPath && metaPath.id ? { type: metaPath.type, metaId: metaPath.id, videoId } : null;
+    // (scrobbles start with the player's first report, which knows the length)
+    handoff = { hash, videoId, seriesId, media, paused: true, scrobbled: false, started: Date.now(), creditsAt: credits && credits.start > 0 ? credits.start : 0 };
     tv.partyVideo = new NativeVideo();
     partySeen = "";
     note(`playing in Hank's player: ${describeStream(stream, url, torrent, headers)}`);
@@ -794,7 +829,7 @@
       accent: await accentFor(meta),
       next: nextLink(state) ? { title: nextTitle(state.nextVideo), thumbnail: state.nextVideo.thumbnail || "" } : null,
       upNext: (dx && dx.settings && dx.settings.upNext) || "10",
-      audioLanguage: profile.audioLanguage || "",
+      audioLanguage,
       // (empty: subtitles start off)
       subtitleLanguage,
       // Stremio's subtitle settings (Settings → Player), drawn the same way by the native player
@@ -891,6 +926,11 @@
     const dx = window.__dxbi;
     if (window.__dxbiEngine && !paused && playingSince && now - playingSince < 15000 && dx && dx.statsPlayed) dx.statsPlayed((now - playingSince) / 1000);
     playingSince = paused ? 0 : now;
+    if (!!paused !== handoff.paused) {
+      handoff.paused = !!paused;
+      if (!paused) handoff.scrobbled = true;
+      if (handoff.scrobbled) scrobbleEmit(paused ? "pause" : "start", handoff.media, percent(timeMs, durationMs));
+    }
     silenceWebPlayer();
     dispatch({ action: "Player", args: { action: "TimeChanged", args: { time: Math.max(0, Math.round(timeMs)), duration: Math.max(0, Math.round(durationMs)), device: "dxbi-tv" } } });
     dispatch({ action: "Player", args: { action: "PausedChanged", args: { paused: !!paused } } });
@@ -939,8 +979,14 @@
     }
   }
 
-  async function closeHandoff(timeMs, durationMs, ended, error, next) {
+  // picked: { audioLang, subLang }, the languages chosen in the player (missing: none chosen)
+  async function closeHandoff(timeMs, durationMs, ended, error, next, picked) {
     tv.partyVideo = null;
+    if (handoff) {
+      tracksMemory.keep(handoff.seriesId, picked && picked.audioLang, picked && picked.subLang);
+      if (handoff.scrobbled) scrobbleEmit("stop", handoff.media, ended ? 100 : percent(timeMs, durationMs));
+      handoff.paused = true; // (the last progress report below isn't a pause)
+    }
     if (handoff && /^#\/player\//.test(location.hash)) {
       if (timeMs > 0) tv.onProgress(timeMs, durationMs, true);
       if (ended) dispatch({ action: "Player", args: { action: "Ended" } });
@@ -988,7 +1034,7 @@
     if (!raw) return;
     try {
       const c = JSON.parse(raw);
-      closeHandoff(c.timeMs, c.durationMs, c.ended, c.error, c.next);
+      closeHandoff(c.timeMs, c.durationMs, c.ended, c.error, c.next, c);
     } catch (err) {
       console.warn("[Hank TV] couldn't read how the player closed", err);
     }
@@ -1018,7 +1064,7 @@
     silenceWebPlayer();
     resuming = false;
     if (closed) {
-      closeHandoff(info.timeMs, info.durationMs, info.ended, info.error, info.next);
+      closeHandoff(info.timeMs, info.durationMs, info.ended, info.error, info.next, info);
     } else {
       tv.playerClosed(); // it may have closed while we waited
     }

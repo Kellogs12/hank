@@ -545,6 +545,17 @@ class PlayerActivity : AppCompatActivity() {
         if (extras?.keep(exo.currentPosition, duration, ended = false) != true) PlaybackBus.listener?.onProgress(exo.currentPosition, duration, !exo.isPlaying)
     }
 
+    /**
+     * The language picked from the menu for audio or subtitles: the menus set an override (or turn
+     * subtitles off), the start doesn't. null: nothing picked; "" for subtitles: off
+     */
+    private fun picked(type: Int): String? {
+        val p = player?.trackSelectionParameters ?: return null
+        if (type == C.TRACK_TYPE_TEXT && type in p.disabledTrackTypes) return ""
+        val o = p.overrides.values.firstOrNull { it.type == type } ?: return null
+        return o.mediaTrackGroup.getFormat(o.trackIndices.firstOrNull() ?: 0).language?.takeIf { it.isNotEmpty() && it != "und" }
+    }
+
     /** Closes the player and says how it went ([positionMs]/[durationMs]: where another app left it, instead of this one) */
     private fun finishWith(ended: Boolean = false, error: String? = null, next: Boolean = false, positionMs: Long? = null, durationMs: Long? = null) {
         if (closed) return
@@ -554,7 +565,7 @@ class PlayerActivity : AppCompatActivity() {
         val exo = player
         val duration = durationMs?.takeIf { it > 0 } ?: exo?.duration?.takeIf { it != C.TIME_UNSET } ?: 0L
         val position = if (ended) duration else positionMs ?: exo?.currentPosition ?: 0L
-        if (extras?.keep(position, duration, ended) != true) PlaybackBus.closed(position, duration, ended, error, next)
+        if (extras?.keep(position, duration, ended) != true) PlaybackBus.closed(position, duration, ended, error, next, picked(C.TRACK_TYPE_AUDIO), picked(C.TRACK_TYPE_TEXT))
         if (torrent) TorrentEngine.close()
         finish()
     }

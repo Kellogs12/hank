@@ -11656,6 +11656,84 @@
     return h ? `${h}h ${String(m).padStart(2, "0")}m` : `${m}m`;
   }
 
+  // ---------------------------------------------------------------------------
+  // Scrobble hooks: what's playing, for trackers to follow (Trakt, AniList, MAL; none yet).
+  // dx.bi.scrobble.on(fn) gets { action: "start" | "pause" | "stop", type, metaId, videoId, progress }
+  // (progress 0–100). The web and desktop player report here; Hank's own players (TV, phone,
+  // iPhone) through dxbi-tv.js
+  // ---------------------------------------------------------------------------
+  const scrobble = {
+    listeners: new Set(),
+    video: null,
+    hash: null,
+    media: null,
+    started: false,
+    progress: 0,
+
+    on(fn) {
+      this.listeners.add(fn);
+      return () => this.listeners.delete(fn);
+    },
+
+    emit(action, media, progress) {
+      if (!media || !media.metaId) return;
+      const e = { action, type: media.type, metaId: media.metaId, videoId: media.videoId || null, progress: Math.round(Math.max(0, Math.min(100, progress || 0)) * 10) / 10 };
+      for (const fn of this.listeners) {
+        try { fn(e); } catch (err) { console.warn("[Hank] a scrobble listener failed", err); }
+      }
+    },
+
+    // Called on every sync. (Hank's own players hand the web player a silent copy: dxbi-tv.js reports those)
+    ensure() {
+      const video = !window.__dxbiTv && currentRoute() === "player" ? document.querySelector('[class*="player-container"] video') : null;
+      if (video === this.video && (!video || this.hash === location.hash)) return;
+      if (this.started) this.emit("stop", this.media, this.progress);
+      if (this.video) for (const t of ["playing", "pause", "ended", "timeupdate"]) this.video.removeEventListener(t, this.onEvent);
+      this.video = video;
+      this.hash = location.hash;
+      this.media = null;
+      this.started = false;
+      this.progress = 0;
+      if (!video) return;
+      for (const t of ["playing", "pause", "ended", "timeupdate"]) video.addEventListener(t, this.onEvent);
+      this.loadMedia(location.hash);
+    },
+
+    async loadMedia(hash) {
+      const { getState } = core();
+      for (let i = 0; i < 20 && getState && this.hash === hash && !this.media; i++) {
+        try {
+          const sel = (await getState("player"))?.selected;
+          const mp = sel?.metaRequest?.path;
+          if (mp && mp.id && this.hash === hash) this.media = { type: mp.type, metaId: mp.id, videoId: sel.streamRequest?.path?.id || null };
+        } catch (_) { /* not ready yet */ }
+        if (!this.media) await new Promise((r) => setTimeout(r, 500));
+      }
+      // it was already playing before Stremio said what it is
+      if (this.media && this.video && !this.video.paused) this.onEvent({ type: "playing" });
+    },
+
+    onEvent: (e) => {
+      const self = scrobble;
+      const v = self.video;
+      if (!v) return;
+      if (v.duration > 0) self.progress = (v.currentTime / v.duration) * 100;
+      if (e.type === "timeupdate" || !self.media) return;
+      if (e.type === "playing" && !self.started) {
+        self.started = true;
+        self.emit("start", self.media, self.progress);
+      } else if (e.type === "playing" && self.paused) {
+        self.emit("start", self.media, self.progress);
+      } else if (e.type === "pause" && self.started && !v.ended) {
+        self.emit("pause", self.media, self.progress);
+      } else if (e.type === "ended" && self.started) {
+        self.started = false;
+        self.emit("stop", self.media, 100);
+      }
+      self.paused = e.type === "pause";
+    },
+  };
+
   const stats = {
     data: null,
     video: null,
@@ -16044,6 +16122,7 @@
     if (currentRoute() === "detail") filler.ensureDetail();
     playback.ensure();
     stats.ensure();
+    scrobble.ensure();
     upNext.ensure();
     if (settings.newEpisodes) episodes.refresh();
   }
@@ -17401,6 +17480,8 @@
     report,
     // the app's own player: seconds just spent watching (Watch stats)
     statsPlayed: (sec) => stats.played(sec),
+    // Scrobble hooks: on(fn) for trackers; emit(action, { type, metaId, videoId }, progress) from Hank's own players
+    scrobble: { on: (fn) => scrobble.on(fn), emit: (action, media, progress) => scrobble.emit(action, media, progress) },
     // dx.bi's phone app: what Home's own rows show, as data for its native screens (read only; the
     // page's rows above are built from the same things)
     phone: {

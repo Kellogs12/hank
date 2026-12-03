@@ -188,6 +188,19 @@ final class Playback: Identifiable {
 
     func playNext() { finish(ended: true, next: true) }
 
+    // The languages picked from the menu (nil: none picked; "" for subtitles: turned off). The page
+    // keeps them for this series' next episodes
+    @ObservationIgnored private(set) var pickedAudio: String?
+    @ObservationIgnored private(set) var pickedSub: String?
+
+    /** A track picked from the menu (nil: subtitles off) */
+    func choose(_ type: String, _ track: MPV.Track?) {
+        mpv.select(type, track?.id)
+        // (a track with no language says nothing to keep)
+        guard track == nil || !(track?.lang.isEmpty ?? true) else { return }
+        if type == "audio" { pickedAudio = track?.lang } else { pickedSub = track?.lang ?? "" }
+    }
+
     // MARK: - Subtitles and sound
 
     /**
