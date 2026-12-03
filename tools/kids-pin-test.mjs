@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const source = readFileSync(join(root, "dxbi.plugin.js"), "utf8");
+const source = readFileSync(join(root, "dxbi.plugin.js"), "utf8").replace(/\r\n/g, "\n");
 const section = (name) => {
   const start = source.indexOf(`  const ${name} = {`);
   const end = source.indexOf("\n  };\n", start);
