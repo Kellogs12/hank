@@ -8271,9 +8271,10 @@
   .dxe-who-opt.dxe-who-del { color: #ff6b6b; }
   .dx-vol-tip { position: fixed; z-index: 100002; transform: translateX(-50%); padding: .2rem .5rem; border-radius: .35rem; background: rgba(15,15,18,.92); color: #fff; font: 600 .8rem Inter, system-ui, sans-serif !important; pointer-events: none; opacity: 0; transition: opacity .15s; }
   .dx-vol-tip.is-on { opacity: 1; }
-  .dx-top10 [class*="meta-items-container"] { counter-reset: dx-rank; }
-  .dx-top10 [class*="meta-items-container"] > [class*="meta-item-container"] { counter-increment: dx-rank; }
-  .dx-top10 [class*="meta-items-container"] > [class*="meta-item-container"]:nth-child(-n+10) [class*="poster-container"]::after { content: counter(dx-rank); position: absolute; left: .45rem; top: .1rem; z-index: 2; color: #fff; font: 900 clamp(1.8rem, 3.2vw, 3.2rem)/1 Inter, system-ui, sans-serif; letter-spacing: -.04em; text-shadow: 0 2px 10px rgba(0,0,0,.7); pointer-events: none; }
+  /* (::before: the theme draws each poster's ring with ::after) */
+  #app .dx-top10 [class*="meta-items-container"] { counter-reset: dx-rank; }
+  #app .dx-top10 [class*="meta-items-container"] > [class*="meta-item-container"] { counter-increment: dx-rank; }
+  #app .dx-top10 [class*="meta-items-container"] > [class*="meta-item-container"]:nth-child(-n+10) [class*="poster-container"]::before { content: counter(dx-rank); position: absolute; left: .45rem; top: .1rem; z-index: 2; color: #fff; font: 900 clamp(1.8rem, 3.2vw, 3.2rem)/1 Inter, system-ui, sans-serif; letter-spacing: -.04em; text-shadow: 0 2px 10px rgba(0,0,0,.7); pointer-events: none; }
   .dx-sleep { position: relative; }
   .dx-sleep[data-left]::after { content: attr(data-left); position: absolute; right: -.2rem; bottom: .1rem; padding: 0 .2rem; border-radius: .25rem; background: var(--dx-accent, #e50914); color: #fff; font: 800 .58rem/1.3 Inter, system-ui, sans-serif; pointer-events: none; }
   .dx-still { position: absolute; inset: 0; z-index: 100003; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; background: rgba(0,0,0,.78); color: #fff; font-family: Inter, system-ui, sans-serif; text-align: center; padding: 1rem; }
