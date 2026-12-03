@@ -392,7 +392,7 @@
     { key: "skipFiller", type: "toggle", label: "Skip filler episodes", description: "Up next jumps over filler to the next canon episode, picking the same release.", defaultValue: DEFAULTS.skipFiller },
     { key: "newEpisodes", type: "toggle", label: "New episode badges", description: "Marks shows in your library that have an episode you haven't seen since it came out.", defaultValue: DEFAULTS.newEpisodes },
     { key: "airingRow", type: "toggle", label: "Airing this week", description: "A row on Home with upcoming episodes of shows in your library, with countdowns.", defaultValue: DEFAULTS.airingRow },
-    { key: "rememberPlayback", type: "toggle", label: "Remember volume & speed", description: "Every stream starts at the volume and speed you last used.", defaultValue: DEFAULTS.rememberPlayback },
+    { key: "rememberPlayback", type: "toggle", label: "Remember volume, speed & fit", description: "Every stream starts at the volume, speed and Fit / Crop / Stretch you last used.", defaultValue: DEFAULTS.rememberPlayback },
     { key: "playerKeys", type: "toggle", label: "Extra keyboard shortcuts", description: "0–9 jump to 0–90% of the video, and ? shows every shortcut.", defaultValue: DEFAULTS.playerKeys },
     { key: "watchStats", type: "toggle", label: "Watch stats", description: "Counts how long you watch (on this PC only). See them under your profile menu → Your stats.", defaultValue: DEFAULTS.watchStats },
     { key: "whoIsWatching", type: "toggle", label: "Who's watching?", description: "With more than one viewer, choose who's watching at start. Each viewer has their own library, stats, volume and party name.", defaultValue: DEFAULTS.whoIsWatching },
@@ -3676,6 +3676,15 @@
   // ---------------------------------------------------------------------------
 
   // Hover labels for Stremio's player buttons that have none, by the icon they show
+  // The icon a Stremio button draws ("speed", "video-scale-crop"…), read from React: its class names are hashed
+  function stremioIconName(button) {
+    const svg = button.querySelector(":scope > svg");
+    const key = svg && Object.keys(svg).find((k) => k.startsWith("__reactFiber"));
+    let f = key ? svg[key] : null;
+    for (let n = 0; f && n < 4 && typeof f.memoizedProps?.name !== "string"; n++) f = f.return;
+    return f ? f.memoizedProps.name : null;
+  }
+
   const STREMIO_BUTTON_LABELS = {
     "chevron-back": "Back",
     network: "Statistics",
@@ -3788,11 +3797,7 @@
       const buttons = root.querySelectorAll('[class*="control-bar-button"], [class*="player-button"]');
       for (const b of buttons) {
         if (b.title || b.dataset.dxLabel) continue;
-        const svg = b.querySelector(":scope > svg");
-        const key = svg && Object.keys(svg).find((k) => k.startsWith("__reactFiber"));
-        let f = key ? svg[key] : null;
-        for (let n = 0; f && n < 4 && typeof f.memoizedProps?.name !== "string"; n++) f = f.return;
-        const name = f && f.memoizedProps.name;
+        const name = stremioIconName(b);
         // Stremio's Cast button needs Chrome's Google Cast; in the dx.bi app and on TV it does nothing
         if (name === "cast" && (IN_APP || IN_TV)) b.dataset.dxReplaced = "1";
         const label = name && STREMIO_BUTTON_LABELS[name];
@@ -7981,7 +7986,7 @@
     steps.push(() => { quickPlay.note().catch(() => { /* next sync */ }); });
     steps.push(() => reviews.ensure(), () => hideButton.ensure(), () => { endsAt.ensure().catch(() => { /* next sync */ }); }, () => { calendarFill.ensure().catch(() => { /* next sync */ }); }, () => { restrict.guard().catch(() => { /* next sync */ }); });
     if (currentRoute() !== "player") {
-      steps.push(() => cloudSync.watch(), () => hero.ensure(), filterRows, () => homeLayout.ensure(), () => myList.ensure(), () => forYou.ensure(), updateAllArrows, syncCards, () => librarySort.ensure(), () => libraryWatched.ensure(), applyWatchedTitles);
+      steps.push(() => cloudSync.watch(), () => hero.ensure(), filterRows, () => homeLayout.ensure(), () => myList.ensure(), () => forYou.ensure(), updateAllArrows, syncCards, () => librarySort.ensure(), () => surprise.ensure(), () => libraryWatched.ensure(), applyWatchedTitles);
     }
     // One failing step must never stop the others
     for (const step of steps) {
@@ -8417,6 +8422,7 @@
 
   .dxl-tools { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; padding: 0 1.5rem .9rem; }
   .dxl-tools > * { flex: none; }
+  .dxd-surprise { flex: none; margin-left: .5rem; }
   .dxl-tools::before { content: "Sort by"; margin-right: .35rem; color: rgba(255,255,255,.45); font: 600 .8rem Inter, system-ui, sans-serif; }
   #app .dxl-sorted [class*="selectable-inputs-container"] [class*="chip"][class*="active"] { background: transparent !important; border-color: rgba(255,255,255,.14) !important; color: rgba(255,255,255,.6) !important; }
   .dxl-opt { height: 2.3rem; padding: 0 1rem; border-radius: 1.15rem; font-size: .84rem !important; }
@@ -12092,8 +12098,32 @@
         if (this.video) for (const t of ["volumechange", "ratechange", "playing"]) this.video.removeEventListener(t, this.onEvent);
         this.video = video;
         this.applied = null;
+        this.fit = null;
         if (video) for (const t of ["volumechange", "ratechange", "playing"]) video.addEventListener(t, this.onEvent);
       }
+      // Stremio's Fit / Crop / Stretch fires no event, so notice it here. It keeps a choice per
+      // title; this keeps the viewer's last one. `fit` is null until this stream's one is applied.
+      const fit = video && video.style.objectFit;
+      if (this.fit && this.FITS.includes(fit) && fit !== this.fit && performance.now() >= this.quietUntil) {
+        this.fit = fit;
+        store.set(viewers.key("playback"), { ...store.get(viewers.key("playback"), {}), fit });
+      }
+    },
+
+    FITS: ["contain", "cover", "fill"],
+    fit: null,
+
+    // Step Stremio's own button round until it shows the saved fit, so its state and icon follow
+    applyFit(v, want, tries = 2) {
+      if (v !== this.video) return;
+      const btn = [...document.querySelectorAll('#app [class*="player-container"] [class*="control-bar-button"]')]
+        .find((b) => /^video-scale-/.test(stremioIconName(b) || ""));
+      if (v.style.objectFit === want || !tries || !btn || /disabled/.test(btn.className)) {
+        this.fit = v.style.objectFit || "contain";
+        return;
+      }
+      btn.click();
+      setTimeout(() => this.applyFit(v, want, tries - 1), 150);
     },
 
     onEvent: (e) => playback.handle(e.type),
@@ -12109,6 +12139,9 @@
         // Once per stream, as soon as it really plays (Stremio sets its own values while loading)
         this.applied = location.hash;
         const saved = store.get(viewers.key("playback"), null);
+        this.fit = null;
+        if (saved && this.FITS.includes(saved.fit)) this.applyFit(v, saved.fit);
+        else this.fit = v.style.objectFit || "contain";
         if (!saved) return;
         this.quietUntil = performance.now() + 1500;
         // mpv supports Stremio's 200% boost; real browser videos are limited to 100%.
@@ -15815,6 +15848,30 @@
   // Stremio's grid, so its own list is never moved around.
   // ---------------------------------------------------------------------------
 
+  // ---------------------------------------------------------------------------
+  // Discover: Surprise me opens a random title from what the filters show
+  // ---------------------------------------------------------------------------
+  const surprise = {
+    ensure() {
+      const inputs = currentRoute() === "discover" ? document.querySelector('#app [class*="discover-content"] [class*="selectable-inputs-container"]') : null;
+      if (!inputs || inputs.querySelector(":scope > .dxd-surprise")) return;
+      ensureExtrasStyle();
+      const b = document.createElement("button");
+      b.className = "dxl-opt dxd-surprise";
+      b.textContent = "Surprise me";
+      b.addEventListener("click", () => this.pick(inputs.parentElement));
+      inputs.append(b);
+    },
+
+    // only the cards on screen, so Stremio's filters and dx.bi's hidden watched titles already apply
+    // shortcut: picks from the pages loaded so far (Stremio loads more on scroll), fine for a random pick
+    pick(page) {
+      const cards = [...page.querySelectorAll('[class*="meta-items-container"] [class*="meta-item-container"]')].filter((c) => c.offsetParent !== null);
+      const info = cards.length ? cardInfo(cards[Math.floor(Math.random() * cards.length)]) : null;
+      if (info) location.hash = info.href;
+    },
+  };
+
   const LIB_ORDERS = { new: "Newest", old: "Oldest", rated: "Top rated" };
 
   const librarySort = {
@@ -18058,7 +18115,7 @@
       document.body.classList.remove("dx-watched-dim", "dx-watched-hide");
       librarySort.reset(document.querySelector('#app [class*="library-container"]'));
       document.removeEventListener("click", librarySort.onStremioSort, true);
-      document.querySelectorAll(".dx-tune-btn, .dx-stats-btn, .dxl-tools").forEach((el) => el.remove());
+      document.querySelectorAll(".dx-tune-btn, .dx-stats-btn, .dxl-tools, .dxd-surprise").forEach((el) => el.remove());
       document.querySelectorAll("[data-dx-replaced]").forEach((el) => delete el.dataset.dxReplaced);
       keys.close();
       statsPanel.close();

@@ -61,6 +61,7 @@ jobs:
           node tools/report-relay/test.mjs
           node tools/plugin-signature-test.mjs
           node tools/kids-pin-test.mjs
+          node tools/fit-surprise-test.mjs
 
       - name: Check watch party roles
         run: node tools/party-roles-test.mjs
