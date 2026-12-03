@@ -16,7 +16,7 @@ const ALLOWED_ORIGINS = new Set(["https://web.stremio.com"]);
 const STREMIO_API = "https://api.strem.io/api/getUser";
 
 // What can be kept: the profiles and their choices, and dx.bi's settings, nothing else
-const KEY = /^(viewers|libraryOwners|kidsAllow|(homeLayout|hidden|cwDismissed|progress):[\w-]{1,40})$/;
+const KEY = /^(viewers|libraryOwners|kidsAllow|parentPin|(homeLayout|hidden|cwDismissed|progress):[\w-]{1,40})$/;
 const MAX_BODY = 1536 * 1024;
 const MAX_ENTRIES = 200;
 const MAX_VALUE = 100 * 1024;
@@ -109,22 +109,25 @@ export default {
     for (const e of incoming) {
       if (!e || typeof e.k !== "string" || !KEY.test(e.k)) return reply(request, 400, { error: `Not something dx.bi syncs: ${String(e && e.k).slice(0, 40)}` });
       const t = Number(e.t);
-      if (!Number.isFinite(t) || t <= 0 || t > now + 86400000) return reply(request, 400, { error: "That isn't a dx.bi sync." });
+      if (!Number.isFinite(t) || t <= 0) return reply(request, 400, { error: "That isn't a dx.bi sync." });
       const v = JSON.stringify(e.v === undefined ? null : e.v);
       if (v.length > MAX_VALUE) return reply(request, 413, { error: `Too big to sync: ${e.k}` });
-      entries.push({ k: e.k, t: Math.floor(t), v });
+      // a device's clock decides between its writes, but one running fast can't win ahead of time
+      entries.push({ k: e.k, t: Math.floor(Math.min(t, now)), v });
     }
 
     // What the account has: the most recent of each key wins, and it all has to fit in its share
-    const stored = await env.DB.prepare("SELECT k, t, LENGTH(v) AS l FROM entries WHERE account = ?").bind(account).all();
+    // (rows saved before times were capped count from when they arrived)
+    const stored = await env.DB.prepare("SELECT k, MIN(t, s) AS t, LENGTH(v) AS l FROM entries WHERE account = ?").bind(account).all();
     const have = new Map((stored.results || []).map((r) => [r.k, r]));
     const storedSize = (stored.results || []).reduce((n, r) => n + r.l, 0);
     let size = storedSize;
     const writes = [];
     const written = new Set();
+    const refused = [];
     for (const e of entries) {
       const old = have.get(e.k);
-      if (old && old.t >= e.t) continue;
+      if (old && old.t >= e.t) { refused.push(e.k); continue; }
       size += e.v.length - (old ? old.l : 0);
       writes.push(e);
       written.add(e.k);
@@ -133,15 +136,23 @@ export default {
     if (size > MAX_ACCOUNT && size > storedSize) return reply(request, 413, { error: "These profiles are too big to sync." });
     if (writes.length) {
       const upsert = env.DB.prepare(
-        "INSERT INTO entries (account, k, t, v, s) VALUES (?, ?, ?, ?, ?) ON CONFLICT (account, k) DO UPDATE SET t = excluded.t, v = excluded.v, s = excluded.s WHERE excluded.t > entries.t"
+        "INSERT INTO entries (account, k, t, v, s) VALUES (?, ?, ?, ?, ?) ON CONFLICT (account, k) DO UPDATE SET t = excluded.t, v = excluded.v, s = excluded.s WHERE excluded.t > MIN(entries.t, entries.s)"
       );
       await env.DB.batch(writes.map((e) => upsert.bind(account, e.k, e.t, e.v, now)));
     }
 
     // What changed since this device last looked (but not what it just sent)
-    const changed = await env.DB.prepare("SELECT k, t, v FROM entries WHERE account = ? AND s > ?").bind(account, Math.max(0, since - OVERLAP)).all();
+    const changed = await env.DB.prepare("SELECT k, MIN(t, s) AS t, v FROM entries WHERE account = ? AND s > ?").bind(account, Math.max(0, since - OVERLAP)).all();
+    const rows = changed.results || [];
+    // …and what beat this device's own write, however long ago, or it would never hear of it
+    const missing = refused.filter((k) => !rows.some((r) => r.k === k));
+    for (let i = 0; i < missing.length; i += 90) {
+      const keys = missing.slice(i, i + 90);
+      const won = await env.DB.prepare(`SELECT k, MIN(t, s) AS t, v FROM entries WHERE account = ? AND k IN (${keys.map(() => "?").join(", ")})`).bind(account, ...keys).all();
+      rows.push(...(won.results || []));
+    }
     const out = [];
-    for (const r of changed.results || []) {
+    for (const r of rows) {
       if (written.has(r.k)) continue;
       let v = null;
       try { v = JSON.parse(r.v); } catch (_) { /* skipped below */ }

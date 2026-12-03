@@ -391,7 +391,8 @@ object Downloads {
                         }
                     } }
                 }
-                prefs.edit().putInt("storage", place.index).commit()
+                // a full phone is when people move, and when saving can fail: then keep the old copy
+                if (!prefs.edit().putInt("storage", place.index).commit()) error("Couldn't save the new place.")
                 from.deleteRecursively()
                 handler.post {
                     // start again as a new process, in the new place

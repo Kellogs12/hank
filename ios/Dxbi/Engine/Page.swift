@@ -230,7 +230,8 @@ final class Page: NSObject {
 
     fileprivate func received(_ message: WKScriptMessage) {
         // Only Stremio's own page, not a trailer or anything else it embeds
-        guard message.frameInfo.isMainFrame, message.frameInfo.securityOrigin.host == "web.stremio.com",
+        guard message.frameInfo.isMainFrame, message.frameInfo.securityOrigin.protocol == "https",
+              message.frameInfo.securityOrigin.host == "web.stremio.com",
               let body = message.body as? JSON else { return }
         switch body.string("op") {
         case "engine": engineMessage(body.string("json"))
@@ -257,7 +258,7 @@ extension Page: WKNavigationDelegate {
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
         guard let url = action.request.url else { return .allow }
         // Embedded trailers stay in the page
-        if action.targetFrame?.isMainFrame == false || url.host == "web.stremio.com" || url.scheme == "about" { return .allow }
+        if action.targetFrame?.isMainFrame == false || (url.scheme == "https" && url.host == "web.stremio.com") || url.scheme == "about" { return .allow }
         if url.scheme == "stremio" { return .cancel }
         // Everything else leaves the app (sign-in pages, links in descriptions…)
         await UIApplication.shared.open(url)

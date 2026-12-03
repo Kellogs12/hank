@@ -41,6 +41,8 @@ assert.equal(await viewers.select("mum"), false, "no PIN given and none typed ke
 assert.equal(prompts.length, 1, "the web asked for it");
 assert.equal(await viewers.remove("kid", "9999"), false, "removing the kids profile you're on needs the PIN");
 assert.equal(viewers.current().id, "kid");
+assert.equal(await viewers.remove("mum", "9999"), false, "…and so does removing anyone else from it");
+assert.equal(viewers.list().list.length, 2);
 assert.equal(await viewers.select("mum", "1234"), true, "the right PIN switches");
 assert.equal(viewers.current().id, "mum");
 assert.equal(await viewers.select("kid"), true, "a grown-up switches to the kids profile freely");

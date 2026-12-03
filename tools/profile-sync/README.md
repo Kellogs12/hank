@@ -8,10 +8,14 @@ It keeps, per Stremio account:
 - who owns which library title
 - each viewer's hidden titles, Continue Watching removals and Home layout
 - the titles allowed on kids profiles
+- each viewer's place in what they're watching
+- the parental PIN, as a one-way hash, so every device asks for the same one
 
 It's only used by signed-in accounts with two or more viewers on the device, and *Keep viewers the same on every device* in dx.bi's settings turns it off. There's no account to make. A device sends its Stremio session key, the Worker asks Stremio whose it is (`POST api.strem.io/api/getUser`) and files the data under that account's id. The key is never stored or logged: only a hash of it, in memory, for 10 minutes.
 
-The parental PIN, watch stats, playback positions, addon lists, stream links and caches are never sent.
+Watch stats, addon lists, stream links and caches are never sent.
+
+Times come from each device's clock, capped at the server's: a device running fast can't win ahead of time, and a device whose change loses is sent the copy that beat it.
 
 Limits: 1 MB per account, 100 KB per value, 200 entries per request, 60 requests a minute per address and 30 per account.
 

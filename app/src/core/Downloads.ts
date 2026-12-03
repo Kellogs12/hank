@@ -504,7 +504,7 @@ class DownloadsImpl {
         } else if (e.episode) base = safeName(e.episode);
         const dir = join(this.settings.folder, show);
         let file = join(dir, base + ext);
-        for (let n = 2; existsSync(file) && this.entries.every((x) => x.file !== file); n++) file = join(dir, `${base} (${n})${ext}`);
+        for (let n = 2; existsSync(file) || this.entries.some((x) => x.file === file); n++) file = join(dir, `${base} (${n})${ext}`);
         return file;
     }
 
