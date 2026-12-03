@@ -8422,7 +8422,7 @@
 
   .dxl-tools { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; padding: 0 1.5rem .9rem; }
   .dxl-tools > * { flex: none; }
-  .dxd-surprise { flex: none; margin-left: .5rem; }
+  .dxd-surprise { flex: none; }
   .dxl-tools::before { content: "Sort by"; margin-right: .35rem; color: rgba(255,255,255,.45); font: 600 .8rem Inter, system-ui, sans-serif; }
   #app .dxl-sorted [class*="selectable-inputs-container"] [class*="chip"][class*="active"] { background: transparent !important; border-color: rgba(255,255,255,.14) !important; color: rgba(255,255,255,.6) !important; }
   .dxl-opt { height: 2.3rem; padding: 0 1rem; border-radius: 1.15rem; font-size: .84rem !important; }
@@ -15854,13 +15854,16 @@
   const surprise = {
     ensure() {
       const inputs = currentRoute() === "discover" ? document.querySelector('#app [class*="discover-content"] [class*="selectable-inputs-container"]') : null;
-      if (!inputs || inputs.querySelector(":scope > .dxd-surprise")) return;
+      if (!inputs || inputs.querySelector(".dxd-surprise")) return;
       ensureExtrasStyle();
       const b = document.createElement("button");
       b.className = "dxl-opt dxd-surprise";
       b.textContent = "Surprise me";
       b.addEventListener("click", () => this.pick(inputs.parentElement));
-      inputs.append(b);
+      // before Stremio's filter button, which grows to fill the row and would push this off it
+      const filters = inputs.querySelector('[class*="filter-container"]');
+      if (filters) filters.before(b);
+      else inputs.append(b);
     },
 
     // only the cards on screen, so Stremio's filters and dx.bi's hidden watched titles already apply
