@@ -238,6 +238,7 @@ class PlayerActivity : AppCompatActivity() {
         autoSkip = stream.optString("autoSkip", "off")
         showClock = stream.optBoolean("clock", true)
         SleepTimer.enabled = stream.optBoolean("sleepTimer", true)
+        SleepTimer.opened()
         stillWatching = stream.optBoolean("stillWatching", true)
         torrent = stream.optBoolean("torrent", false)
         findViewById<TextView>(R.id.title).text = stream.optString("title")
@@ -566,7 +567,8 @@ class PlayerActivity : AppCompatActivity() {
             ask("Sleep timer", "Paused. Sleep well.", "Keep watching")
         } else if (!sleepChecked) {
             sleepChecked = true
-            if (stillWatching && System.currentTimeMillis() - SleepTimer.lastInput > SleepTimer.STILL_AFTER_MS) ask("Are you still watching?", null, "Continue watching")
+            // (not in a watch party: the pause would stop everyone's)
+            if (stillWatching && !party && System.currentTimeMillis() - SleepTimer.lastInput > SleepTimer.STILL_AFTER_MS) ask("Are you still watching?", null, "Continue watching")
         }
     }
 
@@ -590,7 +592,7 @@ class PlayerActivity : AppCompatActivity() {
         if (closed) return
         closed = true
         // (on to the next episode, the sleep timer carries on; closing the player ends it)
-        if (!next) SleepTimer.cancel()
+        if (next) SleepTimer.carry() else SleepTimer.cancel()
         asking?.dismiss()
         handler.removeCallbacksAndMessages(null)
         if (::controls.isInitialized) controls.release()

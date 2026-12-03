@@ -351,7 +351,7 @@ final class Playback: Identifiable {
         closing = true
         timer?.invalidate()
         // (on to the next episode, the sleep timer carries on; closing the player ends it)
-        if !next { SleepTimer.shared.cancel() }
+        if next { SleepTimer.shared.carry() } else { SleepTimer.shared.cancel() }
         let at = position, length = duration
         pip.end()
         mpv.quit()

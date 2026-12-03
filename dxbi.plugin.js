@@ -1673,7 +1673,9 @@
       if (row.classList.contains("dx-row-off") !== hide) row.classList.toggle("dx-row-off", hide);
     }
     // Top 10: the first catalog row still showing is numbered (Continue Watching and My List aren't rankings)
-    const first = settings.topTen ? [...homeLayout.rows()].find((r) => !r.classList.contains("dx-row-off")) : null;
+    // (Customise Home moves rows on screen only, so it is the first by position)
+    const shown = settings.topTen ? [...homeLayout.rows()].filter((r) => !r.classList.contains("dx-row-off")) : [];
+    const first = homeLayout.active() ? shown.sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)[0] : shown[0];
     for (const row of document.querySelectorAll(".dx-top10")) if (row !== first) row.classList.remove("dx-top10");
     if (first && !first.classList.contains("dx-top10")) first.classList.add("dx-top10");
   }
@@ -12131,7 +12133,8 @@
       }
       if (this.checked === location.hash || v.paused) return;
       this.checked = location.hash;
-      if (settings.stillWatching && Date.now() - this.lastInput > STILL_AFTER) this.ask("Are you still watching?", "", "Continue watching");
+      // (not in a watch party: the pause would stop everyone's)
+      if (settings.stillWatching && !watchParty.party?.active && Date.now() - this.lastInput > STILL_AFTER) this.ask("Are you still watching?", "", "Continue watching");
     },
 
     ask(title, text, resume) {
@@ -12160,10 +12163,10 @@
       box.querySelector("[data-resume]").focus();
     },
 
-    // back past any earlier episodes in history until we're out of the player
-    leave(tries = 6) {
-      history.back();
-      if (tries > 1) setTimeout(() => currentRoute() === "player" && this.leave(tries - 1), 400);
+    // back once (to the title's page); still in a player (an earlier episode, or nothing to go back to): Home
+    leave() {
+      if (history.length > 1) history.back();
+      setTimeout(() => { if (currentRoute() === "player") location.hash = "#/"; }, 400);
     },
 
     start() {

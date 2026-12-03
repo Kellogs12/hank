@@ -17,6 +17,16 @@ object SleepTimer {
     private var until = Long.MAX_VALUE
     private var setOn = 0
     var lastInput = System.currentTimeMillis()
+    private var carriedAt = 0L
+
+    /** Closing for the next episode: it carries on, if that episode opens soon */
+    fun carry() { carriedAt = System.currentTimeMillis() }
+
+    /** A player opened: a timer carried from a next episode that never came (no stream found, left while loading) ends */
+    fun opened() {
+        if (carriedAt > 0 && System.currentTimeMillis() - carriedAt > 60_000) cancel()
+        carriedAt = 0
+    }
 
     fun set(minutes: Int, player: Any) {
         mode = minutes

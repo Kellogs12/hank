@@ -16,6 +16,7 @@ final class SleepTimer {
     private(set) var until = Date.distantFuture
     @ObservationIgnored private var setOn: UUID?
     @ObservationIgnored var lastInput = Date()
+    @ObservationIgnored private var carriedAt: Date?
 
     func cycle(on playback: UUID) {
         mode = Self.steps[((Self.steps.firstIndex(of: mode) ?? 0) + 1) % Self.steps.count]
@@ -26,6 +27,15 @@ final class SleepTimer {
     func cancel() {
         mode = 0
         until = .distantFuture
+    }
+
+    /** Closing for the next episode: it carries on, if that episode opens soon */
+    func carry() { carriedAt = Date() }
+
+    /** A player opened: a timer carried from a next episode that never came (no stream found, left while loading) ends */
+    func opened() {
+        if let at = carriedAt, Date().timeIntervalSince(at) > 60 { cancel() }
+        carriedAt = nil
     }
 
     /** What the moon shows: minutes left, "End", or nothing */

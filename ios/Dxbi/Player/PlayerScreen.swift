@@ -46,6 +46,7 @@ struct PlayerScreen: View {
         }
         // (PlayerHost turns the screen sideways)
         .onAppear {
+            sleep.opened()
             poke()
             SystemVolume.prepare()
         }
@@ -353,7 +354,8 @@ struct PlayerScreen: View {
             ask("Sleep timer", "Paused. Sleep well.", "Keep watching")
         } else if !checked {
             checked = true
-            if playback.stillWatching && now.timeIntervalSince(sleep.lastInput) > SleepTimer.stillAfter {
+            // (not in a watch party: the pause would stop everyone's)
+            if playback.stillWatching && playback.party == nil && now.timeIntervalSince(sleep.lastInput) > SleepTimer.stillAfter {
                 ask("Are you still watching?", "", "Continue watching")
             }
         }
