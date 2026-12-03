@@ -12153,11 +12153,17 @@
         this.el = null;
         this.lastInput = Date.now();
         if (b.hasAttribute("data-resume")) this.video()?.play().catch(() => { /* Stremio's own button still works */ });
-        else history.back();
+        else this.leave();
       });
       (v.closest('[class*="player-container"]') || document.body).append(box);
       this.el = box;
       box.querySelector("[data-resume]").focus();
+    },
+
+    // back past any earlier episodes in history until we're out of the player
+    leave(tries = 6) {
+      history.back();
+      if (tries > 1) setTimeout(() => currentRoute() === "player" && this.leave(tries - 1), 400);
     },
 
     start() {
