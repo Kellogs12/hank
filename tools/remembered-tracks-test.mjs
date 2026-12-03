@@ -18,8 +18,10 @@ const slice = (file, name) => {
 // --- tracksMemory (dxbi-tv.js)
 const saved = new Map();
 let now = 1000;
-const tv = { localStorage: { getItem: (k) => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, v) }, Date: { now: () => now }, JSON, Object };
-vm.runInNewContext(`const TRACKS_KEY = "dxbi.tracks";\n` + slice("tv/app/src/main/assets/dxbi-tv.js", "tracksMemory"), tv);
+let viewer = "anna";
+const tv = { localStorage: { getItem: (k) => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, v) }, Date: { now: () => now }, JSON, Object,
+  window: { __dxbi: { viewers: { key: (section) => `${section}:${viewer}` } } } };
+vm.runInNewContext(slice("tv/app/src/main/assets/dxbi-tv.js", "tracksMemory"), tv);
 const m = tv.tracksMemory;
 
 m.keep("tt1", "jpn", "eng");
@@ -36,9 +38,60 @@ for (let i = 0; i < 305; i++) { now++; m.keep(`s${i}`, "eng", null); }
 assert.equal(Object.keys(m.all()).length, 300, "only the newest 300 series");
 assert.equal(m.get("tt1"), null, "the oldest goes first");
 assert.ok(m.get("s304"));
-saved.set("dxbi.tracks", "{broken");
+saved.set("dxbi.tracks:anna", "{broken");
 assert.equal(m.get("s304"), null, "unreadable storage is just empty");
 console.log("PASS picked languages are kept per series, and off stays off");
+
+m.keep("tt5", "jpn", "eng");
+viewer = "kid";
+assert.equal(m.get("tt5"), null, "another viewer starts with nothing");
+m.keep("tt5", "eng", "");
+assert.equal(m.get("tt5").audio, "eng");
+viewer = "anna";
+assert.equal(m.get("tt5").audio, "jpn", "each viewer keeps their own");
+console.log("PASS each viewer on the device has their own remembered languages");
+
+// --- Hank's own players (dxbi-tv.js): progress reports and the close become start / pause / stop
+{
+  const source = readFileSync(join(root, "tv/app/src/main/assets/dxbi-tv.js"), "utf8").replace(/\r\n/g, "\n");
+  const part = (from, to) => {
+    const a = source.indexOf(from);
+    const b = source.indexOf(to, a);
+    assert.ok(a > 0 && b > a, `${from} found`);
+    return source.slice(a, b + to.length);
+  };
+  const code = part("  let playingSince = 0;", "\n  };\n") + part("  async function closeHandoff(", "\n  }\n");
+  const sent = [];
+  const kept = [];
+  const n = {
+    window: {}, Date, Math, setTimeout, console,
+    location: { hash: "#/player/x" }, history: { back() {} },
+    tv: {}, handoff: null,
+    silenceWebPlayer() {}, dispatch() {}, note() {}, toast() {}, markFinished: async () => {},
+    nextLinkFor: async () => null, playerState: async () => null,
+    tracksMemory: { keep: (...a) => kept.push(a) },
+    scrobbleEmit: (action, media, progress) => sent.push(`${action} ${media.videoId} ${Math.round(progress)}`),
+    percent: (t, d) => (d > 0 ? (t / d) * 100 : 0),
+  };
+  vm.runInNewContext(code + "\nthis.closeHandoff = closeHandoff;", n);
+  n.handoff = { hash: "#/player/x", videoId: "tt9:1:2", seriesId: "tt9", media: { type: "series", metaId: "tt9", videoId: "tt9:1:2" }, paused: true, scrobbled: false };
+  n.tv.onProgress(0, 1000, true); // still loading: nothing yet
+  n.tv.onProgress(100, 1000, false);
+  n.tv.onProgress(300, 1000, false);
+  n.tv.onProgress(400, 1000, true);
+  n.tv.onProgress(400, 1000, false);
+  await n.closeHandoff(950, 1000, false, null, false, { audioLang: "jpn", subLang: "" });
+  assert.deepEqual(sent, ["start tt9:1:2 10", "pause tt9:1:2 40", "start tt9:1:2 40", "stop tt9:1:2 95"], "no pause after the stop");
+  assert.equal(JSON.stringify(kept), JSON.stringify([["tt9", "jpn", ""]]), "the picks are kept for the series");
+
+  // closed before it ever played (a stream that failed): no scrobble, picks still kept
+  sent.length = 0;
+  n.location.hash = "#/player/y";
+  n.handoff = { hash: "#/player/y", videoId: "tt9:1:3", seriesId: "tt9", media: { type: "series", metaId: "tt9", videoId: "tt9:1:3" }, paused: true, scrobbled: false };
+  await n.closeHandoff(0, 0, false, "failed", false, {});
+  assert.deepEqual(sent, [], "nothing to stop");
+  console.log("PASS Hank's own players scrobble start, pause, start, stop, and keep the picks on close");
+}
 
 // --- scrobble (dxbi.plugin.js)
 const events = [];

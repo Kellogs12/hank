@@ -633,11 +633,15 @@
   }
 
   // The audio and subtitle languages picked in Hank's player, per series, so its next episodes start
-  // in them ("" for subtitles: turned off). { [metaId]: { audio, sub, t } }, the newest 300 series
-  const TRACKS_KEY = "dxbi.tracks";
+  // in them ("" for subtitles: turned off). { [metaId]: { audio, sub, t } }, the newest 300 series,
+  // for each viewer (Who's watching?) on its own
   const tracksMemory = {
+    key() {
+      const dx = window.__dxbi;
+      return dx && dx.viewers ? `dxbi.${dx.viewers.key("tracks")}` : "dxbi.tracks";
+    },
     all() {
-      try { return JSON.parse(localStorage.getItem(TRACKS_KEY) || "{}") || {}; } catch (_) { return {}; }
+      try { return JSON.parse(localStorage.getItem(this.key()) || "{}") || {}; } catch (_) { return {}; }
     },
     get(metaId) {
       return (metaId && this.all()[metaId]) || null;
@@ -650,7 +654,7 @@
       all[metaId] = { audio: typeof audio === "string" && audio ? audio : was.audio, sub: typeof sub === "string" ? sub : was.sub, t: Date.now() };
       const ids = Object.keys(all).sort((a, b) => (all[b].t || 0) - (all[a].t || 0));
       for (const id of ids.slice(300)) delete all[id];
-      try { localStorage.setItem(TRACKS_KEY, JSON.stringify(all)); } catch (_) { /* storage full: just not remembered */ }
+      try { localStorage.setItem(this.key(), JSON.stringify(all)); } catch (_) { /* storage full: just not remembered */ }
     },
   };
 
