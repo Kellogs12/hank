@@ -18,7 +18,7 @@ ANILIST_CLIENT_ID = "58849"
 # and put the id it prints here
 [[kv_namespaces]]
 binding = "HANDOFF"
-id = "REPLACE_WITH_THE_ID_WRANGLER_PRINTS"
+id = "1a816824a79d46aba18c4721e10d46fb"
 
 # MyAnimeList's client id (public, but kept here so it can change without an app update):
 #   npx wrangler secret put MAL_CLIENT_ID
