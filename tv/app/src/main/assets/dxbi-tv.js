@@ -352,7 +352,7 @@
   // Options for dx.bi's in-page player, which the TV doesn't use (it has its own player)
   const DESKTOP_ONLY = new Set(["playerExtras", "enhance", "seekPreviews", "subtitleStyle", "subtitleFont", "subtitleCustomFont",
     "convertVideo", "subtitlesStart", "hdrSubtitles", "pictureSound", "streamStats", "preloadNext", "skipFiller",
-    "rememberPlayback", "sleepTimer", "stillWatching", "playerKeys", "pip", "externalPlayer", "remainingTime"]);
+    "rememberPlayback", "playerKeys", "pip", "externalPlayer", "remainingTime"]);
 
   function settingsSheet() {
     const plugin = PLUGIN.replace(/\.plugin\.js$/, "");
@@ -794,6 +794,8 @@
       accent: await accentFor(meta),
       next: nextLink(state) ? { title: nextTitle(state.nextVideo), thumbnail: state.nextVideo.thumbnail || "" } : null,
       upNext: (dx && dx.settings && dx.settings.upNext) || "10",
+      sleepTimer: !(dx && dx.settings) || dx.settings.sleepTimer !== false,
+      stillWatching: !(dx && dx.settings) || dx.settings.stillWatching !== false,
       audioLanguage: profile.audioLanguage || "",
       // (empty: subtitles start off)
       subtitleLanguage,

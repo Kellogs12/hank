@@ -282,6 +282,10 @@ class PlayerControls(
         for (speed in listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)) {
             row(if (speed == 1f) "Normal" else "${speed}x", exo.playbackParameters.speed == speed) { exo.setPlaybackSpeed(speed) }
         }
+        if (SleepTimer.enabled) {
+            heading("Sleep timer: pauses when it runs out")
+            for (m in SleepTimer.STEPS) row(SleepTimer.label(m), SleepTimer.mode == m) { SleepTimer.set(m, exo) }
+        }
         focusFirst()
     }
 

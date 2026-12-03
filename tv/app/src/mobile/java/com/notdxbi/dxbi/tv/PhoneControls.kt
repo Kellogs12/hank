@@ -314,7 +314,7 @@ class PhoneControls(
             // sideways, labels beside their icons in a row; upright, under them, sharing the width
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = if (sideways) Arrangement.spacedBy(8.dp) else Arrangement.SpaceEvenly) {
                 val speed = exo.playbackParameters.speed
-                Labelled(Icons.Filled.Speed, if (speed == 1f) "Speed (1x)" else "Speed (${speed}x)", stacked = !sideways) { open(Panel.Speed) }
+                Labelled(Icons.Filled.Speed, (if (speed == 1f) "Speed (1x)" else "Speed (${speed}x)") + if (SleepTimer.mode != 0) " · Sleep" else "", stacked = !sideways) { open(Panel.Speed) }
                 Labelled(Icons.Filled.Subtitles, if (sideways) "Audio & Subtitles" else "Audio & Subs", stacked = !sideways) { open(Panel.Tracks) }
                 if (partyCode != null) Labelled(Icons.Filled.Groups, "Party", stacked = !sideways) { open(Panel.More) }
                 if (hasNext) Labelled(Icons.Filled.SkipNext, if (sideways) "Next Episode" else "Next", stacked = !sideways) { leave(true) }
@@ -460,6 +460,15 @@ class PhoneControls(
                 items(listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)) { s ->
                     @Suppress("UNUSED_EXPRESSION") now
                     Pill(if (s == 1f) "1x" else "${s}x", on = exo.playbackParameters.speed == s) { exo.setPlaybackSpeed(s); now = System.currentTimeMillis() }
+                }
+            }
+            if (SleepTimer.enabled) {
+                Heading("Sleep timer · pauses when it runs out")
+                LazyRow(contentPadding = PaddingValues(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(SleepTimer.STEPS) { m ->
+                        @Suppress("UNUSED_EXPRESSION") now
+                        Pill(if (m == SleepTimer.END) "End" else SleepTimer.label(m), on = SleepTimer.mode == m) { SleepTimer.set(m, exo); now = System.currentTimeMillis() }
+                    }
                 }
             }
         }
