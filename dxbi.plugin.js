@@ -12101,6 +12101,8 @@
         this.fit = null;
         if (video) for (const t of ["volumechange", "ratechange", "playing"]) video.addEventListener(t, this.onEvent);
       }
+      // a quick stream can start playing before the listener above is attached
+      if (video && video.paused === false && this.applied !== location.hash) this.handle("playing");
       // Stremio's Fit / Crop / Stretch fires no event, so notice it here. It keeps a choice per
       // title; this keeps the viewer's last one. `fit` is null until this stream's one is applied.
       const fit = video && video.style.objectFit;

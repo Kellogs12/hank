@@ -75,6 +75,15 @@ function setup(saved, { disabled = false, start = "contain" } = {}) {
   assert.equal(state.saved.fit, "fill");
   console.log("PASS with nothing saved, only the viewer's own change is remembered");
 }
+{
+  // a stream that was already playing when the player was first noticed
+  const { playback, video, button } = setup({ fit: "cover" }, { start: "contain" });
+  video.paused = false;
+  playback.ensure();
+  assert.equal(video.style.objectFit, "cover", "a stream that started before the listener still gets the saved fit");
+  assert.equal(button.clicks, 1);
+  console.log("PASS a stream already playing when first seen still gets the saved fit");
+}
 
 // ---- Surprise me
 {
