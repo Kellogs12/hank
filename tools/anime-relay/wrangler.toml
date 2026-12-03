@@ -9,6 +9,17 @@ name = "RELAY_LIMIT"
 namespace_id = "1002"
 simple = { limit = 60, period = 60 }
 
+# AniList's client id (public: every sign-in link shows it)
+[vars]
+ANILIST_CLIENT_ID = "58849"
+
+# Sign-ins on their way to Hank, 10 minutes at most. Make it with
+#   npx wrangler kv namespace create HANDOFF
+# and put the id it prints here
+[[kv_namespaces]]
+binding = "HANDOFF"
+id = "REPLACE_WITH_THE_ID_WRANGLER_PRINTS"
+
 # MyAnimeList's client id (public, but kept here so it can change without an app update):
 #   npx wrangler secret put MAL_CLIENT_ID
 # Only for a MyAnimeList app of type "web" (an "other" app has no secret):

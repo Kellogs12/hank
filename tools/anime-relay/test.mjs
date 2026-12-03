@@ -8,26 +8,56 @@ globalThis.fetch = async (url, init = {}) => {
   sent.push({ url: String(url), init });
   return new Response(JSON.stringify({ access_token: "tok", refresh_token: "ref", expires_in: 3600, extra: "dropped" }), { status: 200 });
 };
-const env = { MAL_CLIENT_ID: "client123" };
+const kv = { map: new Map(), ttl: 0,
+  async put(k, v, o) { this.map.set(k, v); this.ttl = o.expirationTtl; }, async get(k) { return this.map.get(k) ?? null; }, async delete(k) { this.map.delete(k); } };
+const env = { MAL_CLIENT_ID: "client123", ANILIST_CLIENT_ID: "58849", HANDOFF: kv };
 const call = (path, init = {}) => worker.fetch(new Request(`https://relay.test${path}`, { ...init, headers: { Origin: "https://web.stremio.com", ...(init.headers || {}) } }), env);
-const verifier = "v".repeat(64);
 
-// Sign-in: the code page escapes what it shows
-let r = await call("/mal/callback?code=%3Cscript%3E");
-const page = await r.text();
-assert.ok(page.includes("&lt;script&gt;") && !page.includes("<script>"), "no markup from the address");
+// Signing in, AniList: a page that asks first, the sign-in, the token kept for Hank to pick up once
+const id = "abcdefghijklmnop";
+let r = await call(`/a/${id}`);
+assert.match(await r.text(), /Only go on if this came from your own Hank screen/);
+r = await call(`/a/${id}?go=1`);
+assert.equal(r.status, 302);
+assert.equal(r.headers.get("Location"), "https://anilist.co/api/v2/oauth/authorize?client_id=58849&response_type=token");
+const cookie = r.headers.get("Set-Cookie").split(";")[0];
+assert.match(r.headers.get("Set-Cookie"), /HttpOnly; SameSite=Lax/);
+assert.equal((await call(`/handoff/${id}`)).status, 404, "nothing yet");
+assert.equal((await call("/anilist/done", { method: "POST", body: "x".repeat(40) })).status, 400, "no sign-in started here");
+assert.equal((await call("/anilist/done", { method: "POST", body: "x".repeat(40), headers: { Cookie: cookie } })).status, 204);
+r = await call(`/handoff/${id}`);
+assert.deepEqual(await r.json(), { site: "anilist", access_token: "x".repeat(40) });
+assert.equal((await call(`/handoff/${id}`)).status, 404, "handed over once");
+assert.equal(kv.ttl, 600);
+assert.equal((await call("/a/short")).status, 404, "ids are long");
 
-// The code for a token: Hank's client id and the fixed callback are added, only the tokens come back
+// Signing in, MyAnimeList: the relay keeps the PKCE verifier and swaps the code itself
+r = await call(`/m/${id}?go=1`);
+const to = new URL(r.headers.get("Location"));
+assert.equal(to.origin + to.pathname, "https://myanimelist.net/v1/oauth2/authorize");
+assert.equal(to.searchParams.get("client_id"), "client123");
+assert.equal(to.searchParams.get("redirect_uri"), "https://relay.test/mal/callback");
+const mcookie = r.headers.get("Set-Cookie").split(";")[0];
 sent = [];
-r = await call("/mal/token", { method: "POST", body: JSON.stringify({ code: "abc", verifier }) });
-assert.equal(r.status, 200);
-assert.deepEqual(await r.json(), { access_token: "tok", refresh_token: "ref", expires_in: 3600 });
+r = await call("/mal/callback?code=abc", { headers: { Cookie: mcookie } });
+assert.match(await r.text(), /Signed in/);
 const form = sent[0].init.body;
 assert.equal(sent[0].url, "https://myanimelist.net/v1/oauth2/token");
-assert.equal(form.get("client_id"), "client123");
-assert.equal(form.get("redirect_uri"), "https://relay.test/mal/callback");
-assert.equal(form.get("code_verifier"), verifier);
-assert.equal((await call("/mal/token", { method: "POST", body: JSON.stringify({ code: "abc", verifier: "short" }) })).status, 400);
+assert.equal(form.get("code"), "abc");
+assert.equal(form.get("code_verifier"), to.searchParams.get("code_challenge"));
+assert.deepEqual(await (await call(`/handoff/${id}`)).json(), { site: "mal", access_token: "tok", refresh_token: "ref", expires_in: 3600 });
+r = await call("/mal/callback?code=%3Cscript%3E");
+const page = await r.text();
+assert.ok(page.includes("ran out of time") && !page.includes("<script>"), "no sign-in started: nothing kept, no markup from the address");
+assert.equal((await call("/mal/callback?code=abc", { headers: { Cookie: cookie } })).status, 200);
+assert.equal(kv.map.size, 0, "an AniList sign-in's cookie doesn't finish a MyAnimeList one");
+
+// A refresh token for a new token
+sent = [];
+r = await call("/mal/token", { method: "POST", body: JSON.stringify({ refresh: "old" }) });
+assert.deepEqual(await r.json(), { access_token: "tok", refresh_token: "ref", expires_in: 3600 });
+assert.equal(sent[0].init.body.get("grant_type"), "refresh_token");
+assert.equal((await call("/mal/token", { method: "POST", body: JSON.stringify({ code: "abc" }) })).status, 400, "codes are swapped only here");
 
 // Only the three MyAnimeList calls get through, and only with a token
 const auth = { Authorization: "Bearer abcdefghijkl" };
@@ -48,6 +78,6 @@ assert.equal(String(sent[0].init.body), "status=watching&num_watched_episodes=3"
 assert.equal((await call("/mal/api/anime/5114/my_list_status", { method: "PATCH", headers: auth, body: JSON.stringify({ status: "best" }) })).status, 400);
 
 // Not set up yet
-assert.equal((await worker.fetch(new Request("https://relay.test/mal/token", { method: "POST" }), {})).status, 503);
+assert.equal((await worker.fetch(new Request("https://relay.test/mal/token", { method: "POST" }), { MAL_CLIENT_ID: "x", ANILIST_CLIENT_ID: "y" })).status, 503);
 
-console.log("PASS MyAnimeList relay passes on only Hank's three calls, with Hank's client id");
+console.log("PASS the relay hands a sign-in over once, and passes on only Hank's three MyAnimeList calls");

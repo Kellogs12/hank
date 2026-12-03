@@ -512,6 +512,9 @@ final class Stremio {
         Task { await ask("videoWatched", ["id": id, "value": watched, "upTo": upTo]) }
     }
 
+    /** Anime tracking (dx.bi's phone.anime): "state", "connect" (gives the sign-in link), "cancel", "disconnect" */
+    func anime(_ op: String, _ args: Any...) async -> Any? { await ask("dx", ["method": "phone.anime.\(op)", "args": args]) }
+
     /** Your stats (dx.bi's Watch stats), or nil when they're switched off */
     func stats() async -> JSON? { await dx("phone.stats") as? JSON }
 

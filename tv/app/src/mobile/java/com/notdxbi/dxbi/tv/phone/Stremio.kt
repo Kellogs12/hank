@@ -419,6 +419,9 @@ class Stremio(context: Context, val engine: Engine, private val scope: Coroutine
     /** Your stats (dx.bi's Watch stats), or null when they're switched off */
     suspend fun stats(): JSONObject? = dx("phone.stats") as? JSONObject
 
+    /** Anime tracking (dx.bi's phone.anime): "state", "connect" (gives the sign-in link), "cancel", "disconnect" */
+    suspend fun anime(op: String, vararg args: Any?): Any? = dx("phone.anime.$op", *args)
+
     suspend fun saveSetting(key: String, value: Any?) {
         ask("saveSetting", JSONObject().put("key", key).put("value", value ?: JSONObject.NULL))
         refreshExtras()

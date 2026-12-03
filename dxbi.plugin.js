@@ -8112,8 +8112,8 @@
   .dxe-anime-row b { flex: 1; font: 700 1rem Inter, system-ui, sans-serif !important; }
   .dxe-anime-row small { display: block; margin-top: .15rem; color: rgba(255,255,255,.55); font: 500 .8rem Inter, system-ui, sans-serif !important; }
   .dxe-anime-code { margin-top: 1rem; }
-  .dxe-input { width: 100%; height: 2.6rem; padding: 0 .8rem; box-sizing: border-box; border-radius: .5rem; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.06); color: #fff; font: 500 .9rem ui-monospace, monospace !important; }
-  .dxe-input:focus-visible { outline: 2px solid var(--dx-accent, #e50914); outline-offset: 1px; }
+  .dxe-anime-qr { display: block; width: 14rem; height: 14rem; margin: .6rem 0; background: #fff; border-radius: .5rem; fill: #000; }
+  .dxe-anime-link { font: 500 .75rem ui-monospace, monospace !important; color: rgba(255,255,255,.6); word-break: break-all; }
   .dxe-anime-btns { display: flex; gap: .5rem; margin-top: .7rem; }
   .dxe-anime-error { margin-top: .6rem !important; color: #ff8a80; }
   .dxe-anime-last { margin-top: 1rem !important; color: #8ee59a; }
@@ -11951,6 +11951,73 @@
   const MAL_CLIENT_ID = "e9747e1686666378703e68d8fcedb343";
   const ANIME_RELAY = "https://hank-anime.keeganlabutte77.workers.dev";
   const ANIME_WATCHED_AT = 80; // percent, as Trakt counts a watch
+  const onTv = () => IN_TV && !window.__dxbiEngine; // (the phones have the TV's page too, under their own screens)
+
+  // A QR code (byte mode, error correction L, versions 1–4: up to 78 bytes, enough for a relay link),
+  // as an SVG path with one square per dark module. For the TV, where a link can't be clicked.
+  // Follows Nayuki's QR Code generator (MIT), cut down to single-block versions and mask 0.
+  function qrPath(text) {
+    const bytes = new TextEncoder().encode(text);
+    const DATA = [0, 19, 34, 55, 80], EC = [0, 7, 10, 15, 20];
+    const version = [1, 2, 3, 4].find((v) => bytes.length <= DATA[v] - 2);
+    if (!version) throw new Error("too long for a QR code");
+    const size = 17 + 4 * version;
+    // the data: mode, length, bytes, end mark, padding
+    const bits = [];
+    const put = (val, n) => { for (let i = n - 1; i >= 0; i--) bits.push((val >>> i) & 1); };
+    put(4, 4); put(bytes.length, 8); for (const b of bytes) put(b, 8);
+    put(0, Math.min(4, DATA[version] * 8 - bits.length));
+    put(0, (8 - (bits.length % 8)) % 8);
+    for (let pad = 0xec; bits.length < DATA[version] * 8; pad ^= 0xec ^ 0x11) put(pad, 8);
+    const data = Array.from({ length: DATA[version] }, (_, i) => bits.slice(i * 8, i * 8 + 8).reduce((a, b) => (a << 1) | b, 0));
+    // Reed–Solomon error correction over GF(256)
+    const mul = (x, y) => { let z = 0; for (let i = 7; i >= 0; i--) { z = (z << 1) ^ ((z >>> 7) * 0x11d); z ^= ((y >>> i) & 1) * x; } return z; };
+    const div = new Array(EC[version]).fill(0); div[EC[version] - 1] = 1;
+    for (let i = 0, root = 1; i < EC[version]; i++, root = mul(root, 2)) {
+      for (let j = 0; j < div.length; j++) { div[j] = mul(div[j], root); if (j + 1 < div.length) div[j] ^= div[j + 1]; }
+    }
+    const ec = new Array(EC[version]).fill(0);
+    for (const b of data) { const f = b ^ ec.shift(); ec.push(0); div.forEach((d, i) => { ec[i] ^= mul(d, f); }); }
+    const words = data.concat(ec);
+    // the fixed patterns
+    const dark = Array.from({ length: size }, () => new Array(size).fill(false));
+    const fixed = Array.from({ length: size }, () => new Array(size).fill(false));
+    const set = (x, y, on) => { dark[y][x] = on; fixed[y][x] = true; };
+    for (let i = 0; i < size; i++) { set(6, i, i % 2 === 0); set(i, 6, i % 2 === 0); }
+    for (const [cx, cy] of [[3, 3], [size - 4, 3], [3, size - 4]]) {
+      for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) {
+        const x = cx + dx, y = cy + dy, d = Math.max(Math.abs(dx), Math.abs(dy));
+        if (x >= 0 && x < size && y >= 0 && y < size) set(x, y, d !== 2 && d !== 4);
+      }
+    }
+    if (version > 1) for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) set(size - 7 + dx, size - 7 + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
+    // format: level L (01), mask 0, with its BCH check bits
+    let rem = 0b01000;
+    for (let i = 0; i < 10; i++) rem = (rem << 1) ^ ((rem >>> 9) * 0x537);
+    const format = ((0b01000 << 10) | rem) ^ 0x5412;
+    const fbit = (i) => ((format >>> i) & 1) === 1;
+    for (let i = 0; i <= 5; i++) set(8, i, fbit(i));
+    set(8, 7, fbit(6)); set(8, 8, fbit(7)); set(7, 8, fbit(8));
+    for (let i = 9; i < 15; i++) set(14 - i, 8, fbit(i));
+    for (let i = 0; i < 8; i++) set(size - 1 - i, 8, fbit(i));
+    for (let i = 8; i < 15; i++) set(8, size - 15 + i, fbit(i));
+    set(8, size - 8, true);
+    // the data, in two-column zigzags from the bottom right, with mask 0 ((x + y) even flips)
+    let n = 0;
+    for (let right = size - 1; right >= 1; right -= 2) {
+      if (right === 6) right = 5;
+      for (let v = 0; v < size; v++) for (let j = 0; j < 2; j++) {
+        const x = right - j, y = ((right + 1) & 2) === 0 ? size - 1 - v : v;
+        if (fixed[y][x]) continue;
+        const on = n < words.length * 8 && ((words[n >>> 3] >>> (7 - (n & 7))) & 1) === 1;
+        n++;
+        dark[y][x] = on !== ((x + y) % 2 === 0);
+      }
+    }
+    let d = "";
+    dark.forEach((row, y) => row.forEach((on, x) => { if (on) d += `M${x} ${y}h1v1h-1z`; }));
+    return { size, d };
+  }
 
   // Which entry and episode a Stremio video is. Kitsu and MyAnimeList ids carry the episode number.
   // shortcut: IMDb/TMDB shows only in season 1 (each later season is its own anime entry: needs AniList's sequel chain)
@@ -11969,9 +12036,8 @@
   const animeSync = {
     done: new Set(),
     off: null,
-    verifier: "",
     el: null,
-    connecting: null, // "anilist" | "mal" while the code box shows
+    connecting: null, // { site, id, link, key, until } while a sign-in is on its way through the relay
 
     key: () => `dxbi.anime:${viewers.current().id}`,
     auth(key = this.key()) {
@@ -12006,8 +12072,12 @@
         const mal = ep.site === "mal" ? ep.id : await skip.malId(ep.id).catch(() => null);
         return { mal: mal ? String(mal) : null, anilist: mal ? await reviews.anilistByMal(mal).catch(() => null) : null };
       }
-      const data = await reviews.load({ type: e.type, id: e.metaId, key: `${e.type}:${e.metaId}` });
-      return { mal: data.ids.mal || null, anilist: data.ids.anilist || null };
+      const t = { type: e.type, id: e.metaId, key: `${e.type}:${e.metaId}` };
+      const ids = { ...(await reviews.load(t)).ids };
+      // (the TV and the phones skip these lookups for a title's page)
+      if (!ids.mal && !ids.anilist) Object.assign(ids, await reviews.anilistFind(t).catch(() => null));
+      if (ids.mal && !ids.anilist) ids.anilist = await reviews.anilistByMal(ids.mal).catch(() => null);
+      return { mal: ids.mal || null, anilist: ids.anilist || null };
     },
 
     async update(e) {
@@ -12098,42 +12168,58 @@
       return true;
     },
 
-    // --- signing in (a page opens; the viewer pastes back the code it shows)
+    // --- signing in: Hank shows a relay link (a QR code on the TV), the viewer signs in on any phone
+    // or computer, and the relay hands the tokens back here. Nothing to paste.
 
+    // The link to open; the sign-in is picked up for the viewer chosen now, for 10 minutes
     connect(site) {
-      this.connecting = site;
-      if (site === "anilist") {
-        window.open(`https://anilist.co/api/v2/oauth/authorize?client_id=${encodeURIComponent(ANILIST_CLIENT_ID)}&response_type=token`, "_blank", "noopener");
-      } else {
-        const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~";
-        this.verifier = Array.from(crypto.getRandomValues(new Uint8Array(64)), (b) => chars[b % chars.length]).join("");
-        const q = new URLSearchParams({ response_type: "code", client_id: MAL_CLIENT_ID, code_challenge: this.verifier, code_challenge_method: "plain", redirect_uri: `${ANIME_RELAY}/mal/callback` });
-        window.open(`https://myanimelist.net/v1/oauth2/authorize?${q}`, "_blank", "noopener");
-      }
+      const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+      const id = Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => chars[b % 64]).join("");
+      const c = { site, id, link: `${ANIME_RELAY}/${site === "anilist" ? "a" : "m"}/${id}`, key: this.key(), until: Date.now() + 10 * 60 * 1000 };
+      this.connecting = c;
+      this.wait(c);
       this.render();
-      this.el?.querySelector(".dxe-input")?.focus();
+      return c.link;
     },
 
-    async finish(code) {
-      const site = this.connecting;
-      code = String(code || "").trim();
-      if (!site || !code) return;
-      const a = this.auth();
-      try {
-        if (site === "anilist") {
-          const d = await this.anilistCall(code, "query{Viewer{id name}}", {});
-          a.anilist = { token: code, name: d.Viewer.name };
-        } else {
-          const t = await this.relay("/mal/token", { method: "POST", body: { code, verifier: this.verifier } });
-          const me = await this.relay("/mal/api/users/@me", { token: t.access_token });
-          a.mal = { access: t.access_token, refresh: t.refresh_token, until: Date.now() + (t.expires_in || 3600) * 1000, name: me.name || "" };
+    async wait(c) {
+      while (this.connecting === c && Date.now() < c.until) {
+        await new Promise((r) => setTimeout(r, 3000));
+        if (this.connecting !== c) return;
+        let t;
+        try { t = await this.relay(`/handoff/${c.id}`); } catch (_) { continue; } // not yet (or offline for a moment)
+        try {
+          await this.finish(c, t);
+          this.connecting = null;
+          this.render();
+        } catch (_) {
+          this.connecting = null;
+          this.render("That sign-in didn't work. Try connecting again.");
         }
-        this.connecting = null;
-        this.save(a);
-        this.render();
-      } catch (_) {
-        this.render("That code didn't work. Try connecting again.");
+        return;
       }
+      if (this.connecting === c) { this.connecting = null; this.render("The sign-in ran out of time. Try connecting again."); }
+    },
+
+    async finish(c, t) {
+      let account;
+      if (c.site === "anilist") {
+        const d = await this.anilistCall(t.access_token, "query{Viewer{id name}}", {});
+        account = { token: t.access_token, name: d.Viewer.name };
+      } else {
+        const me = await this.relay("/mal/api/users/@me", { token: t.access_token });
+        account = { access: t.access_token, refresh: t.refresh_token, until: Date.now() + (t.expires_in || 3600) * 1000, name: me.name || "" };
+      }
+      const a = this.auth(c.key);
+      a[c.site] = account;
+      this.save(a, c.key);
+    },
+
+    // For the phones' own screens (and the panel): who is connected
+    state() {
+      const a = this.auth();
+      const one = (site) => ({ connected: !!a[site] && !a[site].signedOut, signedOut: !!a[site]?.signedOut, name: a[site]?.name || "", waiting: this.connecting?.site === site });
+      return { viewer: viewers.current().name, anilist: one("anilist"), mal: one("mal"), last: a.last?.text || "" };
     },
 
     disconnect(site) {
@@ -12153,15 +12239,13 @@
       for (const type of ["keydown", "keyup", "keypress"]) el.addEventListener(type, (e) => {
         e.stopPropagation();
         if (e.type === "keydown" && e.key === "Escape") this.close();
-        if (e.type === "keydown" && e.key === "Enter" && e.target.matches(".dxe-input")) this.finish(e.target.value);
       });
       el.addEventListener("click", (e) => {
         const b = e.target.closest("[data-act]");
         if (e.target === el || b?.dataset.act === "close") return this.close();
         if (!b) return;
-        if (b.dataset.act === "connect") this.connect(b.dataset.site);
+        if (b.dataset.act === "connect") { const link = this.connect(b.dataset.site); if (!onTv()) window.open(link, "_blank", "noopener"); }
         if (b.dataset.act === "disconnect") this.disconnect(b.dataset.site);
-        if (b.dataset.act === "save") this.finish(el.querySelector(".dxe-input")?.value);
         if (b.dataset.act === "cancel") { this.connecting = null; this.render(); }
       });
       document.body.append(el);
@@ -12172,7 +12256,6 @@
     close() {
       this.el?.remove();
       this.el = null;
-      this.connecting = null;
     },
 
     render(error = "") {
@@ -12180,16 +12263,19 @@
       const a = this.auth();
       const row = (site, name, ready) => {
         const acc = a[site];
-        const status = !ready ? "Not set up in this version of Hank yet" : !acc ? "Not connected" : acc.signedOut ? "Signed out: connect again" : `Connected${acc.name ? ` as ${esc(acc.name)}` : ""}`;
+        const status = !ready ? "Not set up in this version of Hank yet" : this.connecting?.site === site ? "Waiting for the sign-in…" : !acc ? "Not connected" : acc.signedOut ? "Signed out: connect again" : `Connected${acc.name ? ` as ${esc(acc.name)}` : ""}`;
         const button = !ready ? "" : acc && !acc.signedOut ? `<button class="dxe-btn" data-act="disconnect" data-site="${site}">Disconnect</button>` : `<button class="dxe-btn is-primary" data-act="connect" data-site="${site}">Connect</button>`;
         return `<div class="dxe-anime-row"><b>${name}<small>${status}</small></b>${button}</div>`;
       };
-      const asking = this.connecting
-        ? `<div class="dxe-anime-code"><p>Sign in on the page that opened and allow Hank, then paste the ${this.connecting === "anilist" ? "token" : "code"} it shows here:</p>
-           <input class="dxe-input" type="text" autocomplete="off" spellcheck="false" aria-label="Code from ${this.connecting === "anilist" ? "AniList" : "MyAnimeList"}">
-           ${error ? `<p class="dxe-anime-error" role="alert">${esc(error)}</p>` : ""}
-           <div class="dxe-anime-btns"><button class="dxe-btn is-primary" data-act="save">Connect</button><button class="dxe-btn" data-act="cancel">Cancel</button></div></div>`
-        : "";
+      const c = this.connecting;
+      const name = c && (c.site === "anilist" ? "AniList" : "MyAnimeList");
+      const qr = c && onTv() && qrPath(c.link);
+      const asking = c
+        ? `<div class="dxe-anime-code">${qr
+            ? `<p>Scan this with your phone and sign in to ${name} there:</p><svg class="dxe-anime-qr" viewBox="-4 -4 ${qr.size + 8} ${qr.size + 8}" aria-hidden="true"><path d="${qr.d}"/></svg><p class="dxe-anime-link">${esc(c.link)}</p>`
+            : `<p>Sign in to ${name} on the page that opened (or <a href="${esc(c.link)}" target="_blank" rel="noopener">open it again</a>). Hank picks it up by itself.</p>`}
+           <div class="dxe-anime-btns"><button class="dxe-btn" data-act="cancel">Cancel</button></div></div>`
+        : error ? `<p class="dxe-anime-error" role="alert">${esc(error)}</p>` : "";
       const sheet = this.el.querySelector(".dxe-sheet") || this.el.appendChild(Object.assign(document.createElement("div"), { className: "dxe-sheet" }));
       sheet.setAttribute("role", "dialog");
       sheet.setAttribute("aria-label", "Anime tracking");
@@ -12367,7 +12453,7 @@
       };
       const items = [];
       if (settings.watchStats) items.push(make("Your stats", ICONS.chart, () => statsPanel.open()));
-      if (!IN_TV) items.push(make("Anime tracking", ICONS.anime, () => animeSync.open()));
+      items.push(make("Anime tracking", ICONS.anime, () => animeSync.open()));
       if (settings.whoIsWatching) items.push(make("Who's watching?", ICONS.people, () => whoIsWatching.open()));
       if (downloads.api) items.push(make("Downloads", DL_ICONS.down, () => downloads.open()));
       items.push(make("Customise Home", ICONS.sliders, () => homeLayout.open()));
@@ -16740,7 +16826,7 @@
     window.addEventListener("keydown", keys.onKey, true);
     window.addEventListener("keydown", streamInfo.onKey, true);
     volumeTip.start();
-    if (!IN_TV) animeSync.start();
+    animeSync.start();
     window.addEventListener("message", trailer.onMessage);
     window.addEventListener("beforeunload", onLeave);
     fixThemeLink();
@@ -17763,6 +17849,13 @@
     // dx.bi's phone app: what Home's own rows show, as data for its native screens (read only; the
     // page's rows above are built from the same things)
     phone: {
+      // Anime tracking (the phones' own screens): who is connected; connect gives the link to open
+      anime: {
+        state: () => animeSync.state(),
+        connect: (site) => animeSync.connect(site === "mal" ? "mal" : "anilist"),
+        cancel: () => { animeSync.connecting = null; return animeSync.state(); },
+        disconnect: (site) => { animeSync.disconnect(site === "mal" ? "mal" : "anilist"); return animeSync.state(); },
+      },
       // Downloads (Downloads.kt): the stream to save for one film or episode in a quality ("best",
       // "2160", "1080", "720", "small"), picked straight from the addons as the computer does, in
       // the shape the player hand-off has. { stream } or { error }

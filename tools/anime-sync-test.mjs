@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
+import { createHash } from "node:crypto";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const source = readFileSync(join(root, "dxbi.plugin.js"), "utf8").replace(/\r\n/g, "\n");
@@ -19,9 +20,11 @@ let mal = { num_episodes: 12, my_list_status: { num_episodes_watched: 2, status:
 let now = 1_000_000;
 let viewer = "v1";
 let during = null; // runs while an update waits for the ids
+let handoffs = []; // what the relay answers Hank's pick-ups with, in turn
 const answer = (body, status = 200) => ({ ok: status < 400, status, json: async () => body });
 const ctx = {
-  console, JSON, Number, String, Object, Array, URLSearchParams, encodeURIComponent, Uint8Array, crypto: globalThis.crypto,
+  console, JSON, Number, String, Object, Array, Math, URLSearchParams, encodeURIComponent, Uint8Array, TextEncoder, Promise, crypto: globalThis.crypto,
+  setTimeout: (f) => setImmediate(f), IN_TV: false,
   Date: { now: () => now },
   AbortSignal: { timeout: () => undefined },
   localStorage: { getItem: (k) => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, v) },
@@ -38,17 +41,53 @@ const ctx = {
     calls.push({ url, body, auth: init.headers.Authorization });
     if (url === "https://graphql.anilist.co") {
       if (init.headers.Authorization === "Bearer dead") return answer({ errors: [{ status: 401 }] }, 400);
+      if (body.query.startsWith("query{Viewer")) return answer({ data: { Viewer: { id: 1, name: "anna" } } });
       if (body.query.startsWith("mutation")) return answer({ data: { SaveMediaListEntry: { id: 1 } } });
       return answer({ data: { Media: anilist } });
     }
+    if (url.includes("/handoff/")) { const h = handoffs.shift(); return h ? answer(h) : answer({ error: "not yet" }, 404); }
+    if (url.endsWith("/mal/api/users/@me")) return answer({ name: "mo" });
     if (url.endsWith("/mal/token")) return answer({ access_token: "new", refresh_token: "ref2", expires_in: 3600 });
     if (url.includes("/my_list_status")) return answer({});
     if (url.includes("/mal/api/anime/")) return answer(mal);
     return answer({}, 404);
   },
 };
-vm.runInNewContext(source.slice(from, to + 5) + "\nthis.animeSync = animeSync; this.animeEpisode = animeEpisode;", ctx);
-const { animeSync: sync, animeEpisode } = ctx;
+vm.runInNewContext(source.slice(from, to + 5) + "\nthis.animeSync = animeSync; this.animeEpisode = animeEpisode; this.qrPath = qrPath;", ctx);
+const { animeSync: sync, animeEpisode, qrPath } = ctx;
+const settle = async () => { for (let i = 0; i < 50; i++) await new Promise((r) => setImmediate(r)); };
+
+// The TV's QR code (this one read back by macOS's own QR reader when it was written)
+assert.equal(createHash("sha256").update(qrPath("https://hank-anime.keeganlabutte77.workers.dev/m/AbCdEfGhIjKlMnOpQrStUvWx").d).digest("hex"), "cc13d72b0858fe6977b6af798cb17268dfa135f50558a0a1afc48b605e37039f");
+assert.equal(qrPath("hi").size, 21);
+assert.throws(() => qrPath("x".repeat(79)));
+console.log("PASS the TV's QR code is drawn as before");
+
+// Signing in: a relay link, then the tokens picked up when the relay has them (for the viewer of then)
+handoffs = [null, null, { site: "mal", access_token: "acc", refresh_token: "r1", expires_in: 3600 }];
+let link = sync.connect("mal");
+assert.match(link, /^https:\/\/hank-anime\.keeganlabutte77\.workers\.dev\/m\/[A-Za-z0-9_-]{24}$/);
+assert.equal(sync.state().mal.waiting, true);
+viewer = "v9";
+await settle();
+viewer = "v1";
+assert.equal(saved.get("dxbi.anime:v9"), undefined, "saved for the viewer who started it");
+let first = JSON.parse(saved.get("dxbi.anime:v1"));
+assert.deepEqual({ access: first.mal.access, refresh: first.mal.refresh, name: first.mal.name }, { access: "acc", refresh: "r1", name: "mo" });
+assert.equal(sync.connecting, null);
+handoffs = [{ site: "anilist", access_token: "al" }];
+sync.connect("anilist");
+await settle();
+assert.equal(JSON.parse(saved.get("dxbi.anime:v1")).anilist.name, "anna");
+assert.ok(JSON.parse(saved.get("dxbi.anime:v1")).mal, "the other account stays");
+handoffs = [null, { site: "anilist", access_token: "other" }];
+sync.connect("anilist");
+sync.connecting = null; // cancelled
+await settle();
+assert.equal(JSON.parse(saved.get("dxbi.anime:v1")).anilist.token, "al", "a cancelled sign-in isn't picked up");
+saved.clear();
+handoffs = [];
+console.log("PASS signing in through the relay, with nothing to paste");
 
 // Which episode a video is
 const ep = (type, metaId, videoId) => JSON.stringify(animeEpisode({ type, metaId, videoId }));
