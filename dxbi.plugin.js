@@ -11946,8 +11946,8 @@
   // in this browser and goes only to AniList, or to MyAnimeList through Hank's relay
   // (tools/anime-relay: MyAnimeList's API doesn't answer web pages).
   // ---------------------------------------------------------------------------
-  // shortcut: AniList's is empty until Hank's AniList client is registered (tools/anime-relay/README.md); the panel says "not set up"
-  const ANILIST_CLIENT_ID = "";
+  // Hank's own apps (public ids: every sign-in link shows them). Set up: tools/anime-relay/README.md
+  const ANILIST_CLIENT_ID = "58849";
   const MAL_CLIENT_ID = "e9747e1686666378703e68d8fcedb343";
   const ANIME_RELAY = "https://hank-anime.keeganlabutte77.workers.dev";
   const ANIME_WATCHED_AT = 80; // percent, as Trakt counts a watch
