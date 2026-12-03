@@ -1,0 +1,15 @@
+name = "hank-anime"
+main = "worker.js"
+compatibility_date = "2026-10-01"
+workers_dev = true
+
+# Each address can make 60 calls a minute
+[[ratelimits]]
+name = "RELAY_LIMIT"
+namespace_id = "1002"
+simple = { limit = 60, period = 60 }
+
+# MyAnimeList's client id (public, but kept here so it can change without an app update):
+#   npx wrangler secret put MAL_CLIENT_ID
+# Only for a MyAnimeList app of type "web" (an "other" app has no secret):
+#   npx wrangler secret put MAL_CLIENT_SECRET

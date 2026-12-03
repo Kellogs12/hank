@@ -66,6 +66,10 @@ jobs:
         run: node tools/party-roles-test.mjs
       - name: Remembered tracks and scrobble hooks
         run: node tools/remembered-tracks-test.mjs
+      - name: Anime tracking and its relay
+        run: |
+          node tools/anime-sync-test.mjs
+          node tools/anime-relay/test.mjs
       - name: Just press Play picks the right stream
         run: node tools/quick-play-test.mjs
       - name: Signed out, Hank starts with its addons (no keys)

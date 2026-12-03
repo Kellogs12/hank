@@ -590,6 +590,7 @@
   // ---------------------------------------------------------------------------
 
   const ICONS = {
+    anime: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"/><path d="M9 10l2 2 4-4"/></svg>',
     sliders: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>',
     bug: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="8" width="10" height="12" rx="5"/><path d="M12 8v12M9 5l1.5 2M15 5l-1.5 2M3 13h4M17 13h4M4 8l3 2M20 8l-3 2M4 19l3-2M20 19l-3-2"/></svg>',
     eye: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>',
@@ -8107,6 +8108,16 @@
   .dxe-btn:hover, .dxe-btn:focus-visible { background: rgba(255,255,255,.17); }
   .dxe-btn.is-primary { background: var(--dx-accent, #e50914); }
   .dxe-btn:disabled { opacity: .4; cursor: default; }
+  .dxe-anime-row { display: flex; align-items: center; gap: 1rem; padding: .8rem 0; border-bottom: 1px solid rgba(255,255,255,.08); }
+  .dxe-anime-row b { flex: 1; font: 700 1rem Inter, system-ui, sans-serif !important; }
+  .dxe-anime-row small { display: block; margin-top: .15rem; color: rgba(255,255,255,.55); font: 500 .8rem Inter, system-ui, sans-serif !important; }
+  .dxe-anime-code { margin-top: 1rem; }
+  .dxe-input { width: 100%; height: 2.6rem; padding: 0 .8rem; box-sizing: border-box; border-radius: .5rem; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.06); color: #fff; font: 500 .9rem ui-monospace, monospace !important; }
+  .dxe-input:focus-visible { outline: 2px solid var(--dx-accent, #e50914); outline-offset: 1px; }
+  .dxe-anime-btns { display: flex; gap: .5rem; margin-top: .7rem; }
+  .dxe-anime-error { margin-top: .6rem !important; color: #ff8a80; }
+  .dxe-anime-last { margin-top: 1rem !important; color: #8ee59a; }
+  .dxe-anime-note { margin: 1rem 0 1.3rem !important; color: rgba(255,255,255,.5); font-size: .8rem !important; }
   .dxe-text { padding: 0 1.4rem; color: rgba(255,255,255,.75); }
   .dxe-text p { margin: 0 0 .7rem; font: 500 .92rem/1.55 Inter, system-ui, sans-serif !important; }
   .dxe-text b { color: #fff; font-weight: 700 !important; }
@@ -11929,6 +11940,260 @@
     }
   }
 
+  // ---------------------------------------------------------------------------
+  // Anime tracking: an episode watched here (past 80%) moves your AniList and MyAnimeList
+  // progress on. Each viewer connects their own accounts, on this device only: the sign-in is kept
+  // in this browser and goes only to AniList, or to MyAnimeList through Hank's relay
+  // (tools/anime-relay: MyAnimeList's API doesn't answer web pages).
+  // ---------------------------------------------------------------------------
+  // shortcut: empty until Hank's AniList and MyAnimeList apps are registered (tools/anime-relay/README.md); the panel says "not set up"
+  const ANILIST_CLIENT_ID = "";
+  const MAL_CLIENT_ID = "";
+  const ANIME_RELAY = "https://hank-anime.keeganlabutte77.workers.dev";
+  const ANIME_WATCHED_AT = 80; // percent, as Trakt counts a watch
+
+  // Which entry and episode a Stremio video is. Kitsu and MyAnimeList ids carry the episode number.
+  // shortcut: IMDb/TMDB shows only in season 1 (each later season is its own anime entry: needs AniList's sequel chain)
+  function animeEpisode(e) {
+    const [site, id] = String(e.metaId || "").split(":");
+    const parts = String(e.videoId || "").split(":");
+    if ((site === "kitsu" || site === "mal") && /^\d+$/.test(id || "")) {
+      const episode = e.type === "movie" ? 1 : parseInt(parts[2], 10);
+      return episode > 0 ? { site, id, episode } : null;
+    }
+    if (e.type === "movie") return { site: "other", episode: 1 };
+    const [season, episode] = parts.slice(-2).map((n) => parseInt(n, 10));
+    return parts.length >= 3 && season === 1 && episode > 0 ? { site: "other", episode } : null;
+  }
+
+  const animeSync = {
+    done: new Set(),
+    off: null,
+    verifier: "",
+    el: null,
+    connecting: null, // "anilist" | "mal" while the code box shows
+
+    key: () => `dxbi.anime:${viewers.current().id}`,
+    auth() {
+      try { return JSON.parse(localStorage.getItem(this.key()) || "{}") || {}; } catch (_) { return {}; }
+    },
+    save(a) {
+      try { localStorage.setItem(this.key(), JSON.stringify(a)); } catch (_) { /* private mode: not kept */ }
+    },
+
+    start() {
+      if (!this.off) this.off = scrobble.on((e) => this.onScrobble(e));
+    },
+    stop() {
+      if (this.off) this.off();
+      this.off = null;
+      this.close();
+    },
+
+    onScrobble(e) {
+      if (e.action !== "stop" || e.progress < ANIME_WATCHED_AT) return;
+      const a = this.auth();
+      if (!(a.anilist && !a.anilist.signedOut) && !(a.mal && !a.mal.signedOut)) return;
+      const k = `${viewers.current().id}|${e.metaId}|${e.videoId}`;
+      if (this.done.has(k)) return;
+      this.done.add(k);
+      this.update(e).catch((err) => console.warn("[Hank] anime tracking", err));
+    },
+
+    // The AniList and MyAnimeList ids, from what Hank already looks up for a title's page
+    async ids(e, ep) {
+      if (ep.site === "kitsu" || ep.site === "mal") {
+        const mal = ep.site === "mal" ? ep.id : await skip.malId(ep.id).catch(() => null);
+        return { mal: mal ? String(mal) : null, anilist: mal ? await reviews.anilistByMal(mal).catch(() => null) : null };
+      }
+      const data = await reviews.load({ type: e.type, id: e.metaId, key: `${e.type}:${e.metaId}` });
+      return { mal: data.ids.mal || null, anilist: data.ids.anilist || null };
+    },
+
+    async update(e) {
+      const ep = animeEpisode(e);
+      if (!ep) return;
+      const ids = await this.ids(e, ep);
+      const a = this.auth();
+      const did = [];
+      for (const [site, id, run] of [["anilist", ids.anilist, () => this.anilist(a, Number(ids.anilist), ep.episode)], ["mal", ids.mal, () => this.mal(a, Number(ids.mal), ep.episode)]]) {
+        if (!a[site] || a[site].signedOut || !id) continue;
+        try {
+          if (await run()) did.push(site === "anilist" ? "AniList" : "MyAnimeList");
+        } catch (err) {
+          if (err.signedOut) a[site].signedOut = true;
+          else console.warn(`[Hank] anime tracking: ${site}`, err);
+        }
+      }
+      if (did.length) a.last = { text: `Episode ${ep.episode} marked watched on ${did.join(" and ")}`, t: Date.now() };
+      this.save(a);
+      this.render();
+    },
+
+    async anilistCall(token, query, variables) {
+      const r = await fetch("https://graphql.anilist.co", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ query, variables }),
+        signal: AbortSignal.timeout(10000),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (r.status === 401 || (j.errors || []).some((x) => x.status === 401)) throw Object.assign(new Error("signed out"), { signedOut: true });
+      if (!r.ok || j.errors) throw new Error(`AniList answered ${r.status}`);
+      return j.data;
+    },
+
+    // true: moved on. Never moves a list back, and leaves finished and rewatched entries alone
+    async anilist(a, id, episode) {
+      const d = await this.anilistCall(a.anilist.token, "query($id:Int){Media(id:$id){episodes mediaListEntry{progress status}}}", { id });
+      const media = d && d.Media;
+      if (!media) return false;
+      const entry = media.mediaListEntry;
+      if (entry && (entry.progress >= episode || entry.status === "COMPLETED")) return false;
+      const status = media.episodes && episode >= media.episodes ? "COMPLETED" : entry && entry.status === "REPEATING" ? "REPEATING" : "CURRENT";
+      await this.anilistCall(a.anilist.token, "mutation($id:Int,$p:Int,$s:MediaListStatus){SaveMediaListEntry(mediaId:$id,progress:$p,status:$s){id}}", { id, p: episode, s: status });
+      return true;
+    },
+
+    async relay(path, { method = "GET", body, token } = {}) {
+      const r = await fetch(ANIME_RELAY + path, {
+        method,
+        headers: { ...(body ? { "Content-Type": "application/json" } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: body ? JSON.stringify(body) : undefined,
+        signal: AbortSignal.timeout(15000),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (r.status === 401) throw Object.assign(new Error("signed out"), { signedOut: true });
+      if (!r.ok) throw new Error(j.error || `The relay answered ${r.status}`);
+      return j;
+    },
+
+    // MyAnimeList's tokens last an hour: a new one from the refresh token when it's nearly up
+    async malToken(a) {
+      if (a.mal.until > Date.now() + 60000) return a.mal.access;
+      const t = await this.relay("/mal/token", { method: "POST", body: { refresh: a.mal.refresh } });
+      a.mal = { ...a.mal, access: t.access_token, refresh: t.refresh_token || a.mal.refresh, until: Date.now() + (t.expires_in || 3600) * 1000 };
+      this.save(a);
+      return a.mal.access;
+    },
+
+    async mal(a, id, episode) {
+      const token = await this.malToken(a);
+      const m = await this.relay(`/mal/api/anime/${id}`, { token });
+      const s = m.my_list_status || {};
+      if ((s.num_episodes_watched || 0) >= episode || s.status === "completed") return false;
+      const total = m.num_episodes || 0;
+      await this.relay(`/mal/api/anime/${id}/my_list_status`, { method: "PATCH", token, body: { status: total && episode >= total ? "completed" : "watching", num_watched_episodes: episode } });
+      return true;
+    },
+
+    // --- signing in (a page opens; the viewer pastes back the code it shows)
+
+    connect(site) {
+      this.connecting = site;
+      if (site === "anilist") {
+        window.open(`https://anilist.co/api/v2/oauth/authorize?client_id=${encodeURIComponent(ANILIST_CLIENT_ID)}&response_type=token`, "_blank", "noopener");
+      } else {
+        const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~";
+        this.verifier = Array.from(crypto.getRandomValues(new Uint8Array(64)), (b) => chars[b % chars.length]).join("");
+        const q = new URLSearchParams({ response_type: "code", client_id: MAL_CLIENT_ID, code_challenge: this.verifier, code_challenge_method: "plain", redirect_uri: `${ANIME_RELAY}/mal/callback` });
+        window.open(`https://myanimelist.net/v1/oauth2/authorize?${q}`, "_blank", "noopener");
+      }
+      this.render();
+      this.el?.querySelector(".dxe-input")?.focus();
+    },
+
+    async finish(code) {
+      const site = this.connecting;
+      code = String(code || "").trim();
+      if (!site || !code) return;
+      const a = this.auth();
+      try {
+        if (site === "anilist") {
+          const d = await this.anilistCall(code, "query{Viewer{id name}}", {});
+          a.anilist = { token: code, name: d.Viewer.name };
+        } else {
+          const t = await this.relay("/mal/token", { method: "POST", body: { code, verifier: this.verifier } });
+          const me = await this.relay("/mal/api/users/@me", { token: t.access_token });
+          a.mal = { access: t.access_token, refresh: t.refresh_token, until: Date.now() + (t.expires_in || 3600) * 1000, name: me.name || "" };
+        }
+        this.connecting = null;
+        this.save(a);
+        this.render();
+      } catch (_) {
+        this.render("That code didn't work. Try connecting again.");
+      }
+    },
+
+    disconnect(site) {
+      const a = this.auth();
+      delete a[site];
+      this.save(a);
+      this.render();
+    },
+
+    // --- the panel (profile menu → Anime tracking)
+
+    open() {
+      ensureExtrasStyle();
+      this.close();
+      const el = document.createElement("div");
+      el.className = "dxe-modal";
+      for (const type of ["keydown", "keyup", "keypress"]) el.addEventListener(type, (e) => {
+        e.stopPropagation();
+        if (e.type === "keydown" && e.key === "Escape") this.close();
+        if (e.type === "keydown" && e.key === "Enter" && e.target.matches(".dxe-input")) this.finish(e.target.value);
+      });
+      el.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-act]");
+        if (e.target === el || b?.dataset.act === "close") return this.close();
+        if (!b) return;
+        if (b.dataset.act === "connect") this.connect(b.dataset.site);
+        if (b.dataset.act === "disconnect") this.disconnect(b.dataset.site);
+        if (b.dataset.act === "save") this.finish(el.querySelector(".dxe-input")?.value);
+        if (b.dataset.act === "cancel") { this.connecting = null; this.render(); }
+      });
+      document.body.append(el);
+      this.el = el;
+      this.render();
+    },
+
+    close() {
+      this.el?.remove();
+      this.el = null;
+      this.connecting = null;
+    },
+
+    render(error = "") {
+      if (!this.el) return;
+      const a = this.auth();
+      const row = (site, name, ready) => {
+        const acc = a[site];
+        const status = !ready ? "Not set up in this version of Hank yet" : !acc ? "Not connected" : acc.signedOut ? "Signed out: connect again" : `Connected${acc.name ? ` as ${esc(acc.name)}` : ""}`;
+        const button = !ready ? "" : acc && !acc.signedOut ? `<button class="dxe-btn" data-act="disconnect" data-site="${site}">Disconnect</button>` : `<button class="dxe-btn is-primary" data-act="connect" data-site="${site}">Connect</button>`;
+        return `<div class="dxe-anime-row"><b>${name}<small>${status}</small></b>${button}</div>`;
+      };
+      const asking = this.connecting
+        ? `<div class="dxe-anime-code"><p>Sign in on the page that opened and allow Hank, then paste the ${this.connecting === "anilist" ? "token" : "code"} it shows here:</p>
+           <input class="dxe-input" type="text" autocomplete="off" spellcheck="false" aria-label="Code from ${this.connecting === "anilist" ? "AniList" : "MyAnimeList"}">
+           ${error ? `<p class="dxe-anime-error" role="alert">${esc(error)}</p>` : ""}
+           <div class="dxe-anime-btns"><button class="dxe-btn is-primary" data-act="save">Connect</button><button class="dxe-btn" data-act="cancel">Cancel</button></div></div>`
+        : "";
+      const sheet = this.el.querySelector(".dxe-sheet") || this.el.appendChild(Object.assign(document.createElement("div"), { className: "dxe-sheet" }));
+      sheet.setAttribute("role", "dialog");
+      sheet.setAttribute("aria-label", "Anime tracking");
+      sheet.innerHTML = `
+        <div class="dxe-head"><b>Anime tracking<small>For ${esc(viewers.current().name)}, on this device. An episode you watch past 80% moves your list on.</small></b><button class="dxe-btn" data-act="close">Close</button></div>
+        <div class="dxe-text">
+          ${row("anilist", "AniList", !!ANILIST_CLIENT_ID)}
+          ${row("mal", "MyAnimeList", !!MAL_CLIENT_ID)}
+          ${asking}
+          ${a.last ? `<p class="dxe-anime-last">${esc(a.last.text)}</p>` : ""}
+          <p class="dxe-anime-note">Series from IMDb-based catalogs update for season 1 only, for now. Kitsu and MyAnimeList catalogs update every season.</p>
+        </div>`;
+    },
+  };
+
   const statsPanel = {
     el: null,
 
@@ -12091,6 +12356,7 @@
       };
       const items = [];
       if (settings.watchStats) items.push(make("Your stats", ICONS.chart, () => statsPanel.open()));
+      if (!IN_TV) items.push(make("Anime tracking", ICONS.anime, () => animeSync.open()));
       if (settings.whoIsWatching) items.push(make("Who's watching?", ICONS.people, () => whoIsWatching.open()));
       if (downloads.api) items.push(make("Downloads", DL_ICONS.down, () => downloads.open()));
       items.push(make("Customise Home", ICONS.sliders, () => homeLayout.open()));
@@ -16463,6 +16729,7 @@
     window.addEventListener("keydown", keys.onKey, true);
     window.addEventListener("keydown", streamInfo.onKey, true);
     volumeTip.start();
+    if (!IN_TV) animeSync.start();
     window.addEventListener("message", trailer.onMessage);
     window.addEventListener("beforeunload", onLeave);
     fixThemeLink();
@@ -18132,6 +18399,7 @@
       cloudSync.stop();
       sub2.stop();
       volumeTip.stop();
+      animeSync.stop();
       window.__dxbiMpv?.set("sub-font", "sans-serif");
       applyNativeSubtitleStyle("stremio");
       frame.ensure(null);
