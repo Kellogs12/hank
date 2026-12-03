@@ -4342,7 +4342,10 @@
         // A stream that wouldn't play is often one this device can't decode: Dolby Vision (the hardest
         // to decode, and only a few phones and TVs can) waits until nothing else is left
         const plain = rest.filter((x) => !x.d.dv);
-        const next = this.best(plain.length ? plain : rest);
+        // The second try a step down: a dead link fails at any quality, but a phone or TV that
+        // can't decode 4K fails on every 4K release (#115)
+        const smaller = out.length ? plain.filter((x) => x.d.res < picked.d.res) : [];
+        const next = this.best(smaller.length ? smaller : plain.length ? plain : rest);
         rest.splice(rest.indexOf(next), 1);
         if (!next.hint.infoHash || next.hint.infoHash !== picked.hint.infoHash) out.push(next);
       }
@@ -4799,7 +4802,9 @@
         priority = true;
       } else if (this.grid.length) {
         // every preview makes the server open the stream again, so only with plenty loaded ahead
-        const smooth = v && !v.paused && v.readyState >= 3 && !v.seeking && this.loadedAhead(v) >= PREVIEW_MIN_AHEAD;
+        // (not while the server converts: on a Mac each preview needs the same video hardware, and
+        // the converter fell behind, draining the buffer to a stall every 40 s: #110)
+        const smooth = v && !v.paused && !convert.active() && v.readyState >= 3 && !v.seeking && this.loadedAhead(v) >= PREVIEW_MIN_AHEAD;
         const idle = v && v.paused;
         if (performance.now() < this.pauseUntil || !(smooth || idle) || document.hidden) {
           this.schedulePump(2000);
