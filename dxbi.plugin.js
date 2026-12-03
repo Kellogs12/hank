@@ -12264,7 +12264,7 @@
       const row = (site, name, ready) => {
         const acc = a[site];
         const status = !ready ? "Not set up in this version of Hank yet" : this.connecting?.site === site ? "Waiting for the sign-in…" : !acc ? "Not connected" : acc.signedOut ? "Signed out: connect again" : `Connected${acc.name ? ` as ${esc(acc.name)}` : ""}`;
-        const button = !ready ? "" : acc && !acc.signedOut ? `<button class="dxe-btn" data-act="disconnect" data-site="${site}">Disconnect</button>` : `<button class="dxe-btn is-primary" data-act="connect" data-site="${site}">Connect</button>`;
+        const button = !ready || this.connecting?.site === site ? "" : acc && !acc.signedOut ? `<button class="dxe-btn" data-act="disconnect" data-site="${site}">Disconnect</button>` : `<button class="dxe-btn is-primary" data-act="connect" data-site="${site}">Connect</button>`;
         return `<div class="dxe-anime-row"><b>${name}<small>${status}</small></b>${button}</div>`;
       };
       const c = this.connecting;
