@@ -17,15 +17,17 @@ let calls = [];
 let anilist = { episodes: 12, mediaListEntry: { progress: 2, status: "CURRENT" } };
 let mal = { num_episodes: 12, my_list_status: { num_episodes_watched: 2, status: "watching" } };
 let now = 1_000_000;
+let viewer = "v1";
+let during = null; // runs while an update waits for the ids
 const answer = (body, status = 200) => ({ ok: status < 400, status, json: async () => body });
 const ctx = {
   console, JSON, Number, String, Object, Array, URLSearchParams, encodeURIComponent, Uint8Array, crypto: globalThis.crypto,
   Date: { now: () => now },
   AbortSignal: { timeout: () => undefined },
   localStorage: { getItem: (k) => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, v) },
-  viewers: { current: () => ({ id: "v1", name: "Anna" }) },
+  viewers: { current: () => ({ id: viewer, name: viewer }) },
   scrobble: { on: () => () => {} },
-  skip: { malId: async (kitsu) => (kitsu === "7442" ? 16498 : null) },
+  skip: { malId: async (kitsu) => { if (during) { during(); during = null; } return kitsu === "7442" ? 16498 : null; } },
   reviews: {
     anilistByMal: async (m) => (String(m) === "16498" ? "16498" : null),
     load: async () => ({ ids: { mal: "52991", anilist: "154587" } }),
@@ -102,6 +104,35 @@ a = JSON.parse(saved.get("dxbi.anime:v1"));
 assert.equal(a.anilist.signedOut, true);
 assert.equal(calls.find((c) => c.url.includes("/my_list_status")).url, "https://hank-anime.keeganlabutte77.workers.dev/mal/api/anime/52991/my_list_status");
 console.log("PASS a signed-out account is marked so, and the other one still updates");
+
+// Past an entry's last episode (a season split into two entries): nothing written
+calls = [];
+anilist = { episodes: 12, mediaListEntry: { progress: 10, status: "CURRENT" } };
+mal = { num_episodes: 12, my_list_status: { num_episodes_watched: 10, status: "watching" } };
+a = JSON.parse(saved.get("dxbi.anime:v1"));
+a.anilist = { token: "al", name: "anna" };
+saved.set("dxbi.anime:v1", JSON.stringify(a));
+await sync.update({ action: "stop", type: "series", metaId: "tt22248376", videoId: "tt22248376:1:13", progress: 95 });
+assert.ok(!calls.some((c) => (c.body && c.body.query && c.body.query.startsWith("mutation")) || c.url.includes("/my_list_status")), "episode 13 of a 12-episode entry isn't written");
+console.log("PASS an episode past an entry's length is left alone");
+
+// Another viewer picked while it runs: the first viewer's sign-in stays theirs
+const before = saved.get("dxbi.anime:v1");
+during = () => { viewer = "v2"; };
+anilist = { episodes: 12, mediaListEntry: { progress: 3, status: "CURRENT" } };
+await sync.update({ action: "stop", type: "series", metaId: "kitsu:7442", videoId: "kitsu:7442:4", progress: 95 });
+assert.equal(saved.get("dxbi.anime:v2"), undefined, "nothing saved for the viewer picked meanwhile");
+assert.match(JSON.parse(saved.get("dxbi.anime:v1")).last.text, /Episode 4/);
+viewer = "v1";
+
+// Disconnected while it runs: stays disconnected
+during = () => { const x = JSON.parse(saved.get("dxbi.anime:v1")); delete x.anilist; saved.set("dxbi.anime:v1", JSON.stringify(x)); };
+anilist = { episodes: 12, mediaListEntry: { progress: 4, status: "CURRENT" } };
+await sync.update({ action: "stop", type: "series", metaId: "kitsu:7442", videoId: "kitsu:7442:5", progress: 95 });
+assert.equal(JSON.parse(saved.get("dxbi.anime:v1")).anilist, undefined, "the disconnect isn't undone");
+assert.ok(JSON.parse(saved.get("dxbi.anime:v1")).mal, "MyAnimeList stays connected");
+assert.ok(before);
+console.log("PASS a viewer switch or a disconnect during an update is kept");
 
 // Only finished watches count, once each
 let updates = 0;

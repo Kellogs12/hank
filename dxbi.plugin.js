@@ -11974,11 +11974,11 @@
     connecting: null, // "anilist" | "mal" while the code box shows
 
     key: () => `dxbi.anime:${viewers.current().id}`,
-    auth() {
-      try { return JSON.parse(localStorage.getItem(this.key()) || "{}") || {}; } catch (_) { return {}; }
+    auth(key = this.key()) {
+      try { return JSON.parse(localStorage.getItem(key) || "{}") || {}; } catch (_) { return {}; }
     },
-    save(a) {
-      try { localStorage.setItem(this.key(), JSON.stringify(a)); } catch (_) { /* private mode: not kept */ }
+    save(a, key = this.key()) {
+      try { localStorage.setItem(key, JSON.stringify(a)); } catch (_) { /* private mode: not kept */ }
     },
 
     start() {
@@ -12013,8 +12013,10 @@
     async update(e) {
       const ep = animeEpisode(e);
       if (!ep) return;
+      // (the viewer it started for: another may be picked while it runs)
+      const key = this.key();
       const ids = await this.ids(e, ep);
-      const a = this.auth();
+      const a = this.auth(key);
       const did = [];
       for (const [site, id, run] of [["anilist", ids.anilist, () => this.anilist(a, Number(ids.anilist), ep.episode)], ["mal", ids.mal, () => this.mal(a, Number(ids.mal), ep.episode)]]) {
         if (!a[site] || a[site].signedOut || !id) continue;
@@ -12025,8 +12027,14 @@
           else console.warn(`[Hank] anime tracking: ${site}`, err);
         }
       }
-      if (did.length) a.last = { text: `Episode ${ep.episode} marked watched on ${did.join(" and ")}`, t: Date.now() };
-      this.save(a);
+      // Saved onto what's stored now: an account disconnected (or reconnected) meanwhile stays as the viewer left it
+      const latest = this.auth(key);
+      for (const site of ["anilist", "mal"]) {
+        const same = latest[site] && a[site] && (site === "anilist" ? latest[site].token === a[site].token : latest[site].refresh === a[site].refresh || latest[site].refresh === a[site].was);
+        if (same) latest[site] = { ...a[site], was: undefined };
+      }
+      if (did.length) latest.last = { text: `Episode ${ep.episode} marked watched on ${did.join(" and ")}`, t: Date.now() };
+      this.save(latest, key);
       this.render();
     },
 
@@ -12050,6 +12058,8 @@
       if (!media) return false;
       const entry = media.mediaListEntry;
       if (entry && (entry.progress >= episode || entry.status === "COMPLETED")) return false;
+      // past its last episode: a season split into two entries (the next one's episode), not this one
+      if (media.episodes && episode > media.episodes) return false;
       const status = media.episodes && episode >= media.episodes ? "COMPLETED" : entry && entry.status === "REPEATING" ? "REPEATING" : "CURRENT";
       await this.anilistCall(a.anilist.token, "mutation($id:Int,$p:Int,$s:MediaListStatus){SaveMediaListEntry(mediaId:$id,progress:$p,status:$s){id}}", { id, p: episode, s: status });
       return true;
@@ -12069,11 +12079,11 @@
     },
 
     // MyAnimeList's tokens last an hour: a new one from the refresh token when it's nearly up
+    // (was: the refresh token it replaced, so the save in update() knows it's the same sign-in)
     async malToken(a) {
       if (a.mal.until > Date.now() + 60000) return a.mal.access;
       const t = await this.relay("/mal/token", { method: "POST", body: { refresh: a.mal.refresh } });
-      a.mal = { ...a.mal, access: t.access_token, refresh: t.refresh_token || a.mal.refresh, until: Date.now() + (t.expires_in || 3600) * 1000 };
-      this.save(a);
+      a.mal = { ...a.mal, access: t.access_token, refresh: t.refresh_token || a.mal.refresh, was: a.mal.refresh, until: Date.now() + (t.expires_in || 3600) * 1000 };
       return a.mal.access;
     },
 
@@ -12083,6 +12093,7 @@
       const s = m.my_list_status || {};
       if ((s.num_episodes_watched || 0) >= episode || s.status === "completed") return false;
       const total = m.num_episodes || 0;
+      if (total && episode > total) return false; // (a season split into two entries, as on AniList)
       await this.relay(`/mal/api/anime/${id}/my_list_status`, { method: "PATCH", token, body: { status: total && episode >= total ? "completed" : "watching", num_watched_episodes: episode } });
       return true;
     },
