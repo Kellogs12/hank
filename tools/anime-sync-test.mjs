@@ -10,7 +10,7 @@ import { createHash } from "node:crypto";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const source = readFileSync(join(root, "dxbi.plugin.js"), "utf8").replace(/\r\n/g, "\n");
 const from = source.indexOf("  const ANILIST_CLIENT_ID = ");
-const to = source.indexOf("\n  };\n", source.indexOf("  const animeSync = {", from));
+const to = source.indexOf("\n  };\n", source.indexOf("  const tracking = {", from));
 assert.ok(from > 0 && to > from, "anime tracking found");
 
 const saved = new Map();
@@ -35,7 +35,7 @@ const ctx = {
     anilistByMal: async (m) => (String(m) === "16498" ? "16498" : null),
     load: async () => ({ ids: { mal: "52991", anilist: "154587" } }),
   },
-  esc: (s) => s, ensureExtrasStyle() {}, document: {}, window: {},
+  esc: (s) => s, ensureExtrasStyle() {}, document: {}, window: {}, PLUGIN_VERSION: "0", log() {}, location: { hash: "" }, core: () => ({}),
   fetch: async (url, init) => {
     const body = init.body ? JSON.parse(init.body) : null;
     calls.push({ url, body, auth: init.headers.Authorization });
@@ -53,7 +53,7 @@ const ctx = {
     return answer({}, 404);
   },
 };
-vm.runInNewContext(source.slice(from, to + 5) + "\nthis.animeSync = animeSync; this.animeEpisode = animeEpisode; this.qrPath = qrPath;", ctx);
+vm.runInNewContext(source.slice(from, to + 5) + "\nthis.tracking = tracking; this.animeSync = animeSync; this.animeEpisode = animeEpisode; this.qrPath = qrPath;", ctx);
 const { animeSync: sync, animeEpisode, qrPath } = ctx;
 const settle = async () => { for (let i = 0; i < 50; i++) await new Promise((r) => setImmediate(r)); };
 
@@ -67,7 +67,7 @@ console.log("PASS the TV's QR code is drawn as before");
 handoffs = [null, null, { site: "mal", access_token: "acc", refresh_token: "r1", expires_in: 3600 }];
 let link = sync.connect("mal");
 assert.match(link, /^https:\/\/hank-anime\.keeganlabutte77\.workers\.dev\/m\/[A-Za-z0-9_-]{24}$/);
-assert.equal(sync.state().mal.waiting, true);
+assert.equal(sync.state().services.find((x) => x.id === "mal").waiting, true);
 viewer = "v9";
 await settle();
 viewer = "v1";

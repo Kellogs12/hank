@@ -7982,7 +7982,7 @@
       ? [updateRoute, brandTitle, () => addonTools.ensure(), () => watchParty.ensure(), communitySync]
       : [updateRoute, brandTitle, () => player.ensure(), () => playerClock.ensure(), () => { convert.ensure().catch(() => { /* player state not ready */ }); }, () => convert.confirmHevc(), () => externalDefault.ensure(), () => placeholder.ensure(), () => playbackHelp.ensure(), () => scrub.ensure(), () => enhance.ensure(), () => watchParty.ensure(), () => skip.ensure(), () => tune.ensure(), () => streamInfo.ensure(), () => addonTools.ensure(), communitySync];
     steps.push(() => { titleColour.ensure().catch(() => { /* next sync */ }); }, () => webSettings.ensure(), () => settingsPage.ensure());
-    if (currentRoute() === "detail") steps.push(() => streamTools.ensure(), () => streamRows.ensure(), () => quickPlay.ensure(), () => webTorrents.ensure());
+    if (currentRoute() === "detail") steps.push(() => tracking.ensure().catch(() => {}), () => streamTools.ensure(), () => streamRows.ensure(), () => quickPlay.ensure(), () => webTorrents.ensure());
     if (!IN_TV) steps.push(() => downloads.ensure());
     steps.push(() => { quickPlay.note().catch(() => { /* next sync */ }); });
     steps.push(() => reviews.ensure(), () => hideButton.ensure(), () => { endsAt.ensure().catch(() => { /* next sync */ }); }, () => { calendarFill.ensure().catch(() => { /* next sync */ }); }, () => { restrict.guard().catch(() => { /* next sync */ }); });
@@ -8118,6 +8118,7 @@
   .dxe-anime-row small { display: block; margin-top: .15rem; color: rgba(255,255,255,.55); font: 500 .8rem Inter, system-ui, sans-serif !important; }
   .dxe-anime-code { margin-top: 1rem; }
   .dxe-anime-qr { display: block; width: 14rem; height: 14rem; margin: .6rem 0; background: #fff; border-radius: .5rem; fill: #000; }
+  .dxe-track-code { font: 800 2rem ui-monospace, monospace !important; letter-spacing: .2em; color: #fff; margin: .4rem 0 !important; }
   .dxe-anime-link { font: 500 .75rem ui-monospace, monospace !important; color: rgba(255,255,255,.6); word-break: break-all; }
   .dxe-anime-btns { display: flex; gap: .5rem; margin-top: .7rem; }
   .dxe-anime-error { margin-top: .6rem !important; color: #ff8a80; }
@@ -12220,11 +12221,40 @@
       this.save(a, c.key);
     },
 
-    // For the phones' own screens (and the panel): who is connected
+    // For the phones' own screens (and the panel): who is connected, AniList and MyAnimeList here,
+    // Trakt and Simkl in tracking. waiting: a sign-in on its way; code: what to type at link for it
     state() {
       const a = this.auth();
-      const one = (site) => ({ connected: !!a[site] && !a[site].signedOut, signedOut: !!a[site]?.signedOut, name: a[site]?.name || "", waiting: this.connecting?.site === site });
-      return { viewer: viewers.current().name, anilist: one("anilist"), mal: one("mal"), last: a.last?.text || "" };
+      const t = tracking.auth();
+      const one = (id, name, ready, acc, c) => ({
+        id, name, ready, connected: !!acc && !acc.signedOut, signedOut: !!acc?.signedOut, account: acc?.name || "",
+        waiting: c?.site === id, code: (c?.site === id && c.code) || "", link: (c?.site === id && c.link) || "",
+      });
+      return {
+        viewer: viewers.current().name,
+        services: [
+          one("anilist", "AniList", !!ANILIST_CLIENT_ID, a.anilist, this.connecting),
+          one("mal", "MyAnimeList", !!MAL_CLIENT_ID, a.mal, this.connecting),
+          ...Object.entries(tracking.SITES).map(([id, name]) => one(id, name, tracking.ready(id), t[id], tracking.connecting)),
+        ],
+        last: [a.last, t.last].filter(Boolean).sort((x, y) => y.t - x.t).map((x) => x.text).join("\n"),
+      };
+    },
+
+    // The panel's and the phones' buttons, for any of the four
+    connectAny(site) {
+      this.cancel();
+      return tracking.SITES[site] ? tracking.connect(site) : this.connect(site === "mal" ? "mal" : "anilist");
+    },
+    cancel() {
+      this.connecting = null;
+      tracking.connecting = null;
+      this.render();
+    },
+    disconnectAny(site) {
+      if (tracking.SITES[site]) tracking.disconnect(site);
+      else this.disconnect(site === "mal" ? "mal" : "anilist");
+      this.render();
     },
 
     disconnect(site) {
@@ -12249,9 +12279,10 @@
         const b = e.target.closest("[data-act]");
         if (e.target === el || b?.dataset.act === "close") return this.close();
         if (!b) return;
-        if (b.dataset.act === "connect") { const link = this.connect(b.dataset.site); if (!onTv()) window.open(link, "_blank", "noopener"); }
-        if (b.dataset.act === "disconnect") this.disconnect(b.dataset.site);
-        if (b.dataset.act === "cancel") { this.connecting = null; this.render(); }
+        // (Trakt and Simkl show a code to type at their address: that link is in the panel to click)
+        if (b.dataset.act === "connect") { const link = this.connectAny(b.dataset.site); if (typeof link === "string" && !onTv()) window.open(link, "_blank", "noopener"); }
+        if (b.dataset.act === "disconnect") this.disconnectAny(b.dataset.site);
+        if (b.dataset.act === "cancel") this.cancel();
       });
       document.body.append(el);
       this.el = el;
@@ -12265,36 +12296,297 @@
 
     render(error = "") {
       if (!this.el) return;
-      const a = this.auth();
-      const row = (site, name, ready) => {
-        const acc = a[site];
-        const status = !ready ? "Not set up in this version of Hank yet" : this.connecting?.site === site ? "Waiting for the sign-in…" : !acc ? "Not connected" : acc.signedOut ? "Signed out: connect again" : `Connected${acc.name ? ` as ${esc(acc.name)}` : ""}`;
-        const button = !ready || this.connecting?.site === site ? "" : acc && !acc.signedOut ? `<button class="dxe-btn" data-act="disconnect" data-site="${site}">Disconnect</button>` : `<button class="dxe-btn is-primary" data-act="connect" data-site="${site}">Connect</button>`;
-        return `<div class="dxe-anime-row"><b>${name}<small>${status}</small></b>${button}</div>`;
+      const st = this.state();
+      const row = (x) => {
+        const status = !x.ready ? "Not set up in this version of Hank yet" : x.waiting ? "Waiting for the sign-in…" : x.signedOut ? "Signed out: connect again" : x.connected ? `Connected${x.account ? ` as ${esc(x.account)}` : ""}` : "Not connected";
+        const button = !x.ready || x.waiting ? "" : x.connected ? `<button class="dxe-btn" data-act="disconnect" data-site="${x.id}">Disconnect</button>` : `<button class="dxe-btn is-primary" data-act="connect" data-site="${x.id}">Connect</button>`;
+        return `<div class="dxe-anime-row"><b>${x.name}<small>${status}</small></b>${button}</div>`;
       };
-      const c = this.connecting;
-      const name = c && (c.site === "anilist" ? "AniList" : "MyAnimeList");
-      const qr = c && onTv() && qrPath(c.link);
-      const asking = c
-        ? `<div class="dxe-anime-code">${qr
-            ? `<p>Scan this with your phone and sign in to ${name} there:</p><svg class="dxe-anime-qr" viewBox="-4 -4 ${qr.size + 8} ${qr.size + 8}" aria-hidden="true"><path d="${qr.d}"/></svg><p class="dxe-anime-link">${esc(c.link)}</p>`
-            : `<p>Sign in to ${name} on the page that opened (or <a href="${esc(c.link)}" target="_blank" rel="noopener">open it again</a>). Hank picks it up by itself.</p>`}
-           <div class="dxe-anime-btns"><button class="dxe-btn" data-act="cancel">Cancel</button></div></div>`
-        : error ? `<p class="dxe-anime-error" role="alert">${esc(error)}</p>` : "";
+      const w = st.services.find((x) => x.waiting);
+      const anime = this.connecting;
+      const link = w && (anime ? anime.link : w.link);
+      const qr = link && onTv() && qrPath(link);
+      const qrSvg = qr ? `<svg class="dxe-anime-qr" viewBox="-4 -4 ${qr.size + 8} ${qr.size + 8}" aria-hidden="true"><path d="${qr.d}"/></svg>` : "";
+      const asking = !w
+        ? error ? `<p class="dxe-anime-error" role="alert">${esc(error)}</p>` : ""
+        : `<div class="dxe-anime-code">${anime
+            ? qr
+              ? `<p>Scan this with your phone and sign in to ${w.name} there:</p>${qrSvg}<p class="dxe-anime-link">${esc(link)}</p>`
+              : `<p>Sign in to ${w.name} on the page that opened (or <a href="${esc(link)}" target="_blank" rel="noopener">open it again</a>). Hank picks it up by itself.</p>`
+            : !w.code
+              ? `<p>Asking ${w.name} for a code…</p>`
+              : `<p>On your phone or computer, go to ${qr ? `<b>${esc(link)}</b> (or scan this)` : `<a href="${esc(link)}" target="_blank" rel="noopener">${esc(link)}</a>`} and enter:</p><p class="dxe-track-code">${esc(w.code)}</p>${qrSvg}`}
+           <div class="dxe-anime-btns"><button class="dxe-btn" data-act="cancel">Cancel</button></div></div>`;
       const sheet = this.el.querySelector(".dxe-sheet") || this.el.appendChild(Object.assign(document.createElement("div"), { className: "dxe-sheet" }));
       sheet.setAttribute("role", "dialog");
-      sheet.setAttribute("aria-label", "Anime tracking");
+      sheet.setAttribute("aria-label", "Tracking");
       sheet.innerHTML = `
-        <div class="dxe-head"><b>Anime tracking<small>For ${esc(viewers.current().name)}, on this device. An episode you watch past 80% moves your list on.</small></b><button class="dxe-btn" data-act="close">Close</button></div>
+        <div class="dxe-head"><b>Tracking<small>For ${esc(st.viewer)}, on this device. What you watch past 80% is marked watched there, and what's watched there shows here when you open a title.</small></b><button class="dxe-btn" data-act="close">Close</button></div>
         <div class="dxe-text">
-          ${row("anilist", "AniList", !!ANILIST_CLIENT_ID)}
-          ${row("mal", "MyAnimeList", !!MAL_CLIENT_ID)}
+          ${st.services.map(row).join("")}
           ${asking}
-          ${a.last ? `<p class="dxe-anime-last">${esc(a.last.text)}</p>` : ""}
-          <p class="dxe-anime-note">Series from IMDb-based catalogs update for season 1 only, for now. Kitsu and MyAnimeList catalogs update every season.</p>
+          ${st.last ? `<p class="dxe-anime-last">${esc(st.last).replace(/\n/g, "<br>")}</p>` : ""}
+          <p class="dxe-anime-note">AniList and MyAnimeList: series from IMDb-based catalogs update for season 1 only, for now. Trakt and Simkl: titles from IMDb-based catalogs (Cinemeta and most others).</p>
         </div>`;
     },
   };
+
+  // ---------------------------------------------------------------------------
+  // Trakt and Simkl: what's watched in Hank is scrobbled there (started, paused, finished past 80%),
+  // and opening a title marks the episodes watched there as watched here. Both sign in with a code
+  // typed on any phone or computer, so a TV needs no keyboard; neither needs a client secret.
+  // ---------------------------------------------------------------------------
+
+  const TRAKT_CLIENT_ID = ""; // app.trakt.tv → Settings → Your API apps (redirect URI urn:ietf:wg:oauth:2.0:oob)
+  const SIMKL_CLIENT_ID = ""; // simkl.com → Settings → Developer → New app
+  const TRAKT_AUTH = "https://auth.trakt.tv";
+  const TRAKT_API = "https://api.trakt.tv";
+  const SIMKL_API = "https://api.simkl.com";
+
+  // What Trakt and Simkl call a Stremio video: by IMDb or TMDB id, an episode by its season and number
+  function trackedItem(e) {
+    const tmdb = /^tmdb:(\d+)$/.exec(e.metaId || "");
+    const ids = /^tt\d+$/.test(e.metaId || "") ? { imdb: e.metaId } : tmdb ? { tmdb: Number(tmdb[1]) } : null;
+    if (!ids) return null;
+    if (e.type === "movie") return { movie: { ids } };
+    const parts = String(e.videoId || "").split(":");
+    const [season, number] = parts.slice(-2).map((n) => parseInt(n, 10));
+    return parts.length >= 3 && season >= 0 && number > 0 ? { show: { ids }, episode: { season, number } } : null;
+  }
+
+  const tracking = {
+    SITES: { trakt: "Trakt", simkl: "Simkl" },
+    off: null,
+    connecting: null, // { site, code, link, key } while a sign-in code is shown
+    refreshing: new Map(),
+    pulled: new Set(),
+    films: new Map(), // viewer key → { at, ids }: Trakt's watched films, asked once in a while
+
+    key: () => `dxbi.tracking:${viewers.current().id}`,
+    auth(key = this.key()) {
+      try { return JSON.parse(localStorage.getItem(key) || "{}") || {}; } catch (_) { return {}; }
+    },
+    save(a, key = this.key()) {
+      try { localStorage.setItem(key, JSON.stringify(a)); } catch (_) { /* private mode: not kept */ }
+    },
+    ready: (site) => !!(site === "trakt" ? TRAKT_CLIENT_ID : SIMKL_CLIENT_ID),
+    sites(a) {
+      return Object.keys(this.SITES).filter((s) => this.ready(s) && a[s] && !a[s].signedOut);
+    },
+
+    start() {
+      if (!this.off) this.off = scrobble.on((e) => this.onScrobble(e));
+    },
+    stop() {
+      if (this.off) this.off();
+      this.off = null;
+    },
+
+    // --- calls
+
+    async send(url, { method = "GET", body, form, headers = {} } = {}) {
+      const r = await fetch(url, {
+        method,
+        headers: { ...(form ? { "Content-Type": "application/x-www-form-urlencoded" } : body ? { "Content-Type": "application/json" } : {}), ...headers },
+        body: form ? new URLSearchParams(form) : body ? JSON.stringify(body) : undefined,
+        signal: AbortSignal.timeout(15000),
+      });
+      const j = await r.json().catch(() => null);
+      if (!r.ok) throw Object.assign(new Error(`${url.split("?")[0]} answered ${r.status}`), { status: r.status, body: j, signedOut: r.status === 401 });
+      return j;
+    },
+
+    api(site, token, path, opts = {}) {
+      if (site === "trakt") {
+        return this.send(TRAKT_API + path, { ...opts, headers: { "trakt-api-version": "2", "trakt-api-key": TRAKT_CLIENT_ID, Authorization: `Bearer ${token}` } });
+      }
+      const q = `client_id=${encodeURIComponent(SIMKL_CLIENT_ID)}&app-name=hank&app-version=${encodeURIComponent(PLUGIN_VERSION)}`;
+      return this.send(`${SIMKL_API}${path}${path.includes("?") ? "&" : "?"}${q}`, { ...opts, headers: { Authorization: `Bearer ${token}` } });
+    },
+
+    // A call as the viewer signed in on key, with a fresh token when the old one is nearly up
+    async call(site, key, path, opts) {
+      try {
+        return await this.api(site, await this.token(site, key), path, opts);
+      } catch (err) {
+        if (err.signedOut) this.signedOut(site, key);
+        throw err;
+      }
+    },
+
+    async token(site, key) {
+      const acc = this.auth(key)[site];
+      if (!acc || acc.signedOut) throw Object.assign(new Error("signed out"), { signedOut: true });
+      if (!acc.until || acc.until > Date.now() + 3600 * 1000) return acc.access;
+      // One refresh at a time: a refresh token works once, so a second one would sign the viewer out
+      const k = `${key}|${site}`;
+      if (!this.refreshing.has(k)) this.refreshing.set(k, this.refresh(site, key, acc).finally(() => this.refreshing.delete(k)));
+      return this.refreshing.get(k);
+    },
+
+    async refresh(site, key, acc) {
+      let t;
+      try {
+        t = site === "trakt"
+          ? await this.send(`${TRAKT_AUTH}/oauth/token`, { method: "POST", body: { refresh_token: acc.refresh, client_id: TRAKT_CLIENT_ID, redirect_uri: "urn:ietf:wg:oauth:2.0:oob", grant_type: "refresh_token" } })
+          : await this.send(`${SIMKL_API}/oauth2/token`, { method: "POST", form: { grant_type: "refresh_token", refresh_token: acc.refresh, client_id: SIMKL_CLIENT_ID } });
+      } catch (err) {
+        if (err.status === 400 || err.status === 401) err.signedOut = true; // the refresh token was turned down
+        throw err;
+      }
+      const a = this.auth(key);
+      if (a[site]?.refresh !== acc.refresh) return a[site]?.access; // disconnected, or signed in again, meanwhile
+      a[site] = { ...a[site], access: t.access_token, refresh: t.refresh_token || acc.refresh, until: t.expires_in ? Date.now() + t.expires_in * 1000 : 0 };
+      this.save(a, key);
+      return t.access_token;
+    },
+
+    signedOut(site, key) {
+      const a = this.auth(key);
+      if (!a[site]) return;
+      a[site].signedOut = true;
+      this.save(a, key);
+      animeSync.render();
+    },
+
+    // --- scrobbling
+
+    onScrobble(e) {
+      const item = trackedItem(e);
+      const key = this.key();
+      const sites = item ? this.sites(this.auth(key)) : [];
+      if (!sites.length || (e.action === "stop" && e.progress < 1)) return; // (under 1%: both turn it down)
+      Promise.all(sites.map((site) => this.call(site, key, `/scrobble/${e.action}`, { method: "POST", body: { ...item, progress: e.progress } })
+        .then((r) => (r && r.action === "scrobble" ? this.SITES[site] : null))
+        .catch((err) => { if (err.status !== 409) console.warn("[Hank] scrobble", site, err.message); return null; })))
+        .then((done) => {
+          done = done.filter(Boolean);
+          if (!done.length) return;
+          const a = this.auth(key);
+          a.last = { text: `${item.episode ? `S${item.episode.season} E${item.episode.number}` : "Film"} marked watched on ${done.join(" and ")}`, t: Date.now() };
+          this.save(a, key);
+          animeSync.render();
+        });
+    },
+
+    // --- watched elsewhere → watched here (on opening a title)
+
+    async ensure() {
+      const key = this.key();
+      // shortcut: IMDb ids only (Trakt's addresses take no TMDB id), the ones Cinemeta and most catalogs use
+      const id = decodeURIComponent(String(location.hash).split("?")[0].split("/")[3] || "");
+      const k = `${key}|${id}`;
+      if (!/^tt\d+$/.test(id) || this.pulled.has(k)) return;
+      const sites = this.sites(this.auth(key));
+      if (!sites.length) return;
+      const state = await core().getState?.("meta_details").catch(() => null);
+      const content = state && state.metaItem && state.metaItem.content;
+      const meta = content && content.type === "Ready" && content.content;
+      if (!meta || meta.id !== id || this.pulled.has(k)) return; // (not loaded yet: the next pass looks again)
+      this.pulled.add(k);
+      const seen = { film: false, episodes: new Set() };
+      await Promise.all(sites.map((site) => this.watchedOn(site, key, meta, seen).catch((err) => console.warn("[Hank] watched on", site, err.message))));
+      await this.mark(meta.id, seen);
+    },
+
+    async watchedOn(site, key, meta, seen) {
+      if (site === "trakt" && meta.type === "movie") {
+        let films = this.films.get(key);
+        if (!films || Date.now() - films.at > 10 * 60 * 1000) {
+          const list = await this.call(site, key, "/sync/watched/movies");
+          films = { at: Date.now(), ids: new Set((list || []).map((x) => x.movie && x.movie.ids && x.movie.ids.imdb).filter(Boolean)) };
+          this.films.set(key, films);
+        }
+        if (films.ids.has(meta.id)) seen.film = true;
+        return;
+      }
+      let seasons;
+      if (site === "trakt") {
+        seasons = ((await this.call(site, key, `/shows/${meta.id}/progress/watched?specials=false`)) || {}).seasons || [];
+        for (const s of seasons) for (const e of s.episodes || []) if (e.completed) seen.episodes.add(`${s.number}:${e.number}`);
+      } else {
+        const r = ((await this.call(site, key, `/sync/watched${meta.type === "movie" ? "" : "?extended=episodes"}`, { method: "POST", body: [{ ids: { imdb: meta.id } }] })) || [])[0] || {};
+        if (meta.type === "movie" && (r.result === true || r.list === "completed")) seen.film = true;
+        for (const s of r.seasons || []) for (const e of s.episodes || []) if (e.watched) seen.episodes.add(`${s.number}:${e.number}`);
+      }
+    },
+
+    // Only ever adds: a title unwatched elsewhere stays as it is here
+    async mark(id, seen) {
+      const { getState, dispatch } = core();
+      const state = getState && await getState("meta_details").catch(() => null);
+      const content = state && state.metaItem && state.metaItem.content;
+      const meta = content && content.type === "Ready" && content.content;
+      if (!dispatch || !meta || meta.id !== id) return; // the viewer moved on
+      const num = (v, i) => (v[i === 0 ? "season" : "episode"] ?? parseInt((/:(\d+):(\d+)$/.exec(v.id || "") || [])[i + 1], 10));
+      const todo = (meta.videos || []).filter((v) => !v.watched && seen.episodes.has(`${num(v, 0)}:${num(v, 1)}`));
+      for (const v of todo) await dispatch({ action: "MetaDetails", args: { action: "MarkVideoAsWatched", args: [v, true] } }, "meta_details");
+      const lib = state.libraryItem && state.libraryItem.state;
+      const film = meta.type === "movie" && seen.film && !(lib && (lib.flaggedWatched || lib.timesWatched > 0));
+      if (film) await dispatch({ action: "MetaDetails", args: { action: "MarkAsWatched", args: true } }, "meta_details");
+      if (todo.length || film) log("tracking", `marked ${film ? "the film" : `${todo.length} episodes`} watched, as on Trakt/Simkl`);
+    },
+
+    // --- signing in: a code to type at the site's address, on any phone or computer
+
+    async connect(site) {
+      const key = this.key();
+      const c = { site, key, code: "", link: "" };
+      this.connecting = c;
+      animeSync.render();
+      try {
+        const d = site === "trakt"
+          ? await this.send(`${TRAKT_AUTH}/oauth/device/code`, { method: "POST", body: { client_id: TRAKT_CLIENT_ID } })
+          : await this.send(`${SIMKL_API}/oauth2/device`, { method: "POST", form: { client_id: SIMKL_CLIENT_ID, scope: "media:read media:write" } });
+        if (this.connecting !== c) return "";
+        Object.assign(c, { code: d.user_code, link: d.verification_url || d.verification_uri, device: d.device_code, every: (d.interval || 5) * 1000, until: Date.now() + (d.expires_in || 600) * 1000 });
+        animeSync.render();
+        this.wait(c);
+        return c.link;
+      } catch (err) {
+        if (this.connecting === c) this.connecting = null;
+        animeSync.render(`${this.SITES[site]} didn't answer. Try again in a moment.`);
+        return "";
+      }
+    },
+
+    async wait(c) {
+      while (this.connecting === c && Date.now() < c.until) {
+        await new Promise((r) => setTimeout(r, c.every));
+        if (this.connecting !== c) return;
+        let t;
+        try {
+          t = c.site === "trakt"
+            ? await this.send(`${TRAKT_AUTH}/oauth/device/token`, { method: "POST", body: { code: c.device, client_id: TRAKT_CLIENT_ID } })
+            : await this.send(`${SIMKL_API}/oauth2/token`, { method: "POST", form: { grant_type: "urn:ietf:params:oauth:grant-type:device_code", client_id: SIMKL_CLIENT_ID, device_code: c.device } });
+        } catch (err) {
+          const why = err.body && err.body.error;
+          if (err.status === 429 || why === "slow_down") c.every += 5000;
+          // (Trakt: 400 while waiting. Simkl: 400 authorization_pending. Anything else ends it)
+          if (err.status === 429 || why === "slow_down" || why === "authorization_pending" || (c.site === "trakt" && err.status === 400) || !err.status) continue;
+          break;
+        }
+        if (this.connecting !== c) return;
+        try {
+          const me = await this.api(c.site, t.access_token, "/users/settings");
+          const a = this.auth(c.key);
+          a[c.site] = { access: t.access_token, refresh: t.refresh_token || "", until: t.expires_in ? Date.now() + t.expires_in * 1000 : 0, name: (me && me.user && (me.user.username || me.user.name)) || "" };
+          this.save(a, c.key);
+          this.connecting = null;
+          animeSync.render();
+        } catch (_) { break; }
+        return;
+      }
+      if (this.connecting === c) { this.connecting = null; animeSync.render("The sign-in didn't go through, or ran out of time. Try connecting again."); }
+    },
+
+    disconnect(site) {
+      const a = this.auth();
+      delete a[site];
+      this.save(a);
+    },
+  };
+
 
   const statsPanel = {
     el: null,
@@ -12458,7 +12750,7 @@
       };
       const items = [];
       if (settings.watchStats) items.push(make("Your stats", ICONS.chart, () => statsPanel.open()));
-      items.push(make("Anime tracking", ICONS.anime, () => animeSync.open()));
+      items.push(make("Tracking", ICONS.anime, () => animeSync.open()));
       if (settings.whoIsWatching) items.push(make("Who's watching?", ICONS.people, () => whoIsWatching.open()));
       if (downloads.api) items.push(make("Downloads", DL_ICONS.down, () => downloads.open()));
       items.push(make("Customise Home", ICONS.sliders, () => homeLayout.open()));
@@ -16832,6 +17124,7 @@
     window.addEventListener("keydown", streamInfo.onKey, true);
     volumeTip.start();
     animeSync.start();
+    tracking.start();
     window.addEventListener("message", trailer.onMessage);
     window.addEventListener("beforeunload", onLeave);
     fixThemeLink();
@@ -17854,12 +18147,13 @@
     // dx.bi's phone app: what Home's own rows show, as data for its native screens (read only; the
     // page's rows above are built from the same things)
     phone: {
-      // Anime tracking (the phones' own screens): who is connected; connect gives the link to open
-      anime: {
+      // Tracking (the phones' own screens): AniList, MyAnimeList, Trakt and Simkl. connect gives the
+      // link to open (for Trakt and Simkl, with a code to type there: in state)
+      tracking: {
         state: () => animeSync.state(),
-        connect: (site) => animeSync.connect(site === "mal" ? "mal" : "anilist"),
-        cancel: () => { animeSync.connecting = null; return animeSync.state(); },
-        disconnect: (site) => { animeSync.disconnect(site === "mal" ? "mal" : "anilist"); return animeSync.state(); },
+        connect: (site) => animeSync.connectAny(site),
+        cancel: () => { animeSync.cancel(); return animeSync.state(); },
+        disconnect: (site) => { animeSync.disconnectAny(site); return animeSync.state(); },
       },
       // Downloads (Downloads.kt): the stream to save for one film or episode in a quality ("best",
       // "2160", "1080", "720", "small"), picked straight from the addons as the computer does, in
@@ -18509,6 +18803,7 @@
       sub2.stop();
       volumeTip.stop();
       animeSync.stop();
+      tracking.stop();
       window.__dxbiMpv?.set("sub-font", "sans-serif");
       applyNativeSubtitleStyle("stremio");
       frame.ensure(null);
