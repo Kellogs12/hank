@@ -12337,7 +12337,7 @@
   // typed on any phone or computer, so a TV needs no keyboard; neither needs a client secret.
   // ---------------------------------------------------------------------------
 
-  const TRAKT_CLIENT_ID = ""; // app.trakt.tv → Settings → Your API apps (redirect URI urn:ietf:wg:oauth:2.0:oob)
+  const TRAKT_CLIENT_ID = "hDP6AvJK840B8SHopQ4fGBV-4MFaojeuGrH8-6S2pZo"; // app.trakt.tv → Settings → Your API apps (redirect URI urn:ietf:wg:oauth:2.0:oob)
   const SIMKL_CLIENT_ID = ""; // simkl.com → Settings → Developer → New app
   const TRAKT_AUTH = "https://auth.trakt.tv";
   const TRAKT_API = "https://api.trakt.tv";
