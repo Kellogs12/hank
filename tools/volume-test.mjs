@@ -113,7 +113,7 @@ playback.applied = null;
 sent.length = 0;
 playback.handle("playing");
 assert.ok(sent.some(([method, args]) => method === "mpv-set-prop" && args[0] === "volume" && args[1] === 200), "restore must preserve 200% volume");
-const browserVideo = Object.assign(new EventTarget(), { classList: { contains: () => false }, volume: 0 });
+const browserVideo = Object.assign(new EventTarget(), { classList: { contains: () => false }, style: {}, volume: 0 });
 playback.video = browserVideo;
 playback.applied = null;
 playback.handle("playing");
