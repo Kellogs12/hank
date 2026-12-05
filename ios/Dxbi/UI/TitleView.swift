@@ -11,6 +11,7 @@ struct TitleView: View {
     var ref: TitleRef
 
     @State private var choices: StreamChoices?
+    @State private var reminding = false
     /** Play was pressed for this video: dx.bi's pick plays as soon as it's sure */
     @State private var waitingFor: String?
     @State private var streamsOpen = false
@@ -71,6 +72,7 @@ struct TitleView: View {
         .sheet(isPresented: $reviewsOpen) { ReviewsView(title: title, reviews: reviews) }
         .task(id: ref.id) {
             if stremio.details?.metaId != ref.id { stremio.open(ref.type, ref.id) }
+            reminding = await stremio.reminded(ref.id)
             reviews = await stremio.reviews(ref.type, ref.id)
         }
         .task(id: "\(ref.id)-\(details?.state == .ready)") {
@@ -239,6 +241,12 @@ struct TitleView: View {
                     Link(destination: url) { Label("Trailer", systemImage: "film") }
                 }
                 Button { reviewsOpen = true } label: { Label("Reviews", systemImage: "star") }
+                // Remind me: a library show's new episodes, said by the phone when they're out, Hank open or not
+                if ref.type == "series" && inList {
+                    Button { Task { reminding = await stremio.remind(ref.id, name: title.name) } } label: {
+                        Label(reminding ? "Stop Reminding Me" : "Remind Me", systemImage: reminding ? "bell.slash" : "bell")
+                    }
+                }
                 if details?.videoId != nil {
                     Button { streamsOpen = true } label: { Label("Choose a Stream", systemImage: "list.bullet") }
                 }

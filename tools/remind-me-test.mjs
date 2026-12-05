@@ -113,3 +113,16 @@ assert.equal(asked, 1);
 r.toggle("tt6", "Asks");
 assert.equal(r.has("tt6"), false);
 console.log("PASS a browser asks for notifications on the press; off forgets the show");
+
+// The phones: what's still to come for reminded shows, for the OS to say with Hank closed
+saved.clear();
+index.clear();
+index.set("tt7", { name: "Drop", all: [{ s: 1, e: 2, t: now + 48 * H }, { s: 1, e: 1, t: now + 48 * H }, { s: 1, e: 3, t: now + 72 * H }, { s: 0, e: 1, t: now - H }, { s: 2, e: 1, t: now + 30 * 24 * H }] });
+index.set("tt8", { name: "Not reminded", all: [{ s: 1, e: 1, t: now + 2 * H }] });
+r.toggle("tt7", "Drop");
+const up = r.upcoming(index, now);
+assert.deepEqual(JSON.parse(JSON.stringify(up.map((x) => [x.id, x.t - now, x.title, x.body]))), [
+  ["tt7", 48 * H, "Drop: new episodes", "S1 · E1 is out now (+1 more)"],
+  ["tt7", 72 * H, "Drop: new episode", "S1 · E3 is out now"],
+]);
+console.log("PASS the phones get the next two weeks of reminded episodes, those out together as one");
