@@ -8258,6 +8258,7 @@
   .dxe-anime-btns { display: flex; gap: .5rem; margin-top: .7rem; }
   .dxe-anime-error { margin-top: .6rem !important; color: #ff8a80; }
   .dxe-input { width: 13rem; max-width: 40vw; padding: .5rem .7rem; border-radius: 8px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.06); color: #fff; font: 500 .9rem Inter, system-ui, sans-serif; }
+  .dxe-debrid-link { color: inherit !important; font: inherit !important; text-decoration: underline; }
   .dxe-input:focus-visible { outline: 2px solid var(--dx-accent, #e50914); outline-offset: 1px; }
   .dxe-anime-last { margin-top: 1rem !important; color: #8ee59a; }
   .dxe-anime-note { margin: 1rem 0 1.3rem !important; color: rgba(255,255,255,.5); font-size: .8rem !important; }
@@ -13070,7 +13071,7 @@
         const field = !this.usable(id) || this.busy === id ? "" : acc && !acc.refused
           ? `<button class="dxe-btn" data-act="debrid-remove" data-site="${id}">Remove</button>`
           : `<input class="dxe-input" type="password" autocomplete="off" spellcheck="false" data-debrid="${id}" aria-label="${p.name} API key" placeholder="API key"><button class="dxe-btn is-primary" data-act="debrid-add" data-site="${id}">Add</button>`;
-        const link = this.usable(id) && !acc ? ` <a href="${p.page}" target="_blank" rel="noopener">Get your key</a>` : "";
+        const link = this.usable(id) && !acc ? ` · <a class="dxe-debrid-link" href="${p.page}" target="_blank" rel="noopener">Get your key</a>` : "";
         return `<div class="dxe-anime-row"><b>${p.name}<small>${esc(this.status(id, acc))}${link}</small></b>${field}</div>${note}`;
       };
       const sheet = this.el.querySelector(".dxe-sheet") || this.el.appendChild(Object.assign(document.createElement("div"), { className: "dxe-sheet" }));
