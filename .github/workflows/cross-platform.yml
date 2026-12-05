@@ -86,14 +86,26 @@ jobs:
       - name: Dropped subtitles keep their encoding and reach the player
         run: node tools/subtitle-drop-test.mjs
 
-      # The one-liners from the README, exactly as users run them (downloads the latest release)
+      # The one-liners from the README, exactly as users run them (downloads the latest release).
+      # Before Hank's first release there's nothing to download: only a definite 404 skips them
+      - name: Is there a published release yet?
+        id: release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" https://api.github.com/repos/${{ github.repository }}/releases/latest)
+          if [ "$code" = 404 ]; then echo "No release yet: the published installers are skipped"; else echo "published=yes" >> "$GITHUB_OUTPUT"; fi
       - name: Published installer (Windows PowerShell 5.1)
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && steps.release.outputs.published == 'yes'
         shell: powershell
         run: irm https://github.com/Kellogs12/hank/releases/latest/download/install.ps1 | iex
       - name: Published installer (bash)
-        if: runner.os != 'Windows'
-        run: curl -fsSL https://github.com/Kellogs12/hank/releases/latest/download/install.sh | bash
+        if: runner.os != 'Windows' && steps.release.outputs.published == 'yes'
+        # (pipefail: without it a failed download pipes nothing into bash, which passes)
+        run: |
+          set -o pipefail
+          curl -fsSL https://github.com/Kellogs12/hank/releases/latest/download/install.sh | bash
 
       # Then this commit's installers and plugin, served locally
       - name: Serve this commit
