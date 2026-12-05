@@ -2089,7 +2089,8 @@
       const playHref = info.type === "movie" ? `/detail/movie/${info.id}/${info.id}` : href;
       const bg = artFor(meta, info.id, "background");
       const logoUrl = artFor(meta, info.id, "logo");
-      const media = [bg && `url('${bg}')`, info.poster && `url('${info.poster}')`].filter(Boolean).join(", ") || "none";
+      const poster = artworkUrl(info.poster); // (straight from the card's img: an addon's link, unchecked)
+      const media = [bg && `url('${bg}')`, poster && `url('${poster}')`].filter(Boolean).join(", ") || "none";
       const score = scoreOf(meta);
       const length = info.type === "series"
         ? (meta.seasons ? `${meta.seasons} Season${meta.seasons > 1 ? "s" : ""}` : "")
@@ -2202,7 +2203,7 @@
       const ghost = el.querySelector(".dx-preview-ghost");
       if (ghost) {
         const wideArt = card.querySelector(".dx-wide-art");
-        const art = (wideArt && wideArt.style.backgroundImage) || (info.poster ? `url("${info.poster}")` : "none");
+        const art = (wideArt && wideArt.style.backgroundImage) || (artworkUrl(info.poster) ? `url("${artworkUrl(info.poster)}")` : "none");
         Object.assign(ghost.style, { left: Math.round(rect.left - left) + "px", top: Math.round(rect.top - top) + "px", width: Math.round(rect.width) + "px", height: Math.round(rect.height) + "px", backgroundImage: art });
       }
       if (inner) inner.style.clipPath = from;

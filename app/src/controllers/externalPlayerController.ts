@@ -6,7 +6,8 @@ import { getLogger } from '../utils/logger';
 import { IPC_CHANNELS } from '../constants';
 import { ipcMain, BrowserWindow, shell } from 'electron';
 import { homedir, tmpdir } from 'os';
-import { basename, join } from 'path';
+import { join } from 'path';
+import { customPlayerPath } from '../core/pageFilters';
 import { VALID_EXTERNAL_PLAYERS, type ExternalPlayer, type ExternalPlayerOptions, type ExternalPlayerStatus } from '../interfaces/ExternalPlayerTypes';
 
 const logger = getLogger("ExternalPlayerController");
@@ -201,8 +202,7 @@ export const externalPlayerController = {
             }
 
             // The custom path comes from the page's storage: only run a file that is named like the player
-            const custom = typeof customPath === 'string' && existsSync(customPath)
-                && basename(customPath).toLowerCase().replace(/\.exe$/, '') === player ? customPath : null;
+            const custom = customPlayerPath(customPath, player, existsSync);
             if (customPath && !custom) logger.warn(`Ignoring a custom ${player} path that isn't ${player}: ${customPath}`);
             const playerPath = custom || findPlayerPath(player as 'vlc' | 'mpv');
             if (!playerPath) {

@@ -8,6 +8,7 @@ import { getLogger } from "../utils/logger";
 import { isFullScreen, setFullScreen, useCustomFullScreen } from "./Maximize";
 import MpvSubtitleStyle from "./MpvSubtitleStyle";
 import TaskbarPreview from "./TaskbarPreview";
+import { PAGE_COMMANDS, safeAudioFilter, unsafeArgs, unsafeProp } from "./pageFilters";
 
 // dx.bi plays video the way the official Stremio desktop app does: in mpv, behind the page.
 //
@@ -176,29 +177,6 @@ const INVOKE_METHOD = 6;
 
 // Properties Stremio sets that dx.bi decides itself
 const IGNORED_PROPS = new Set(["vo", "osc", "input-default-bindings", "input-vo-keyboard"]);
-// The page (and any script in it) talks to mpv: only playback commands, so it can't `run` programs
-const PAGE_COMMANDS = new Set([
-    "loadfile", "stop", "seek", "revert-seek", "frame-step", "frame-back-step",
-    "set", "set_property", "get_property", "add", "cycle", "cycle-values", "multiply",
-    "sub-add", "sub-remove", "sub-reload", "sub-step", "sub-seek",
-    "audio-add", "audio-remove", "audio-reload", "video-add", "video-remove", "video-reload",
-    "playlist-clear", "playlist-next", "playlist-prev", "playlist-remove", "show-text",
-    "observe_property", "unobserve_property",
-]);
-// …and no properties that write files or open another way in
-const UNSAFE_PROPS = new Set([
-    "input-ipc-server", "input-conf", "input-commands", "scripts", "script", "script-opts",
-    "stream-record", "record-file", "screenshot-directory", "screenshot-dir", "watch-later-directory",
-    "watch-later-dir", "include", "config-dir", "log-file", "dump-stats",
-]);
-// mpv also answers to "options/<name>", "file-local-options/<name>" and list forms like "<name>-append"
-const unsafeProp = (name: string) =>
-    UNSAFE_PROPS.has(name.replace(/^(file-local-)?options\//, "").replace(/-(append|add|set|pre|clr|remove|del|toggle)$/, ""));
-// …and loadfile takes "name=value,name=value" options: every name in such a string is checked
-// (splitting on every comma finds each real name, plus some that aren't: the safe side)
-const unsafeArgs = (args: unknown[]) => args.some((a) => typeof a === "string" &&
-    (unsafeProp(a) || (a.includes("=") && a.split(",").some((part) => unsafeProp(part.split("=")[0].trim())))));
-
 export default class MpvShell {
     private static mpv: ChildProcess | null = null;
     private static socket: Socket | null = null;
@@ -726,7 +704,8 @@ export default class MpvShell {
             case "mpv-set-prop": {
                 const [name, value] = data as [string, unknown];
                 if (IGNORED_PROPS.has(name)) break;
-                if (typeof name !== "string" || unsafeProp(name)) { logger.warn(`Refused mpv property from the page: ${name}`); break; }
+                // (the sound modes set "af" itself, to plain sound filters only)
+                if (typeof name !== "string" || (unsafeProp(name) && !(name === "af" && safeAudioFilter(value)))) { logger.warn(`Refused mpv property from the page: ${name}`); break; }
                 this.command(["set_property", name, this.subtitleStyle.property(name, value)]);
                 break;
             }

@@ -10,6 +10,7 @@ import { promisify } from "util";
 import { IPC_CHANNELS } from "../constants";
 import StreamingServer from "../utils/StreamingServer";
 import { getLogger } from "../utils/logger";
+import { torrentServer } from "./pageFilters";
 
 const logger = getLogger("Downloads");
 
@@ -212,7 +213,7 @@ class DownloadsImpl {
         const videoId = str(s.videoId, 300) || metaId;
         const url = str(s.url, 4000);
         const t = s.torrent && typeof s.torrent === "object" ? s.torrent : null;
-        if (!metaId || (!/^https?:\/\//.test(url) && !(t && /^[a-f0-9]{40}$/i.test(str(t.infoHash))))) {
+        if (!metaId || (!/^https?:\/\//.test(url) && !(t && /^[a-f0-9]{40}$/i.test(str(t.infoHash)) && torrentServer(str(t.server))))) {
             return { ok: false, error: "That stream can't be downloaded." };
         }
         const id = `${metaId}:${videoId}`.replace(/[^\w:.-]/g, "_");
@@ -232,7 +233,7 @@ class DownloadsImpl {
                 infoHash: str(t.infoHash).toLowerCase(),
                 fileIdx: Number.isInteger(t.fileIdx) && t.fileIdx >= 0 ? t.fileIdx : null,
                 sources: Array.isArray(t.sources) ? t.sources.filter((x: unknown) => typeof x === "string").slice(0, 60) : [],
-                server: (str(t.server) || "http://127.0.0.1:11470").replace(/\/+$/, ""),
+                server: torrentServer(str(t.server)) || "http://127.0.0.1:11470",
             } : null,
             link: { streamTransportUrl: str(s.link?.streamTransportUrl), metaTransportUrl: str(s.link?.metaTransportUrl) },
             file: "", size: Number(s.size) > 0 ? Number(s.size) : 0, received: 0, state: "queued", error: "",
