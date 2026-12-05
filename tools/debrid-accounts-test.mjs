@@ -40,7 +40,7 @@ assert.equal(d.usable("realdebrid"), false);
 assert.equal(d.usable("torbox"), false);
 assert.equal(d.usable("alldebrid"), true);
 assert.equal(d.usable("premiumize"), true);
-assert.match(d.status("realdebrid", null), /desktop and Android TV apps/);
+assert.match(d.status("realdebrid", null), /desktop and Android apps/);
 ctx.IN_APP = true;
 assert.equal(d.usable("realdebrid"), true);
 console.log("PASS Real-Debrid and TorBox only where their answers can be read");

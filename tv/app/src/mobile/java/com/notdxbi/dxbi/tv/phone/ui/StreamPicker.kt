@@ -32,6 +32,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,6 +49,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.notdxbi.dxbi.tv.Phone
 import com.notdxbi.dxbi.tv.phone.StreamChoices
+import com.notdxbi.dxbi.tv.phone.Stremio
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import org.json.JSONObject
 import com.notdxbi.dxbi.tv.phone.StreamOption
 
 private enum class Sort(val label: String) { Best("Best quality"), Seeds("Most seeds"), Largest("Largest first"), Smallest("Smallest first"), Addon("Addon order") }
@@ -68,7 +74,28 @@ fun StreamPicker(
     onPlayIn: (StreamOption, Phone.Target) -> Unit = { s, _ -> onPlay(s) },
     /** a tap downloads the stream rather than playing it ("Choose the source myself") */
     downloading: Boolean = false,
+    /** For caching progress: an uncached debrid stream says "Caching 42%" and a tap adds it to the account */
+    stremio: Stremio? = null,
 ) {
+    val scope = rememberCoroutineScope()
+    var cache by remember { mutableStateOf<Map<String, Pair<String, String>>>(emptyMap()) }
+    val watching = stremio != null && !downloading && choices?.items.orEmpty().any { it.pending }
+    // (the services' lists change with nothing changing here: asked again every 5 seconds, as on a computer)
+    LaunchedEffect(watching, choices) {
+        if (!watching) { cache = emptyMap(); return@LaunchedEffect }
+        while (true) {
+            cache = readCache(stremio?.debrid("cache"))
+            delay(5000)
+        }
+    }
+    // Not ready yet: added to the account instead of playing the addon's "being downloaded" clip
+    val tap: (StreamOption) -> Unit = { s ->
+        when (cache[s.play]?.first) {
+            "add" -> scope.launch { cache = readCache(stremio?.debrid("addStream", s.play)) }
+            "caching" -> {}
+            else -> onPlay(s)
+        }
+    }
     var quality by rememberSaveable { mutableStateOf<String?>(null) }
     var provider by rememberSaveable { mutableStateOf<String?>(null) }
     var sort by rememberSaveable { mutableStateOf(Sort.Best) }
@@ -97,7 +124,7 @@ fun StreamPicker(
         choices?.picked?.let { best ->
             item(key = "pick") {
                 Row(
-                    Modifier.padding(Gutter, 10.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color.White).clickable { onPlay(best) }.padding(14.dp),
+                    Modifier.padding(Gutter, 10.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color.White).clickable { tap(best) }.padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(if (downloading) Icons.Filled.Download else Icons.Filled.PlayArrow, contentDescription = null, tint = Color.Black, modifier = Modifier.size(30.dp))
@@ -130,7 +157,7 @@ fun StreamPicker(
                 }
             }
         }
-        items(shown, key = { it.index }) { s -> StreamRow(s, picked = s.index == choices?.pick, onPlayIn = { target -> onPlayIn(s, target) }) { onPlay(s) } }
+        items(shown, key = { it.index }) { s -> StreamRow(s, picked = s.index == choices?.pick, cache = cache[s.play], onPlayIn = { target -> onPlayIn(s, target) }) { tap(s) } }
         if (searching) item {
             Row(Modifier.fillMaxWidth().padding(20.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 CircularProgressIndicator(color = Dx.Accent, modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
@@ -168,7 +195,7 @@ private fun <T> Menu(label: String, options: List<Pair<T, String>>, onPick: (T) 
 }
 
 @Composable
-private fun StreamRow(s: StreamOption, picked: Boolean, onPlayIn: (Phone.Target) -> Unit, onPlay: () -> Unit) {
+private fun StreamRow(s: StreamOption, picked: Boolean, cache: Pair<String, String>?, onPlayIn: (Phone.Target) -> Unit, onPlay: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     Column(
         Modifier.padding(horizontal = Gutter, vertical = 4.dp).fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Dx.Surface)
@@ -202,6 +229,10 @@ private fun StreamRow(s: StreamOption, picked: Boolean, onPlayIn: (Phone.Target)
             }
         }
         Spacer(Modifier.height(8.dp))
+        cache?.let { (state, label) ->
+            val colour = when (state) { "ready" -> Color(0xFF8EE59A); "failed" -> Dx.Accent; else -> Color(0xFFFFC400) }
+            Text(label, color = colour, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 4.dp))
+        }
         if (s.filename.isNotBlank()) Text(s.filename, color = Dx.Text, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
         Text(
             listOf(s.provider, s.site).filter { it.isNotBlank() }.distinct().joinToString(" · "),
@@ -230,4 +261,10 @@ private fun Tag(text: String, strong: Boolean = false, colour: Color? = null) {
         fontWeight = FontWeight.Black,
         modifier = Modifier.clip(RoundedCornerShape(3.dp)).background(colour ?: if (strong) Color.White else Color.White.copy(alpha = 0.16f)).padding(horizontal = 6.dp, vertical = 2.dp),
     )
+}
+
+/** phone.debrid's cache answer: { player address: { state, label } } */
+private fun readCache(answer: Any?): Map<String, Pair<String, String>> {
+    val o = answer as? JSONObject ?: return emptyMap()
+    return o.keys().asSequence().mapNotNull { k -> o.optJSONObject(k)?.let { k to (it.optString("state") to it.optString("label")) } }.toMap()
 }

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Debrid on Android phones.** *Debrid accounts* is now in the phone app's Profile, and uncached debrid releases in its stream list say *Add to my debrid*, *Caching 42%* or *Cached: play*, as on the desktop. Tapping one that isn't ready adds it to your account. Keys stay on the phone.
+- **Weekly upstream sync.** Every Monday a workflow merges dx.bi's changes into the `upstream-sync` branch and reports on an issue.
+
 ## 3.1.0
 
 - **Real-Debrid and TorBox on Android TV.** Their keys and *Caching* progress now work in the Android TV app too, not just the desktop app: the app makes those two services' calls itself, because they don't let web pages read their answers. The phone apps and the web can't use them yet (the phone apps have no *Debrid accounts* screen).
