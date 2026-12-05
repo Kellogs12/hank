@@ -17572,7 +17572,7 @@
       else if (act === "watched" || act === "unwatched") this.confirm(act, () => this.mark(act === "watched"));
       else if (act === "delete") this.confirm("delete", () => this.remove());
       this.sig = "";
-      scheduleSync();
+      this.ensure(); // (now, not at the next page pass: the name field is there to type in at once)
     },
 
     saveName(input) {
@@ -17607,7 +17607,9 @@
       if (this.asking) {
         const value = this.asking === "rename" && f ? f.name : "";
         bar.innerHTML = `<input class="dxe-input dxl-name" maxlength="40" aria-label="Folder name" placeholder="Folder name" value="${esc(value)}">${btn("save", "Save")}${btn("cancel", "Cancel")}`;
-        bar.querySelector(".dxl-name").focus();
+        const input = bar.querySelector(".dxl-name");
+        input.focus();
+        input.select(); // (a rename starts with the old name selected, so typing replaces it)
         return;
       }
       const sure = (what, label) => (this.confirming === what ? "Press again to confirm" : label);
@@ -17641,8 +17643,8 @@
           if (!e.target.matches(".dxl-name")) return;
           e.stopPropagation(); // (Stremio's own shortcuts stay out of the name field)
           if (e.type !== "keydown") return;
-          if (e.key === "Enter") { this.saveName(e.target); this.sig = ""; scheduleSync(); }
-          if (e.key === "Escape") { this.asking = ""; this.sig = ""; scheduleSync(); }
+          if (e.key === "Enter") { this.saveName(e.target); this.sig = ""; this.ensure(); }
+          if (e.key === "Escape") { this.asking = ""; this.sig = ""; this.ensure(); }
         });
         (lib.querySelector(".dxl-tools") || inputs).after(bar);
         this.sig = "";

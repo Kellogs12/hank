@@ -21,7 +21,7 @@ const card = (id) => {
   return { id, classList: { toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)), contains: (c) => classes.has(c) }, closest() { return this; } };
 };
 const cards = [card("tt1"), card("tt2"), card("tt3")];
-const bar = { innerHTML: "", firstChild: null, querySelector: () => ({ focus() {}, value: "" }), addEventListener() {}, className: "" };
+const bar = { innerHTML: "", firstChild: null, querySelector: () => ({ focus() {}, select() {}, value: "" }), addEventListener() {}, className: "" };
 const lib = {
   classList: { toggle() {} },
   querySelector: (sel) => (sel.includes("selectable-inputs") ? { after() {} } : sel === ".dxl-folders" ? bar : null),
