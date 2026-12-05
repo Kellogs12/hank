@@ -4340,6 +4340,25 @@ html[data-dx-rows] [class*="streams-list-container"] [class*="stream-placeholder
     display: none !important;
 }
 
+/* Streams that work: ✓ played on this device before, ✗ didn't (and dimmed, at the end of the list) */
+#app [data-dx-health]::after {
+    content: "✓";
+    flex: none;
+    align-self: center;
+    margin: 0 0.75rem;
+    font: 700 1rem Inter, system-ui, sans-serif;
+    color: #46d369;
+}
+
+#app [data-dx-health="fail"]::after {
+    content: "✗";
+    color: #ff6b6b;
+}
+
+#app [data-dx-health="fail"] {
+    opacity: 0.6;
+}
+
 /* Stremio's title page from November 2026: streams sit in addon groups inside a panel. The same
    clean rows, and while sorted the groups run as one list (their headings hidden) */
 #app section[class*="streams-"] [class*="group-"] > [data-dxv] {

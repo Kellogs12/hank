@@ -986,6 +986,8 @@
   // picked: { audioLang, subLang }, the languages chosen in the player (missing: none chosen)
   async function closeHandoff(timeMs, durationMs, ended, error, next, picked) {
     tv.partyVideo = null;
+    // (the page is still on the failed release's player: Hank notes it didn't play on this device)
+    if (error && handoff && window.__dxbi && window.__dxbi.streamFailed) window.__dxbi.streamFailed();
     if (handoff) {
       tracksMemory.keep(handoff.seriesId, picked && picked.audioLang, picked && picked.subLang);
       if (handoff.scrobbled) scrobbleEmit("stop", handoff.media, ended ? 100 : percent(timeMs, durationMs));
