@@ -142,6 +142,7 @@ final class Stremio {
             try? await Task.sleep(for: .milliseconds(400))
             await loadHome()
             refreshExtras()
+            syncReminders()
         }
     }
 
@@ -407,7 +408,20 @@ final class Stremio {
         Task {
             await dx("viewers.select", id)
             refreshExtras()
+            syncReminders()
         }
+    }
+
+    // Remind me (dx.bi's phone.reminders): each viewer's own, said by iOS at the air time (Reminders.swift)
+    func reminded(_ id: String) async -> Bool { await dx("phone.reminders.has", id) as? Bool ?? false }
+    func remind(_ id: String, name: String) async -> Bool {
+        let on = await dx("phone.reminders.toggle", id, name) as? Bool ?? false
+        if on { await Reminders.ask() }
+        syncReminders()
+        return on
+    }
+    func syncReminders() {
+        Task { if let list = await dx("phone.reminders.upcoming") as? [JSON] { await Reminders.schedule(list) } }
     }
 
     // MARK: - Watch party (dx.bi's own: end-to-end encrypted, everyone streams from their own addons)

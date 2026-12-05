@@ -14548,9 +14548,31 @@
       this.save(all);
     },
 
+    words(d) {
+      return {
+        title: `${d.name}: new episode${d.count > 1 ? "s" : ""}`,
+        body: `S${d.ep.s} · E${d.ep.e}${d.ep.n && !/^episode\s*\d+$/i.test(d.ep.n) ? ` · ${d.ep.n}` : ""} is out now${d.count > 1 ? ` (+${d.count - 1} more)` : ""}`,
+      };
+    },
+
+    // The reminded shows' episodes still to come, for the phones to hand to the OS so they're said
+    // with Hank closed: [{ id, t, title, body }], soonest first (episodes out together are one)
+    upcoming(index, now = Date.now(), within = 14 * 86400000) {
+      const at = new Map();
+      for (const [id, r] of Object.entries(this.load())) {
+        const e = index.get(id);
+        for (const ep of ((e && (e.all || e.upcoming)) || [])) {
+          if (!(ep.t > now && ep.t - now <= within && ep.t > (r.since || 0))) continue;
+          const k = `${id}|${ep.t}`;
+          const had = at.get(k);
+          if (had) { had.count++; if (ep.s < had.ep.s || (ep.s === had.ep.s && ep.e < had.ep.e)) had.ep = ep; } else at.set(k, { id, name: (e && e.name) || r.name || "A show", ep, count: 1 });
+        }
+      }
+      return [...at.values()].sort((a, b) => a.ep.t - b.ep.t).slice(0, 50).map((d) => ({ id: d.id, t: d.ep.t, ...this.words(d) }));
+    },
+
     notify(d) {
-      const title = `${d.name}: new episode${d.count > 1 ? "s" : ""}`;
-      const body = `S${d.ep.s} · E${d.ep.e}${d.ep.n && !/^episode\s*\d+$/i.test(d.ep.n) ? ` · ${d.ep.n}` : ""} is out now${d.count > 1 ? ` (+${d.count - 1} more)` : ""}`;
+      const { title, body } = this.words(d);
       const open = () => navigate(`/detail/series/${encodeURIComponent(d.id)}`);
       if (IN_TV) {
         if (window.__dxbiTv && window.__dxbiTv.toast) window.__dxbiTv.toast(`${title}. ${body}`);
@@ -19581,6 +19603,16 @@
         connect: (site) => animeSync.connectAny(site),
         cancel: () => { animeSync.cancel(); return animeSync.state(); },
         disconnect: (site) => { animeSync.disconnectAny(site); return animeSync.state(); },
+      },
+      // Remind me (the phones' own screens): upcoming gives what the OS should say, and when
+      reminders: {
+        has: (id) => reminders.has(id),
+        toggle(id, name) { reminders.toggle(id, name); return reminders.has(id); },
+        async upcoming() {
+          episodes.refresh(true);
+          if (episodes.loading) await episodes.loading.catch(() => {});
+          return reminders.upcoming(episodes.index);
+        },
       },
       // Debrid accounts and caching progress (the phones' own screens). Keys go in and never come
       // back out: state says only whether one is there and what the service said about it
