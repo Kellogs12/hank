@@ -54,6 +54,12 @@ const ctx = {
 vm.runInNewContext(`${source.slice(start, end)}\nObject.assign(dpage, { streamPanel: () => ({}), streamList: () => ({}), streamItems: () => rows }); this.streamHealth = streamHealth; this.streamChoice = streamChoice; this.describeStream = describeStream;`, ctx);
 const { streamHealth, streamChoice, describeStream } = ctx;
 const settle = async () => { for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r)); };
+// A season pack: each file of the torrent is its own release, so one bad episode doesn't mark the rest
+assert.equal(streamHealth.keyOf({ infoHash: "dddd", fileIdx: 2 }), "dddd:2");
+assert.notEqual(streamHealth.keyOf({ infoHash: "dddd", fileIdx: 3 }), streamHealth.keyOf({ infoHash: "dddd", fileIdx: 2 }));
+assert.equal(streamHealth.keyOf({ infoHash: "eeee", fileIdx: null }), "eeee", "a torrent of one file keeps its old key");
+assert.equal(streamHealth.keyOf({ filename: "Film.mkv" }), "Film.mkv");
+console.log("PASS each file of a season pack is marked on its own");
 const fresh = () => { saved.clear(); streamHealth.data = null; streamHealth.current = null; ticks = []; };
 
 // The web and desktop player: playing two seconds is a ✓, five seconds of Stremio's error a ✗

@@ -9,7 +9,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const source = readFileSync(join(root, "dxbi.plugin.js"), "utf8");
 const code = source.slice(source.indexOf("  const SYNCED ="), source.indexOf("  // ---------------------------------------------------------------------------\n  // Viewers (\"Who's watching?\")"));
 const calls = [];
-function setup(data, viewerCount = 2) {
+function setup(data, viewerCount = 2, local = new Map([["profile", JSON.stringify({ auth: { key: "k", user: { _id: "u1" } } })]])) {
   const store = {
     data, saved: 0,
     put(k, e) { this.data[k] = e; },
@@ -17,7 +17,6 @@ function setup(data, viewerCount = 2) {
     get(k, f) { return this.data[k]?.v ?? f; },
   };
   const noop = { apply() {}, load() {}, reset() {}, switched() { calls.push("switched"); } };
-  const local = new Map([["profile", JSON.stringify({ auth: { key: "k", user: { _id: "u1" } } })]]);
   return vm.runInNewContext(code + "\n({ SYNCED, syncMerge, cloudSync })", {
     store, settings: { profileSync: true }, stats: noop, restrict: noop, viewerLibrary: noop, hero: noop,
     whoIsWatching: {}, scheduleSync() {}, log() {}, Date, JSON, Object, Number, Math, Set, Array, String, setTimeout, clearTimeout,
@@ -116,4 +115,29 @@ fast.cloudSync.merge([{ k: "hidden:v0", t: 150, v: ["theirs"] }]);
 assert.deepEqual(plain(fastData["hidden:v0"].v), ["theirs"]);
 assert.equal(fastData["dxbi.notSynced"].t, 5000, "only synced keys are touched");
 console.log("PASS a device with a fast clock still takes later changes from the others");
+// Hidden or allowed titles changed on two devices before they synced: nothing is lost the unsafe way
+const both = { "hidden:v0": { t: 200, v: [{ key: "movie:x" }] }, kidsAllow: { t: 200, v: ["movie:a", "movie:b"] } };
+const tv = setup(both);
+tv.cloudSync.merge([
+  { k: "hidden:v0", t: 300, v: [{ key: "movie:y" }] },
+  { k: "kidsAllow", t: 300, v: ["movie:a"] },
+], new Set(["hidden:v0", "kidsAllow"]));
+assert.deepEqual(plain(both["hidden:v0"].v).map((x) => x.key), ["movie:y", "movie:x"], "hidden on either device stays hidden");
+assert.deepEqual(plain(both.kidsAllow.v), ["movie:a"], "allowed only where both allow it");
+assert.ok(tv.cloudSync.dirty.has("hidden:v0"), "the merged list goes back out");
+// …but a change only the other device made is simply taken (unhiding there unhides here)
+const calm = { "hidden:v0": { t: 200, v: [{ key: "movie:x" }] } };
+setup(calm).cloudSync.merge([{ k: "hidden:v0", t: 300, v: [] }]);
+assert.deepEqual(plain(calm["hidden:v0"].v), []);
+console.log("PASS hidden and kids-allowed lists changed on two devices merge the safe way");
+
+// What's waiting to be sent survives the app closing
+const disk = new Map([["profile", JSON.stringify({ auth: { key: "k", user: { _id: "u1" } } })]]);
+const closing = setup({ "hidden:v0": { t: 1, v: [] } }, 2, disk);
+closing.cloudSync.changed("hidden:v0");
+clearTimeout(closing.cloudSync.timer);
+const reopened = setup({ "hidden:v0": { t: 1, v: [] } }, 2, disk);
+reopened.cloudSync.loadDirty();
+assert.ok(reopened.cloudSync.dirty.has("hidden:v0"), "still to send after a restart");
+console.log("PASS a change not yet sent is still sent after the app restarts");
 process.exit(0);

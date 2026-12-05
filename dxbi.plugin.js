@@ -4399,9 +4399,12 @@
     data: null,
     off: null,
 
-    // A release: its torrent (debrid links carry it too), else its file name
+    // A release: its torrent and, for a season pack, which file in it (debrid links carry the torrent
+    // too), else its file name
     keyOf(hint) {
-      return (hint && (hint.infoHash || hint.filename)) || "";
+      if (!hint) return "";
+      if (hint.infoHash) return Number.isInteger(hint.fileIdx) ? `${hint.infoHash}:${hint.fileIdx}` : hint.infoHash;
+      return hint.filename || "";
     },
     load() {
       if (!this.data) try { this.data = JSON.parse(localStorage.getItem(this.KEY) || "{}") || {}; } catch (_) { this.data = {}; }
@@ -10350,6 +10353,15 @@
       return out;
     },
 
+    // Hidden titles or titles allowed for kids, changed on two devices at once: a title hidden on either
+    // stays hidden, and a title stays allowed only if both allow it
+    restrictions(key, mine, theirs) {
+      if (key === "kidsAllow") return theirs.filter((k) => mine.includes(k));
+      const out = [...theirs];
+      for (const x of mine) if (x && !out.some((y) => y && y.key === x.key)) out.push(x);
+      return out;
+    },
+
     // A viewer's places from two devices: the newest place per title wins
     progress(mine, theirs) {
       const out = { ...(theirs || {}) };
@@ -10396,8 +10408,21 @@
 
     changed(key) {
       if (!SYNCED.test(key) || !this.on()) return;
+      this.loadDirty();
       this.dirty.add(key);
+      this.keepDirty();
       this.schedule();
+    },
+
+    // What's still to send is kept on the device: a change made just before the app closed (or while
+    // offline) still goes out next time
+    loadDirty() {
+      if (this.dirtyLoaded) return;
+      this.dirtyLoaded = true;
+      try { for (const k of JSON.parse(this.local("dxbi.syncDirty") || "[]")) if (typeof k === "string" && SYNCED.test(k)) this.dirty.add(k); } catch (_) { /* unreadable: nothing waiting */ }
+    },
+    keepDirty() {
+      this.local("dxbi.syncDirty", this.dirty.size ? JSON.stringify([...this.dirty]) : null);
     },
 
     // 20 s after the last change, and never more than a minute after the first one
@@ -10424,6 +10449,7 @@
       if (Date.now() < this.retryAt && !keepalive) return;
       this.busy = true;
       this.lastTry = Date.now();
+      this.loadDirty();
       try {
         const previous = this.local("dxbi.syncAccount");
         if (previous && previous !== auth.id) {
@@ -10473,7 +10499,7 @@
         // a PIN set here before this device first synced doesn't replace the account's
         if (first && received.some((e) => e && e.k === "parentPin")) delete store.data.parentPin;
         this.capTimes(Number(answer.now));
-        this.merge(received);
+        this.merge(received, new Set(entries.map((e) => e.k)));
         if (Number(answer.now)) this.local(sinceKey, String(answer.now));
         // this device's first sync with this account: what it already has goes up too
         if (first) {
@@ -10485,6 +10511,7 @@
       } finally {
         this.busy = false;
         this.firstDirty = 0;
+        this.keepDirty();
         if (this.dirty.size && !this.retryAt) this.schedule();
       }
     },
@@ -10523,7 +10550,8 @@
       for (const [k, entry] of Object.entries(store.data)) if (SYNCED.test(k) && entry.t > now) entry.t = now;
     },
 
-    merge(list) {
+    // [sent]: keys this device just sent, which lost to the copy that came back: both changed
+    merge(list, sent = new Set()) {
       if (!list.length) return;
       const changed = new Set();
       let aliases = {};
@@ -10546,6 +10574,9 @@
           if (!this.keep(key, e, before, syncMerge.latest(before, e.v))) continue;
         } else if (/^progress:/.test(key) && e.v && typeof e.v === "object") {
           if (!this.keep(key, e, before, syncMerge.progress(before, e.v))) continue;
+        } else if ((/^hidden:/.test(key) || key === "kidsAllow") && Array.isArray(e.v) && Array.isArray(before) && (sent.has(key) || this.dirty.has(key))) {
+          // both devices changed it: neither change is lost the unsafe way
+          if (!this.keep(key, e, before, syncMerge.restrictions(key, before, e.v))) continue;
         } else {
           if (!newer) continue;
           store.put(key, { t: e.t, v: e.v });
@@ -10788,7 +10819,9 @@
       if (!viewerLibrary.shared(item._id)) return true;
       const r = this.get(item._id);
       if (!r) return false;
-      if (this.finished(r)) return true;
+      // finished: Stremio's own state moves on to the next episode, unless another viewer watched it
+      // since, when that state is their place (left out of this viewer's Continue Watching instead)
+      if (this.finished(r)) return !(Date.parse(item.state.lastWatched) > r.at + 60000);
       const was = item.state.video_id;
       item.state = { ...item.state, timeOffset: r.t, duration: r.d || item.state.duration, video_id: r.v, lastWatched: new Date(r.at).toISOString() };
       // the progress bar Stremio worked out, and links to the episode the other viewer is on

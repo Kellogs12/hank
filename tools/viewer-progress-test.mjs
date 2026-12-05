@@ -70,7 +70,11 @@ end2.progress.apply(near);
 assert.equal(near.state.video_id, "tt4:1:3", "92% watched: Stremio's next episode is shown");
 end2.progress.observe({ action: "Player", args: { action: "Ended", args: {} } });
 assert.equal(end2.progress.all().tt4.done, true);
-console.log("PASS a finished title follows Stremio's next episode");
+// …but once another viewer has watched since, Stremio's state is their place: not shown to this one
+const later = item("tt4", 600, { video_id: "tt4:2:5", lastWatched: new Date(Date.now() + 3600000).toISOString() });
+assert.equal(end2.progress.apply(later), false, "Mum's episode isn't the kid's next one");
+assert.equal(later.state.video_id, "tt4:2:5", "left as it is");
+console.log("PASS a finished title follows Stremio's next episode, unless another viewer watched since");
 
 // Seeding happens once per device, and only for viewers who own the title
 const once = device(["main", "vmum"], "vmum", { tt5: ["main"] });

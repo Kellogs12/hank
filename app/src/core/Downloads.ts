@@ -156,7 +156,7 @@ class DownloadsImpl {
             const options: Electron.OpenDialogOptions = { title: "Choose where downloads go", defaultPath: this.settings.folder, properties: ["openDirectory", "createDirectory"] };
             const result = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
             if (result.canceled || !result.filePaths[0]) return this.publicSettings();
-            return this.updateSettings({ folder: result.filePaths[0] });
+            return this.updateSettings({ folder: result.filePaths[0] }, true);
         });
     }
 
@@ -164,9 +164,10 @@ class DownloadsImpl {
         return { ...this.settings, defaultFolder: defaultFolder(), free: await this.freeSpace(this.settings.folder) };
     }
 
-    private async updateSettings(changes: unknown) {
+    /** [picked]: the folder came from the folder dialog; from the page, only the default one is taken */
+    private async updateSettings(changes: unknown, picked = false) {
         const c = (changes && typeof changes === "object" ? changes : {}) as Record<string, unknown>;
-        if (typeof c.folder === "string" && c.folder.trim()) this.settings.folder = c.folder.trim();
+        if (typeof c.folder === "string" && c.folder.trim() && (picked || c.folder.trim() === defaultFolder())) this.settings.folder = c.folder.trim();
         if (typeof c.quality === "string" && /^(ask|best|2160|1080|720|small)$/.test(c.quality)) this.settings.quality = c.quality;
         if (typeof c.autoDelete === "string" && /^(off|finished|day)$/.test(c.autoDelete)) this.settings.autoDelete = c.autoDelete;
         if (typeof c.parallel === "number" && c.parallel >= 1 && c.parallel <= 4) this.settings.parallel = Math.round(c.parallel);
@@ -528,7 +529,8 @@ class DownloadsImpl {
                 if (!text.trim()) continue;
                 const ext = /^﻿?WEBVTT/.test(text) ? ".vtt" : /^\s*\[Script Info\]/i.test(text) ? ".ass" : ".srt";
                 let name = `${stem}.${safeName(s.lang).toLowerCase()}`;
-                for (let n = 2; used.has(name); n++) name = `${stem}.${safeName(s.lang).toLowerCase()}.${n}`;
+                // (another download's subtitle with the same name stays: it's that one's file)
+                for (let n = 2; used.has(name) || existsSync(name + ext); n++) name = `${stem}.${safeName(s.lang).toLowerCase()}.${n}`;
                 used.add(name);
                 await fsp.writeFile(name + ext, text);
                 s.file = name + ext;
