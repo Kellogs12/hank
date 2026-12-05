@@ -590,6 +590,7 @@
   // ---------------------------------------------------------------------------
 
   const ICONS = {
+    key: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.8-9.8M17 6l3 3M14 9l2 2"/></svg>',
     anime: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"/><path d="M9 10l2 2 4-4"/></svg>',
     sliders: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>',
     bug: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="8" width="10" height="12" rx="5"/><path d="M12 8v12M9 5l1.5 2M15 5l-1.5 2M3 13h4M17 13h4M4 8l3 2M20 8l-3 2M4 19l3-2M20 19l-3-2"/></svg>',
@@ -8256,6 +8257,8 @@
   .dxe-anime-link { font: 500 .75rem ui-monospace, monospace !important; color: rgba(255,255,255,.6); word-break: break-all; }
   .dxe-anime-btns { display: flex; gap: .5rem; margin-top: .7rem; }
   .dxe-anime-error { margin-top: .6rem !important; color: #ff8a80; }
+  .dxe-input { width: 13rem; max-width: 40vw; padding: .5rem .7rem; border-radius: 8px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.06); color: #fff; font: 500 .9rem Inter, system-ui, sans-serif; }
+  .dxe-input:focus-visible { outline: 2px solid var(--dx-accent, #e50914); outline-offset: 1px; }
   .dxe-anime-last { margin-top: 1rem !important; color: #8ee59a; }
   .dxe-anime-note { margin: 1rem 0 1.3rem !important; color: rgba(255,255,255,.5); font-size: .8rem !important; }
   .dxe-text { padding: 0 1.4rem; color: rgba(255,255,255,.75); }
@@ -11605,7 +11608,10 @@
   const REPORT_ENDPOINT = "https://hank-reports.keeganlabutte77.workers.dev/report";
 
   function redact(text) {
-    return String(text == null ? "" : text)
+    let out = String(text == null ? "" : text);
+    // Debrid keys aren't all hex: the ones saved here are taken out wherever they turn up
+    try { for (const k of debridAccounts.keys()) out = out.split(k).join("[key]"); } catch (_) { /* not set up yet */ }
+    return out
       .replace(/\b(?:https?|wss?|stremio|magnet):\/\/[^\s"'<>)]*/gi, (u) => {
         try { return new URL(u.replace(/^stremio:/i, "https:")).host + "/…"; } catch (_) { return "[link]"; }
       })
@@ -12901,6 +12907,184 @@
     },
   };
 
+  // ---------------------------------------------------------------------------
+  // Debrid accounts: optional keys for Real-Debrid, TorBox, AllDebrid and Premiumize. Kept on this
+  // device only (never synced, scrubbed from reports), and sent only to their own provider's API.
+  // ---------------------------------------------------------------------------
+
+  const DEBRID_ACCOUNTS = {
+    realdebrid: {
+      name: "Real-Debrid", page: "https://real-debrid.com/apitoken",
+      // (it sends no CORS headers: only the desktop app, whose page skips that check, can read its answers)
+      appOnly: true,
+      check: (key) => ({ url: "https://api.real-debrid.com/rest/1.0/user", init: { headers: { Authorization: `Bearer ${key}` } } }),
+      read: (j) => ({ ok: !!(j && j.username), name: j && j.username, until: j && j.expiration ? Date.parse(j.expiration) : 0 }),
+    },
+    torbox: {
+      name: "TorBox", page: "https://torbox.app/settings",
+      appOnly: true, // (as Real-Debrid: no CORS for other sites)
+      check: (key) => ({ url: "https://api.torbox.app/v1/api/user/me", init: { headers: { Authorization: `Bearer ${key}` } } }),
+      read: (j) => ({ ok: !!(j && j.success && j.data), name: j && j.data && j.data.email, until: j && j.data && j.data.premium_expires_at ? Date.parse(j.data.premium_expires_at) : 0 }),
+    },
+    alldebrid: {
+      name: "AllDebrid", page: "https://alldebrid.com/apikeys/",
+      check: (key) => ({ url: "https://api.alldebrid.com/v4/user?agent=hank", init: { headers: { Authorization: `Bearer ${key}` } } }),
+      read: (j) => {
+        const u = j && j.status === "success" && j.data && j.data.user;
+        return { ok: !!u, name: u && u.username, until: u && u.premiumUntil ? u.premiumUntil * 1000 : 0 };
+      },
+    },
+    premiumize: {
+      name: "Premiumize", page: "https://www.premiumize.me/account",
+      // (the key in the body, not the address, so it isn't in any log of addresses)
+      check: (key) => ({ url: "https://www.premiumize.me/api/account/info", init: { method: "POST", body: new URLSearchParams({ apikey: key }) } }),
+      read: (j) => ({ ok: !!(j && j.status === "success"), name: j && j.customer_id ? `Customer ${j.customer_id}` : "", until: j && j.premium_until ? j.premium_until * 1000 : 0 }),
+    },
+  };
+
+  const debridAccounts = {
+    KEY: "dxbi.debrid",
+    el: null,
+    busy: "",
+    notes: {},
+
+    all() {
+      try { return JSON.parse(localStorage.getItem(this.KEY) || "{}") || {}; } catch (_) { return {}; }
+    },
+    save(a) {
+      try { localStorage.setItem(this.KEY, JSON.stringify(a)); return true; } catch (_) { return false; }
+    },
+    // For other parts of Hank: the key for a provider, or "" (never shown, logged or sent elsewhere)
+    key(id) {
+      const acc = this.all()[id];
+      return (acc && acc.key) || "";
+    },
+    keys() {
+      return Object.values(this.all()).map((x) => x && x.key).filter(Boolean);
+    },
+    usable: (id) => !DEBRID_ACCOUNTS[id].appOnly || !!API || IN_APP,
+
+    // Asks the provider who the key belongs to. { ok, name, until } or throws when it didn't answer.
+    async check(id, key) {
+      const p = DEBRID_ACCOUNTS[id];
+      const { url, init } = p.check(key);
+      const r = await fetch(url, { ...init, signal: AbortSignal.timeout(15000) });
+      const j = await r.json().catch(() => null);
+      if (r.status >= 500) throw new Error(`${p.name} answered ${r.status}`);
+      return p.read(j);
+    },
+
+    async add(id, raw) {
+      const p = DEBRID_ACCOUNTS[id];
+      const key = String(raw || "").trim();
+      if (!p) return;
+      if (!/^[A-Za-z0-9_-]{8,128}$/.test(key)) { this.notes[id] = "That doesn't look like a key: copy it again from the page linked here."; return this.render(); }
+      this.busy = id;
+      this.render();
+      try {
+        const who = await this.check(id, key);
+        if (!who.ok) this.notes[id] = `${p.name} didn't accept that key.`;
+        else {
+          const a = this.all();
+          a[id] = { key, name: String(who.name || "").slice(0, 80), until: who.until || 0, checked: Date.now() };
+          this.notes[id] = this.save(a) ? "" : "There's no room left on this device to keep it.";
+        }
+      } catch (_) {
+        this.notes[id] = `${p.name} didn't answer. Try again in a moment.`;
+      }
+      this.busy = "";
+      this.render();
+    },
+
+    remove(id) {
+      const a = this.all();
+      delete a[id];
+      this.save(a);
+      this.notes[id] = "";
+      this.render();
+    },
+
+    // Keeps the names and premium dates fresh, once a day; a key the provider turned down is noted
+    async refresh() {
+      const a = this.all();
+      for (const id of Object.keys(a)) {
+        if (!DEBRID_ACCOUNTS[id] || !this.usable(id) || Date.now() - (a[id].checked || 0) < 24 * 3600 * 1000) continue;
+        try {
+          const who = await this.check(id, a[id].key);
+          const now = this.all();
+          if (!now[id] || now[id].key !== a[id].key) continue;
+          now[id] = who.ok ? { ...now[id], name: String(who.name || now[id].name || "").slice(0, 80), until: who.until || 0, checked: Date.now(), refused: false } : { ...now[id], refused: true, checked: Date.now() };
+          this.save(now);
+        } catch (_) { /* next time */ }
+      }
+    },
+
+    status(id, acc, now = Date.now()) {
+      const p = DEBRID_ACCOUNTS[id];
+      if (!this.usable(id)) return "Works in the Hank desktop app for now";
+      if (this.busy === id) return `Checking with ${p.name}…`;
+      if (!acc) return "Not added";
+      if (acc.refused) return `${p.name} no longer accepts this key: add it again`;
+      const who = acc.name ? ` · ${acc.name}` : "";
+      if (!acc.until) return `Added${who}`;
+      if (acc.until < now) return `Premium has ended${who}`;
+      const days = Math.ceil((acc.until - now) / 86400000);
+      return `Premium for ${days} more day${days === 1 ? "" : "s"}${who}`;
+    },
+
+    open() {
+      ensureExtrasStyle();
+      this.close();
+      const el = document.createElement("div");
+      el.className = "dxe-modal";
+      for (const type of ["keydown", "keyup", "keypress"]) el.addEventListener(type, (e) => {
+        e.stopPropagation();
+        if (e.type === "keydown" && e.key === "Escape") this.close();
+        if (e.type === "keydown" && e.key === "Enter" && e.target.matches("input[data-debrid]")) this.add(e.target.dataset.debrid, e.target.value);
+      });
+      el.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-act]");
+        if (e.target === el || b?.dataset.act === "close") return this.close();
+        if (!b) return;
+        if (b.dataset.act === "debrid-add") this.add(b.dataset.site, el.querySelector(`input[data-debrid="${b.dataset.site}"]`)?.value);
+        if (b.dataset.act === "debrid-remove") this.remove(b.dataset.site);
+      });
+      document.body.append(el);
+      this.el = el;
+      this.render();
+      this.refresh().then(() => this.render());
+    },
+
+    close() {
+      this.el?.remove();
+      this.el = null;
+    },
+
+    render() {
+      if (!this.el) return;
+      const a = this.all();
+      const row = (id) => {
+        const p = DEBRID_ACCOUNTS[id];
+        const acc = a[id];
+        const note = this.notes[id] ? `<p class="dxe-anime-error" role="alert">${esc(this.notes[id])}</p>` : "";
+        const field = !this.usable(id) || this.busy === id ? "" : acc && !acc.refused
+          ? `<button class="dxe-btn" data-act="debrid-remove" data-site="${id}">Remove</button>`
+          : `<input class="dxe-input" type="password" autocomplete="off" spellcheck="false" data-debrid="${id}" aria-label="${p.name} API key" placeholder="API key"><button class="dxe-btn is-primary" data-act="debrid-add" data-site="${id}">Add</button>`;
+        const link = this.usable(id) && !acc ? ` <a href="${p.page}" target="_blank" rel="noopener">Get your key</a>` : "";
+        return `<div class="dxe-anime-row"><b>${p.name}<small>${esc(this.status(id, acc))}${link}</small></b>${field}</div>${note}`;
+      };
+      const sheet = this.el.querySelector(".dxe-sheet") || this.el.appendChild(Object.assign(document.createElement("div"), { className: "dxe-sheet" }));
+      sheet.setAttribute("role", "dialog");
+      sheet.setAttribute("aria-label", "Debrid accounts");
+      sheet.innerHTML = `
+        <div class="dxe-head"><b>Debrid accounts<small>Optional. Keys stay on this device: they aren't synced, and each goes only to its own service.</small></b><button class="dxe-btn" data-act="close">Close</button></div>
+        <div class="dxe-text">
+          ${Object.keys(DEBRID_ACCOUNTS).map(row).join("")}
+          <p class="dxe-anime-note">Your addons (Torrentio and others) keep their own debrid settings. These are for Hank's own debrid features, starting with caching progress.</p>
+        </div>`;
+    },
+  };
+
 
   const statsPanel = {
     el: null,
@@ -13065,6 +13249,7 @@
       const items = [];
       if (settings.watchStats) items.push(make("Your stats", ICONS.chart, () => statsPanel.open()));
       items.push(make("Tracking", ICONS.anime, () => animeSync.open()));
+      items.push(make("Debrid accounts", ICONS.key, () => debridAccounts.open()));
       if (settings.whoIsWatching) items.push(make("Who's watching?", ICONS.people, () => whoIsWatching.open()));
       if (downloads.api) items.push(make("Downloads", DL_ICONS.down, () => downloads.open()));
       items.push(make("Customise Home", ICONS.sliders, () => homeLayout.open()));
