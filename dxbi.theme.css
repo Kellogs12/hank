@@ -4345,7 +4345,7 @@ html[data-dx-rows] [class*="streams-list-container"] [class*="stream-placeholder
     content: "✓";
     flex: none;
     align-self: center;
-    margin: 0 0.75rem;
+    margin-left: 0.4rem;
     font: 700 1rem Inter, system-ui, sans-serif;
     color: #46d369;
 }
