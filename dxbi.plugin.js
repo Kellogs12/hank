@@ -13170,6 +13170,7 @@
     timer: null,
     busy: false,
     wired: false,
+    at: 0,
 
     async send(url, init) {
       const r = await fetch(url, { ...init, signal: AbortSignal.timeout(15000) });
@@ -13255,6 +13256,7 @@
     async tick() {
       if (this.busy) return;
       this.busy = true;
+      this.at = Date.now();
       try {
         await this.refresh();
         await this.poll();
@@ -13276,7 +13278,9 @@
       }
       // (the services' lists change with no change to the page, so a timer asks again)
       if (!this.timer) this.timer = setInterval(() => (currentRoute() === "detail" ? this.tick().catch(() => {}) : this.ensure()), 5000);
-      this.tick().catch(() => { /* next sync */ });
+      // Page updates come many a second while streams load: reading them all, as webTorrents does, at most every 1.5 s
+      if (Date.now() - this.at > 1500) this.tick().catch(() => { /* next sync */ });
+      else this.mark();
     },
 
     // A release not ready yet: added to the account instead of opening the green clip. A ready one plays.

@@ -18,6 +18,7 @@ const saved = new Map();
 let calls = [];
 let replies = []; // [url part, status, body], each used once in turn; a `sticky` one stays
 let listeners = [];
+let reads = 0;
 const H = "a".repeat(40), H2 = "b".repeat(40), H3 = "c".repeat(40);
 const stream = (name, hash, n) => ({ name, description: "Film.1080p.WEB-DL 💾 4 GB", url: `https://torrentio.strem.fun/resolve/realdebrid/KEY/${hash}/null/0/f.mkv`, deepLinks: { player: `#/player/${n}` } });
 let streams = [
@@ -42,7 +43,7 @@ const ctx = {
   currentRoute: () => "detail",
   setInterval: () => 1, clearInterval() {},
   document: { addEventListener: (t, fn) => listeners.push(fn) },
-  core: () => ({ getState: async () => ({ streams: [{ content: { type: "Ready", content: streams } }] }) }),
+  core: () => ({ getState: async () => (reads++, { streams: [{ content: { type: "Ready", content: streams } }] }) }),
   watchParty: { streamHints: (st) => ({ infoHash: st.infoHash || (/([a-f0-9]{40})/.exec(st.url || "") || [])[1] || null }) },
   webTorrents: { norm: (h) => String(h || "").replace(/^[^#]*#/, "") },
   fetch: async (url, init = {}) => {
@@ -70,6 +71,17 @@ assert.equal(rows[0].attrs["data-dx-cache"], "add");
 assert.equal(c.rows.has("/player/4"), false, "an addon's value that isn't a torrent hash never reaches a magnet link");
 assert.ok(calls.every((x) => new URL(x.url).host === "api.real-debrid.com" && !x.url.includes(KEY) && x.init.headers.Authorization === `Bearer ${KEY}`), "the key goes to Real-Debrid only, in a header");
 console.log("PASS an uncached release on a service with a key says Add to my debrid; others are left alone");
+
+// Page updates many a second while streams load: the list is read at most every 1.5 s
+reads = 0;
+for (let i = 0; i < 10; i++) c.ensure();
+await new Promise((r) => setTimeout(r, 20));
+assert.equal(reads, 0, "just read: not again on each page update");
+c.at = Date.now() - 2000;
+c.ensure();
+await new Promise((r) => setTimeout(r, 20));
+assert.equal(reads, 1);
+console.log("PASS page updates read the stream list at most every 1.5 s");
 
 // Picking it: added to the account instead of the green clip, then its files chosen once Real-Debrid asks
 let stopped = 0;
