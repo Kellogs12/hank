@@ -93,7 +93,7 @@ struct RootView: View {
             Button("Skip This Version") { Updates.skip(release) }
             Button("Not Now", role: .cancel) {}
         } message: { _ in
-            Text("You have \(Page.version). The release page has dxbi.ipa: install it over this one with SideStore, AltStore or Sideloadly, and your sign-in, settings and downloads stay.")
+            Text("You have \(Page.version). The release page has hank.ipa: install it over this one with SideStore, AltStore or Sideloadly, and your sign-in, settings and downloads stay.")
         }
     }
 

@@ -11,6 +11,10 @@ struct StreamsSheet: View {
     var subheading: String?
     var onPlay: (StreamOption, Stremio.Target) -> Void
 
+    @Environment(Stremio.self) private var stremio
+    /** Caching progress: player address → (state, label), for uncached debrid streams on a service with a key */
+    @State private var cache: [String: (state: String, label: String)] = [:]
+
     private enum Sort: String, CaseIterable {
         case best = "Best Quality", seeds = "Most Seeds", largest = "Largest First", smallest = "Smallest First", addon = "Addon Order"
     }
@@ -49,10 +53,34 @@ struct StreamsSheet: View {
             .dxNavigationSubtitle(subheading ?? "")
             .navigationBarTitleDisplayMode(.inline)
         }
+        // (the services' lists change with nothing changing here: asked again every 5 seconds, as on a computer)
+        .task(id: all.contains(where: \.pending) ? all.map(\.play) : []) {
+            guard all.contains(where: \.pending) else { cache = [:]; return }
+            while !Task.isCancelled {
+                cache = Self.readCache(await stremio.debrid("cache"))
+                try? await Task.sleep(for: .seconds(5))
+            }
+        }
+    }
+
+    /** Not ready yet: added to the account instead of playing the addon's "being downloaded" clip */
+    private func tap(_ s: StreamOption) {
+        switch cache[s.play]?.state {
+        case "add": Task { cache = Self.readCache(await stremio.debrid("addStream", [s.play])) }
+        case "caching": break
+        default: onPlay(s, .player)
+        }
+    }
+
+    private static func readCache(_ answer: Any?) -> [String: (state: String, label: String)] {
+        guard let o = answer as? JSON else { return [:] }
+        var out: [String: (state: String, label: String)] = [:]
+        for (link, v) in o { if let v = v as? JSON { out[link] = (v.string("state"), v.string("label")) } }
+        return out
     }
 
     private func pick(_ best: StreamOption) -> some View {
-        Button { onPlay(best, .player) } label: {
+        Button { tap(best) } label: {
             HStack(spacing: 12) {
                 Image(systemName: "play.fill").font(.title2)
                 VStack(alignment: .leading, spacing: 2) {
@@ -119,7 +147,7 @@ struct StreamsSheet: View {
     }
 
     private func row(_ s: StreamOption, picked: Bool) -> some View {
-        Button { onPlay(s, .player) } label: {
+        Button { tap(s) } label: {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
                     Badge(text: s.quality, filled: true)
@@ -130,6 +158,9 @@ struct StreamsSheet: View {
                     if s.instant { Badge(text: "INSTANT", colour: .green) }
                     else if s.pending { Badge(text: "NOT CACHED", colour: .yellow) }
                     else if s.torrent { Badge(text: "TORRENT", colour: Dx.muted) }
+                }
+                if let c = cache[s.play] {
+                    Text(c.label).font(.subheadline.bold()).foregroundStyle(c.state == "ready" ? .green : c.state == "failed" ? Dx.accent : .yellow)
                 }
                 // the file name, always: it says what the stream really is
                 if !s.filename.isEmpty {

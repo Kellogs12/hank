@@ -152,6 +152,8 @@ final class Page: NSObject {
             // minutes ahead of UTC on the phone's own clock (the plugin's deviceClock: times as the phone shows them)
             utcOffset: () => ios.utcOffset,
             isPhone: () => true,
+            // Real-Debrid and TorBox, which the page can't read itself (DebridFetch.swift): dxbi-tv.js sets up __dxbiTv.fetched
+            debridFetch: (t, id, json) => post({ op: "debridFetch", id, json }),
             version: () => \(Json.quote(Self.version)),
             // (no torrentUrl: an iPhone can't download torrents itself; a streaming server plays them)
           };
@@ -253,6 +255,13 @@ final class Page: NSObject {
             Task { @MainActor in
                 let up = await Self.serverAnswers(body.string("url"))
                 js("(function (a) { const f = a && a[\(id)]; if (f) { delete a[\(id)]; f(\(up)); } })(window.__dxbiIos && window.__dxbiIos.answers)")
+            }
+        case "debridFetch":
+            let id = body.int("id")
+            let request = body.string("json")
+            Task { @MainActor in
+                let (status, answer) = await DebridFetch.run(request)
+                js("window.__dxbiTv && window.__dxbiTv.fetched && window.__dxbiTv.fetched(\(id), \(status), \(Json.quote(answer)))")
             }
         case "findServers":
             // (not looked for yet on iPhone: Settings → Streaming server takes an address)

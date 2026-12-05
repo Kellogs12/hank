@@ -515,6 +515,9 @@ final class Stremio {
     /** Tracking (dx.bi's phone.tracking): "state", "connect" (gives the sign-in link), "cancel", "disconnect" */
     func tracking(_ op: String, _ args: Any...) async -> Any? { await ask("dx", ["method": "phone.tracking.\(op)", "args": args]) }
 
+    /** Debrid (dx.bi's phone.debrid): "state", "add", "remove", "refresh"; "cache" and "addStream" for the open title's streams */
+    func debrid(_ op: String, _ args: [Any] = []) async -> Any? { await ask("dx", ["method": "phone.debrid.\(op)", "args": args]) }
+
     /** Your stats (dx.bi's Watch stats), or nil when they're switched off */
     func stats() async -> JSON? { await dx("phone.stats") as? JSON }
 

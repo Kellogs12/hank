@@ -20,6 +20,6 @@ xcodegen generate
 open Dxbi.xcodeproj
 ```
 
-GitHub Actions builds it on every push that touches the app (`.github/workflows/ios.yml`) and keeps an unsigned `dxbi.ipa` as the run's artifact; publishing a release attaches it to the release. It needs no signing key: SideStore, AltStore and Sideloadly sign the IPA with the user's own Apple ID when they install it. When GitHub's Apple-chip Macs are all busy, run the workflow by hand with `macos-15-intel`.
+GitHub Actions builds it on every push that touches the app (`.github/workflows/ios.yml`) and keeps an unsigned `hank.ipa` as the run's artifact; publishing a release attaches it to the release. It needs no signing key: SideStore, AltStore and Sideloadly sign the IPA with the user's own Apple ID when they install it. When GitHub's Apple-chip Macs are all busy, run the workflow by hand with `macos-15-intel`.
 
 The app's version is the dx.bi plugin's, as the Android apps' is.
