@@ -11,6 +11,18 @@ permissions:
   contents: write
 
 jobs:
+  # The one-line installers in the README download install.sh / install.ps1 and the plugin from the
+  # latest release; this puts them there, whatever keys are set
+  installers:
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Attach the installers and the plugin
+        run: gh release upload "${{ github.event.release.tag_name }}" install.sh install.ps1 dxbi.plugin.js --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   build:
     name: ${{ matrix.target }} ${{ matrix.arch }}
     runs-on: ${{ matrix.os }}
