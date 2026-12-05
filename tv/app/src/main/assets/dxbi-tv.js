@@ -899,6 +899,7 @@
     }
   }
 
+  tv.toast = (text) => toast(text, 8000); // (Remind me)
   tv.partyToast = (text) => native.control({ cmd: "toast", text });
   tv.onPartyTick = (ms, durationMs, paused, buffering, rate) => {
     if (tv.partyVideo) tv.partyVideo.update(ms, durationMs, paused, buffering, rate);

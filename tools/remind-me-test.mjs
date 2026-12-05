@@ -35,7 +35,7 @@ const ctx = {
   Notification,
   localStorage: { getItem: (k) => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, v) },
   viewers: { current: () => ({ id: "va" }) },
-  episodes: { index, refresh() {} },
+  episodes: { index, refresh(force) { assert.equal(force, true, "episodes fetched whatever the settings"); } },
   navigate: (p) => went.push(p),
   esc: (s) => String(s).replace(/</g, "&lt;"),
   ensureExtrasStyle() {},
@@ -92,6 +92,7 @@ r.toggle("tt4", "TV show");
 now += 2 * H;
 r.check();
 assert.deepEqual(toasts, ["TV show: new episode. S3 · E1 is out now"]);
+assert.match(readFileSync(join(root, "tv/app/src/main/assets/dxbi-tv.js"), "utf8"), /\btv\.toast = /, "the TV app has the toast the plugin calls");
 ctx.IN_TV = false;
 Notification.permission = "denied";
 index.set("tt5", { name: "<b>x</b>", all: [{ s: 1, e: 1, t: now + H }] });

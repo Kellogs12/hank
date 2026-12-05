@@ -14185,7 +14185,7 @@
       if (!this.timer) this.timer = setInterval(() => this.check(), 60000);
       const all = this.load();
       if (!Object.keys(all).length) return;
-      episodes.refresh();
+      episodes.refresh(true); // (reminders keep working with the New episodes and Airing row settings off)
       const due = this.due(all, episodes.index);
       if (!due.length) return;
       for (const d of due) {
