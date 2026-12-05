@@ -61,7 +61,7 @@ The **Basis** column ties every item to a source:
 | 2 | 2.40.0 | Own servers and safety net | Deploy the sync and report workers under your Cloudflare account. Run `tools/*.mjs` on every PR. Script the weekly upstream merge. | S | P0 | 1 | C-servers, C-tests |
 | 3 | 2.41.0 | Small things | Volume % while dragging. Remember Fit/Fill per viewer. A **Surprise me** random pick that respects filters. | S | P2 | 2 | #40, R-Stremio26, R-SE, R-Kodi |
 | 4 | 2.42.0 | Top 10 and still watching | Ranked Top 10 rows. A sleep timer plus an "Are you still watching?" prompt in every player. | S | P1 | 2 | R-SE (Lumen, Countdown), R-Netflix, R-Plex |
-| 5 | 2.43.0 | Remembered tracks | Keep audio and subtitle language choices between episodes. Also check whether Trakt's API is open, and add the shared scrobble hooks. | S | P1 | 2 | R-Stremio26, R-Nuvio (Trakt status unverified) |
+| 5 | 2.43.0 | Remembered tracks | Keep audio and subtitle language choices between episodes. Also check whether Trakt's API is open, and add the shared scrobble hooks. | S | P1 | 2 | R-Stremio26, R-Nuvio (Trakt checked Dec 2026: open to anyone with a verified GitHub account; PKCE, no client secret; scrobbling allowed) |
 | 6 | 2.44.0 | AniList and MAL sync, part 1 | Sign in and update progress automatically (desktop and web). | M | P1 | 5 | #101, R-SE (Anilist Sync), R-Seanime |
 | 7 | 2.45.0 | AniList and MAL sync, part 2 | The same on TV, Android and iOS. | M | P1 | 6 | #101 |
 | 8 | 2.46.0 | Stabilise | Look into the open upstream bugs: HEVC on Apple Silicon (#110) and movies not playing (#115). | S | P1 | none | #110, #115 |

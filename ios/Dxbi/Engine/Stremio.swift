@@ -512,6 +512,9 @@ final class Stremio {
         Task { await ask("videoWatched", ["id": id, "value": watched, "upTo": upTo]) }
     }
 
+    /** Tracking (dx.bi's phone.tracking): "state", "connect" (gives the sign-in link), "cancel", "disconnect" */
+    func tracking(_ op: String, _ args: Any...) async -> Any? { await ask("dx", ["method": "phone.tracking.\(op)", "args": args]) }
+
     /** Your stats (dx.bi's Watch stats), or nil when they're switched off */
     func stats() async -> JSON? { await dx("phone.stats") as? JSON }
 
@@ -541,6 +544,8 @@ final class Stremio {
             "error": error ?? NSNull(),
             "hash": active?.string("hash") ?? "",
             "videoId": active?.string("videoId") ?? "",
+            "audioLang": playback?.pickedAudio ?? NSNull(),
+            "subLang": playback?.pickedSub ?? NSNull(),
         ]
         page.js("window.__dxbiIos.active = ''; window.__dxbiIos.pendingClose = \(Json.quote(Json.encode(close))); window.__dxbiTv && window.__dxbiTv.playerClosed && window.__dxbiTv.playerClosed()")
         playback = nil

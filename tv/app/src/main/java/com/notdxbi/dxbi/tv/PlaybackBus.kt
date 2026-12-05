@@ -39,7 +39,8 @@ object PlaybackBus {
         pendingClose = null
     }
 
-    fun closed(positionMs: Long, durationMs: Long, ended: Boolean, error: String?, next: Boolean = false) {
+    /** [audioLang]/[subLang]: the languages picked in the player (null: none picked; "" for subtitles: off) */
+    fun closed(positionMs: Long, durationMs: Long, ended: Boolean, error: String?, next: Boolean = false, audioLang: String? = null, subLang: String? = null) {
         val stream = try { JSONObject(activePlayback ?: "{}") } catch (_: Exception) { JSONObject() }
         pendingClose = JSONObject()
             .put("timeMs", positionMs)
@@ -49,6 +50,8 @@ object PlaybackBus {
             .put("error", error ?: JSONObject.NULL)
             .put("hash", stream.optString("hash"))
             .put("videoId", stream.optString("videoId"))
+            .put("audioLang", audioLang ?: JSONObject.NULL)
+            .put("subLang", subLang ?: JSONObject.NULL)
             .toString()
         activePlayback = null
         listener?.onClosed()

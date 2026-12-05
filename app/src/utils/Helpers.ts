@@ -270,20 +270,24 @@ class Helpers {
      * @returns true if version1 > version2
      */
     public static isNewerVersion(version1: string, version2: string): boolean {
-        const normalize = (v: string): number[] => 
-            v.replace(/^v/, '').split('.').map(n => parseInt(n, 10) || 0);
-        
-        const v1Parts = normalize(version1);
-        const v2Parts = normalize(version2);
+        // "2.39.0-beta.1": the numbers before the "-" first; with those equal, the final release is newer
+        const split = (v: string): [number[], string] => {
+            const [core, ...pre] = v.trim().replace(/^v/, '').split('-');
+            return [core.split('.').map(n => parseInt(n, 10) || 0), pre.join('-')];
+        };
+        const [v1Parts, pre1] = split(version1);
+        const [v2Parts, pre2] = split(version2);
         const maxLength = Math.max(v1Parts.length, v2Parts.length);
-        
+
         for (let i = 0; i < maxLength; i++) {
             const v1 = v1Parts[i] ?? 0;
             const v2 = v2Parts[i] ?? 0;
             if (v1 > v2) return true;
             if (v1 < v2) return false;
         }
-        return false;
+        if (pre1 === pre2) return false;
+        if (!pre1 || !pre2) return !pre1;
+        return pre1.localeCompare(pre2, undefined, { numeric: true }) > 0;
     }
 }
 

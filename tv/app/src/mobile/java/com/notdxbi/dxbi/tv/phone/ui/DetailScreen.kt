@@ -1,6 +1,7 @@
 package com.notdxbi.dxbi.tv.phone.ui
 
 import android.content.Intent
+import com.notdxbi.dxbi.tv.phone.openLink
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -242,7 +243,7 @@ fun DetailScreen(stremio: Stremio, type: String, id: String, preview: Title?, pl
                 Action(if (reviewsOpen) Icons.Filled.Star else Icons.Outlined.StarBorder, "Reviews") { reviewsOpen = !reviewsOpen }
                 title.trailer?.let { yt ->
                     Action(Icons.Filled.Theaters, "Trailer") {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=$yt")))
+                        openLink(context, "https://www.youtube.com/watch?v=$yt")
                     }
                 }
                 Action(Icons.Filled.Share, "Share") {
@@ -618,7 +619,7 @@ private fun ScoreBadges(scores: List<Score>) {
         items(scores.filter { it.source != "imdb" }, key = { it.source }) { s ->
             Row(
                 Modifier.clip(RoundedCornerShape(8.dp)).background(Dx.Surface).border(1.dp, Dx.Line, RoundedCornerShape(8.dp))
-                    .clickable(enabled = s.url != null) { s.url?.let { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) } }
+                    .clickable(enabled = s.url != null) { openLink(context, s.url) }
                     .padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -649,7 +650,7 @@ private fun ReviewsSection(r: Reviews) {
                     "Read more on Wikipedia",
                     color = Dx.Accent,
                     style = MaterialTheme.typography.labelMedium,
-                    modifier = Modifier.padding(top = 8.dp).clickable { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(r.criticsUrl))) },
+                    modifier = Modifier.padding(top = 8.dp).clickable { openLink(context, r.criticsUrl) },
                 )
             }
         }

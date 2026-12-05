@@ -52,6 +52,8 @@ jobs:
         run: node tools/metadata-language-test.mjs
 
       - name: Check viewer sync
+        # bash stops at the first failing test; Windows' default PowerShell only checks the last one
+        shell: bash
         run: |
           node tools/viewer-merge-test.mjs
           node tools/viewer-claim-test.mjs
@@ -61,9 +63,28 @@ jobs:
           node tools/report-relay/test.mjs
           node tools/plugin-signature-test.mjs
           node tools/kids-pin-test.mjs
+          node tools/cache-prune-test.mjs
+          node tools/fit-surprise-test.mjs
 
       - name: Check watch party roles
         run: node tools/party-roles-test.mjs
+      - name: Remembered tracks and scrobble hooks
+        run: node tools/remembered-tracks-test.mjs
+      - name: Anime tracking and its relay
+        run: |
+          node tools/anime-sync-test.mjs
+          node tools/tracking-test.mjs
+          node tools/import-history-test.mjs
+          node tools/stream-health-test.mjs
+          node tools/debrid-accounts-test.mjs
+          node tools/caching-progress-test.mjs
+          node tools/library-folders-test.mjs
+          node tools/remind-me-test.mjs
+          node tools/engine-test.mjs
+          node tools/engine-contract-test.mjs
+          node tools/anime-relay/test.mjs
+      - name: Sleep timer and still watching
+        run: node tools/sleep-timer-test.mjs
       - name: Just press Play picks the right stream
         run: node tools/quick-play-test.mjs
       - name: Signed out, Hank starts with its addons (no keys)
@@ -75,13 +96,24 @@ jobs:
       - name: Dropped subtitles keep their encoding and reach the player
         run: node tools/subtitle-drop-test.mjs
 
-      # The one-liners from the README, exactly as users run them (downloads the latest release)
+      # The one-liners from the README, exactly as users run them (downloads the latest release).
+      # Before Hank's first release there's nothing to download: only a definite 404 skips them
+      - name: Is there a published release yet?
+        id: release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" https://api.github.com/repos/${{ github.repository }}/releases/latest)
+          if [ "$code" = 404 ]; then echo "No release yet: the published installers are skipped"; else echo "published=yes" >> "$GITHUB_OUTPUT"; fi
       - name: Published installer (Windows PowerShell 5.1)
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && steps.release.outputs.published == 'yes'
         shell: powershell
         run: irm https://github.com/Kellogs12/hank/releases/latest/download/install.ps1 | iex
       - name: Published installer (bash)
-        if: runner.os != 'Windows'
+        if: runner.os != 'Windows' && steps.release.outputs.published == 'yes'
+        # an explicit bash runs with pipefail, so a failed download fails the step
+        shell: bash
         run: curl -fsSL https://github.com/Kellogs12/hank/releases/latest/download/install.sh | bash
 
       # Then this commit's installers and plugin, served locally

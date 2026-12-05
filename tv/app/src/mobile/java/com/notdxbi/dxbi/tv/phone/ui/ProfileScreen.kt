@@ -38,6 +38,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.filled.VideoLibrary
@@ -54,6 +55,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -78,7 +80,9 @@ import com.notdxbi.dxbi.tv.phone.Load
 import com.notdxbi.dxbi.tv.phone.Stremio
 import com.notdxbi.dxbi.tv.phone.Title
 import com.notdxbi.dxbi.tv.phone.Viewer
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.json.JSONObject
 
 // ---------------------------------------------------------------------------------------------------
 // Profile: the account, its lists, and settings
@@ -101,6 +105,8 @@ fun ProfileScreen(
     val continueWatching by stremio.continueWatching.collectAsState()
     var reporting by rememberSaveable { mutableStateOf(false) }
     if (reporting) ReportDialog(stremio) { reporting = false }
+    var tracking by rememberSaveable { mutableStateOf(false) }
+    if (tracking) TrackingDialog(stremio) { tracking = false }
     LazyColumn(
         Modifier.fillMaxSize().background(Dx.Background).windowInsetsPadding(WindowInsets.safeDrawing),
         contentPadding = PaddingValues(bottom = 24.dp + LocalBarSpace.current),
@@ -127,6 +133,7 @@ fun ProfileScreen(
                 Line(Icons.Filled.VideoLibrary, "Library", "Everything you've added or watched", onClick = onLibrary)
                 Line(Icons.Filled.Download, "Downloads", "Films and episodes saved to watch offline", onClick = onDownloads)
                 Line(Icons.Filled.BarChart, "Your stats", "How long you've watched, what and when", onClick = onStats)
+                Line(Icons.Filled.Checklist, "Tracking", "AniList, MyAnimeList, Trakt and Simkl") { tracking = true }
                 Line(Icons.Filled.Tune, "Customise Home", "Order and hide Home's rows", onClick = onCustomiseHome)
                 Line(Icons.Filled.Settings, "Hank settings", "Rows, reviews, skipping, watch party and more", onClick = onSettings)
                 Line(Icons.Filled.Subtitles, "Playback & subtitles", "Languages, subtitles, next episode, streaming server", onClick = onStremioSettings)
@@ -231,6 +238,67 @@ private fun AddViewerDialog(onAdd: (String) -> Unit, onClose: () -> Unit) {
 }
 
 /** Report a problem: what went wrong, sent with dx.bi's own report (as on the desktop and TV) */
+@Composable
+private fun TrackingDialog(stremio: Stremio, onClose: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var state by remember { mutableStateOf<JSONObject?>(null) }
+    // (a sign-in is picked up by the page, back from the browser: asked again every 2 seconds)
+    LaunchedEffect(Unit) {
+        while (true) {
+            state = stremio.tracking("state") as? JSONObject
+            delay(2000)
+        }
+    }
+    fun act(op: String, site: String? = null) = scope.launch {
+        val r = if (site == null) stremio.tracking(op) else stremio.tracking(op, site)
+        if (op == "connect") (r as? String)?.takeIf { it.isNotEmpty() }?.let { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) }
+        state = stremio.tracking("state") as? JSONObject
+    }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("Tracking") },
+        text = {
+            val s = state
+            if (s == null) CircularProgressIndicator()
+            else Column {
+                Text("For ${s.optString("viewer")}, on this phone. What you watch past 80% is marked watched there, and what's watched on Trakt or Simkl shows here when you open a title.", color = Dx.Muted, style = MaterialTheme.typography.bodySmall)
+                val services = s.optJSONArray("services")
+                for (i in 0 until (services?.length() ?: 0)) {
+                    val a = services!!.getJSONObject(i)
+                    val site = a.optString("id")
+                    val name = a.optString("name")
+                    Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(name, color = Dx.Text, style = MaterialTheme.typography.titleSmall)
+                            val status = when {
+                                !a.optBoolean("ready") -> "Not set up in this version of Hank yet"
+                                a.optBoolean("waiting") -> "Waiting for the sign-in…"
+                                a.optBoolean("connected") -> "Connected" + a.optString("account").let { if (it.isEmpty()) "" else " as $it" }
+                                a.optBoolean("signedOut") -> "Signed out: connect again"
+                                else -> "Not connected"
+                            }
+                            Text(status, color = Dx.Faint, style = MaterialTheme.typography.bodySmall)
+                            // Trakt and Simkl: a code to type on the page that opened
+                            a.optString("code").takeIf { a.optBoolean("waiting") && it.isNotEmpty() }?.let {
+                                Text("Enter this code there: $it", color = Dx.Text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        when {
+                            !a.optBoolean("ready") -> {}
+                            a.optBoolean("waiting") -> TextButton(onClick = { act("cancel") }) { Text("Cancel") }
+                            a.optBoolean("connected") -> TextButton(onClick = { act("disconnect", site) }) { Text("Disconnect") }
+                            else -> Button(onClick = { act("connect", site) }) { Text("Connect") }
+                        }
+                    }
+                }
+                s.optString("last").takeIf { it.isNotEmpty() }?.let { Text(it, color = Color(0xFF8EE59A), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 12.dp)) }
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text("Done") } },
+    )
+}
+
 @Composable
 private fun ReportDialog(stremio: Stremio, onClose: () -> Unit) {
     val scope = rememberCoroutineScope()

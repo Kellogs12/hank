@@ -2,7 +2,7 @@ import { app, BrowserWindow, dialog, ipcMain, net, powerSaveBlocker, shell } fro
 import { createServer, IncomingMessage, Server, ServerResponse } from "http";
 import { AddressInfo } from "net";
 import { randomBytes } from "crypto";
-import { createReadStream, existsSync, promises as fsp, readFileSync, statSync, writeFileSync } from "fs";
+import { copyFileSync, createReadStream, existsSync, promises as fsp, readFileSync, renameSync, statSync, writeFileSync } from "fs";
 import { basename, dirname, extname, join } from "path";
 import { homedir } from "os";
 import { execFile } from "child_process";
@@ -10,6 +10,7 @@ import { promisify } from "util";
 import { IPC_CHANNELS } from "../constants";
 import StreamingServer from "../utils/StreamingServer";
 import { getLogger } from "../utils/logger";
+import { downloadsFolder, torrentServer } from "./pageFilters";
 
 const logger = getLogger("Downloads");
 
@@ -117,7 +118,10 @@ class DownloadsImpl {
         try {
             const saved = JSON.parse(readFileSync(this.indexPath, "utf8"));
             if (Array.isArray(saved)) this.entries = saved.filter((e) => e && typeof e.id === "string");
-        } catch { /* nothing yet */ }
+        } catch {
+            // unreadable (not just missing): keep a copy before the next save replaces it
+            if (existsSync(this.indexPath)) try { copyFileSync(this.indexPath, this.indexPath + ".bad"); } catch { /* read-only */ }
+        }
         // whatever was running when dx.bi closed carries on where its file got to
         for (const e of this.entries) {
             if (e.state === "downloading") e.state = "queued";
@@ -152,7 +156,7 @@ class DownloadsImpl {
             const options: Electron.OpenDialogOptions = { title: "Choose where downloads go", defaultPath: this.settings.folder, properties: ["openDirectory", "createDirectory"] };
             const result = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
             if (result.canceled || !result.filePaths[0]) return this.publicSettings();
-            return this.updateSettings({ folder: result.filePaths[0] });
+            return this.updateSettings({ folder: result.filePaths[0] }, true);
         });
     }
 
@@ -160,9 +164,11 @@ class DownloadsImpl {
         return { ...this.settings, defaultFolder: defaultFolder(), free: await this.freeSpace(this.settings.folder) };
     }
 
-    private async updateSettings(changes: unknown) {
+    /** [picked]: the folder came from the folder dialog; from the page, only the default one is taken */
+    private async updateSettings(changes: unknown, picked = false) {
         const c = (changes && typeof changes === "object" ? changes : {}) as Record<string, unknown>;
-        if (typeof c.folder === "string" && c.folder.trim()) this.settings.folder = c.folder.trim();
+        const folder = downloadsFolder(c.folder, picked, defaultFolder());
+        if (folder) this.settings.folder = folder;
         if (typeof c.quality === "string" && /^(ask|best|2160|1080|720|small)$/.test(c.quality)) this.settings.quality = c.quality;
         if (typeof c.autoDelete === "string" && /^(off|finished|day)$/.test(c.autoDelete)) this.settings.autoDelete = c.autoDelete;
         if (typeof c.parallel === "number" && c.parallel >= 1 && c.parallel <= 4) this.settings.parallel = Math.round(c.parallel);
@@ -209,7 +215,7 @@ class DownloadsImpl {
         const videoId = str(s.videoId, 300) || metaId;
         const url = str(s.url, 4000);
         const t = s.torrent && typeof s.torrent === "object" ? s.torrent : null;
-        if (!metaId || (!/^https?:\/\//.test(url) && !(t && /^[a-f0-9]{40}$/i.test(str(t.infoHash))))) {
+        if (!metaId || (!/^https?:\/\//.test(url) && !(t && /^[a-f0-9]{40}$/i.test(str(t.infoHash)) && torrentServer(str(t.server))))) {
             return { ok: false, error: "That stream can't be downloaded." };
         }
         const id = `${metaId}:${videoId}`.replace(/[^\w:.-]/g, "_");
@@ -229,7 +235,7 @@ class DownloadsImpl {
                 infoHash: str(t.infoHash).toLowerCase(),
                 fileIdx: Number.isInteger(t.fileIdx) && t.fileIdx >= 0 ? t.fileIdx : null,
                 sources: Array.isArray(t.sources) ? t.sources.filter((x: unknown) => typeof x === "string").slice(0, 60) : [],
-                server: (str(t.server) || "http://127.0.0.1:11470").replace(/\/+$/, ""),
+                server: torrentServer(str(t.server)) || "http://127.0.0.1:11470",
             } : null,
             link: { streamTransportUrl: str(s.link?.streamTransportUrl), metaTransportUrl: str(s.link?.metaTransportUrl) },
             file: "", size: Number(s.size) > 0 ? Number(s.size) : 0, received: 0, state: "queued", error: "",
@@ -425,8 +431,10 @@ class DownloadsImpl {
             if (e.size > 0 && e.size < 20e6 && !e.torrent) throw fatal("That link gave a short clip instead of the video: usually your debrid service doesn't have it ready yet (it's fetching it now). Try again in a few minutes, or pick another stream.");
             if (!e.file) e.file = await this.pathFor(e, res.headers.get("content-type") || "");
             await fsp.mkdir(dirname(e.file), { recursive: true });
+            // the other running downloads still need their share of the same space
+            const others = this.entries.reduce((n, x) => n + (x !== e && x.state === "downloading" && x.size > 0 ? Math.max(0, x.size - x.received) : 0), 0);
             const needed = (e.size || 0) - e.received;
-            const free = await this.freeSpace(dirname(e.file));
+            const free = await this.freeSpace(dirname(e.file)) - others;
             if (needed > 0 && free >= 0 && free < needed + 200e6) throw fatal(`Not enough space: it needs ${(needed / 1e9).toFixed(1)} GB and ${(free / 1e9).toFixed(1)} GB is free. Free some up or choose another folder in Downloads → Settings.`);
 
             const out = await fsp.open(e.file, e.received > 0 ? "a" : "w");
@@ -504,7 +512,7 @@ class DownloadsImpl {
         } else if (e.episode) base = safeName(e.episode);
         const dir = join(this.settings.folder, show);
         let file = join(dir, base + ext);
-        for (let n = 2; existsSync(file) && this.entries.every((x) => x.file !== file); n++) file = join(dir, `${base} (${n})${ext}`);
+        for (let n = 2; existsSync(file) || this.entries.some((x) => x.file === file); n++) file = join(dir, `${base} (${n})${ext}`);
         return file;
     }
 
@@ -522,7 +530,8 @@ class DownloadsImpl {
                 if (!text.trim()) continue;
                 const ext = /^﻿?WEBVTT/.test(text) ? ".vtt" : /^\s*\[Script Info\]/i.test(text) ? ".ass" : ".srt";
                 let name = `${stem}.${safeName(s.lang).toLowerCase()}`;
-                for (let n = 2; used.has(name); n++) name = `${stem}.${safeName(s.lang).toLowerCase()}.${n}`;
+                // (another download's subtitle with the same name stays: it's that one's file)
+                for (let n = 2; used.has(name) || existsSync(name + ext); n++) name = `${stem}.${safeName(s.lang).toLowerCase()}.${n}`;
                 used.add(name);
                 await fsp.writeFile(name + ext, text);
                 s.file = name + ext;
@@ -592,7 +601,10 @@ class DownloadsImpl {
     private changed(): void {
         if (!this.saveTimer) this.saveTimer = setTimeout(() => {
             this.saveTimer = null;
-            fsp.writeFile(this.indexPath, JSON.stringify(this.entries)).catch((err) => logger.warn(`Couldn't save the downloads list: ${err}`));
+            // a new file, then a rename: a crash mid-save leaves the old list, never half of one
+            const tmp = this.indexPath + ".tmp";
+            fsp.writeFile(tmp, JSON.stringify(this.entries)).then(() => fsp.rename(tmp, this.indexPath))
+                .catch((err) => logger.warn(`Couldn't save the downloads list: ${err}`));
         }, 1500);
         if (!this.sendTimer) this.sendTimer = setTimeout(() => {
             this.sendTimer = null;
@@ -602,7 +614,10 @@ class DownloadsImpl {
     }
 
     flush(): void {
-        try { writeFileSync(this.indexPath, JSON.stringify(this.entries)); } catch { /* closing anyway */ }
+        try {
+            writeFileSync(this.indexPath + ".tmp", JSON.stringify(this.entries));
+            renameSync(this.indexPath + ".tmp", this.indexPath);
+        } catch { /* closing anyway */ }
     }
 
     // ---------------------------------------------------------------------------------------------

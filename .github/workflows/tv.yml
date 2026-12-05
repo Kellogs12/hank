@@ -6,8 +6,8 @@ name: Android apps
 #
 # Release builds are signed with dx.bi TV's key, kept in the repository's secrets:
 #   DXBI_TV_KEYSTORE_B64       the keystore, base64-encoded
-#   DXBI_TV_KEYSTORE_PASSWORD  its password (the key uses the same one; alias dxbi-tv)
-# Without them the job stops before building, so a release never gets a differently signed APK
+#   DXBI_TV_KEYSTORE_PASSWORD  its password (the key uses the same one; alias hank-tv)
+# Without them the apps are only compiled and tested, never signed or attached, so a release never gets a differently signed APK
 # (Android would refuse to install it over the real one).
 on:
   release:
@@ -30,14 +30,12 @@ jobs:
         if: env.HAS_KEY != 'true'
         working-directory: .
         run: |
-          echo "::warning::DXBI_TV_KEYSTORE_B64 isn't set: Hank TV wasn't built. Attach a locally built, signed hank-tv.apk instead."
+          echo "::warning::DXBI_TV_KEYSTORE_B64 isn't set: the apps are only compiled, not signed or attached. Attach a locally built, signed hank-tv.apk instead."
           exit 0
 
       - uses: actions/checkout@v4
-        if: env.HAS_KEY == 'true'
 
       - uses: actions/setup-java@v4
-        if: env.HAS_KEY == 'true'
         with:
           distribution: temurin
           java-version: 21
@@ -48,6 +46,14 @@ jobs:
         run: echo "${{ secrets.DXBI_TV_KEYSTORE_B64 }}" | base64 -d > "$RUNNER_TEMP/dxbi-tv.jks"
 
       # GitHub's Ubuntu runners come with the Android SDK (ANDROID_HOME); Gradle fetches what's missing
+      # (with or without the key: the code always compiles and its tests run)
+      - name: Unit tests
+        run: ./gradlew testMobileDebugUnitTest --no-daemon
+
+      - name: Compile (unsigned)
+        if: env.HAS_KEY != 'true'
+        run: ./gradlew assembleTvDebug assembleMobileDebug --no-daemon
+
       - name: Build
         if: env.HAS_KEY == 'true'
         # two apps from the same code: dx.bi TV, and dx.bi for phones (build.gradle.kts, productFlavors)
@@ -58,7 +64,7 @@ jobs:
         env:
           DXBI_TV_KEYSTORE: ${{ runner.temp }}/dxbi-tv.jks
           DXBI_TV_KEYSTORE_PASSWORD: ${{ secrets.DXBI_TV_KEYSTORE_PASSWORD }}
-          DXBI_TV_KEY_ALIAS: dxbi-tv
+          DXBI_TV_KEY_ALIAS: hank-tv
           DXBI_TV_KEY_PASSWORD: ${{ secrets.DXBI_TV_KEYSTORE_PASSWORD }}
 
       - uses: actions/upload-artifact@v4

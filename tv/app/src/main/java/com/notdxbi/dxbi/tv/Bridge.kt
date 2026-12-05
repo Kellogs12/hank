@@ -71,7 +71,7 @@ class Bridge(private val activity: MainActivity) {
     @JavascriptInterface
     fun openExternal(token: String, url: String) {
         if (!allowed(token)) return
-        activity.runOnUiThread { activity.openExternal(url) }
+        activity.runOnUiThread { activity.openWebLink(url) }
     }
 
     @JavascriptInterface

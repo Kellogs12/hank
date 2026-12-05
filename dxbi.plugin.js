@@ -1,7 +1,7 @@
 /**
  * @name Hank
  * @description Netflix-style Stremio: billboard, carousels and hover previews, reviews and ratings, skip intro and up next, a better player, watch parties and more. The Hank look is built in.
- * @version 2.38.8
+ * @version 3.0.0
  * @author dx.bi
  * @updateUrl https://raw.githubusercontent.com/Kellogs12/hank/main/dxbi.plugin.js
  */
@@ -19,7 +19,7 @@
   // Stremio Enhanced loads each plugin as <script id="<file name>">, which tells us our settings key
   const SCRIPT_ID = (document.currentScript && document.currentScript.id) || "dxbi.plugin.js";
   const PLUGIN_KEY = SCRIPT_ID.replace(/\.plugin\.js$/, "");
-  const PLUGIN_VERSION = "2.38.8"; // kept in step with @version by tools/bundle-theme.mjs
+  const PLUGIN_VERSION = "3.0.0"; // kept in step with @version by tools/bundle-theme.mjs
   // Recent messages and errors, kept for problem reports (see `report`)
   const recent = { logs: [], errors: [] };
   const remember = (list, text) => {
@@ -123,6 +123,9 @@
     skipButtons: true,
     autoSkip: "off",
     pip: true,
+    sleepTimer: true,
+    stillWatching: true,
+    topTen: true,
     subtitleStyle: "stremio",
     subtitleFont: "default",
     subtitleCustomFont: "",
@@ -392,16 +395,19 @@
     { key: "skipFiller", type: "toggle", label: "Skip filler episodes", description: "Up next jumps over filler to the next canon episode, picking the same release.", defaultValue: DEFAULTS.skipFiller },
     { key: "newEpisodes", type: "toggle", label: "New episode badges", description: "Marks shows in your library that have an episode you haven't seen since it came out.", defaultValue: DEFAULTS.newEpisodes },
     { key: "airingRow", type: "toggle", label: "Airing this week", description: "A row on Home with upcoming episodes of shows in your library, with countdowns.", defaultValue: DEFAULTS.airingRow },
-    { key: "rememberPlayback", type: "toggle", label: "Remember volume & speed", description: "Every stream starts at the volume and speed you last used.", defaultValue: DEFAULTS.rememberPlayback },
+    { key: "rememberPlayback", type: "toggle", label: "Remember volume, speed & fit", description: "Every stream starts at the volume, speed and Fit / Crop / Stretch you last used.", defaultValue: DEFAULTS.rememberPlayback },
     { key: "playerKeys", type: "toggle", label: "Extra keyboard shortcuts", description: "0–9 jump to 0–90% of the video, and ? shows every shortcut.", defaultValue: DEFAULTS.playerKeys },
     { key: "watchStats", type: "toggle", label: "Watch stats", description: "Counts how long you watch (on this PC only). See them under your profile menu → Your stats.", defaultValue: DEFAULTS.watchStats },
     { key: "whoIsWatching", type: "toggle", label: "Who's watching?", description: "With more than one viewer, choose who's watching at start. Each viewer has their own library, stats, volume and party name.", defaultValue: DEFAULTS.whoIsWatching },
+    { key: "sleepTimer", type: "toggle", label: "Sleep timer", description: "Pauses the video after 15, 30, 45 or 60 minutes, or at the end of this episode. On a computer or iPhone it's the moon in the player; on a TV or Android phone, under Speed.", defaultValue: DEFAULTS.sleepTimer },
+    { key: "stillWatching", type: "toggle", label: "Ask \"Are you still watching?\"", description: "When a new episode or film starts and nobody has touched anything for 90 minutes, it waits for you before playing on.", defaultValue: DEFAULTS.stillWatching },
     { key: "pip", type: "toggle", label: "Picture-in-picture button", description: "Keep watching in a small floating window while you use other apps. In the Hank app it also keeps playing while you browse Hank.", defaultValue: DEFAULTS.pip },
     { key: "addonTools", type: "toggle", label: "Addon order & backup", description: "Adds a button to the Addons page to reorder your addons (the order streams and catalogs appear in) and to back them up or restore them.", defaultValue: DEFAULTS.addonTools },
     { key: "externalPlayer", type: "toggle", label: "Open in mpv / VLC button", description: "Adds a button to the player that hands the stream to mpv or VLC (only shown when one is installed). Handy when a file stutters or won't play here: they handle more formats and are lighter on slower PCs.", defaultValue: DEFAULTS.externalPlayer },
     { key: "playerClock", type: "toggle", label: "Show the time in the player", description: "The time now and when this ends, at the top right, while the controls are showing.", defaultValue: DEFAULTS.playerClock },
     { key: "posterAccent", type: "toggle", label: "Match each title's colours", description: "On a title's page and in its player, buttons and the seek bar take a colour from its artwork. Off: your accent colour everywhere.", defaultValue: DEFAULTS.posterAccent },
     { key: "crispPosters", type: "toggle", label: "Sharper posters", description: "Loads bigger posters when your screen can show them. On a TV, only for the title you're on, so browsing stays quick.", defaultValue: DEFAULTS.crispPosters },
+    { key: "topTen", type: "toggle", label: "Top 10 numbers", description: "The first row on Home is numbered 1 to 10, as a ranking.", defaultValue: DEFAULTS.topTen },
     {
       key: "myList",
       type: "select",
@@ -442,10 +448,10 @@
   // option carries its group's name, and they're listed group by group.
   const SETTING_GROUPS = [
     ["Look", ["liteMode", "accent", "posterAccent", "focusColour", "builtInTheme", "crispPosters", "ratings", "animeTitles", "wideContinue"]],
-    ["Home", ["myList", "forYou", "videoRowsOnly", "billboard", "billboardSource", "billboardInterval", "newEpisodes", "airingRow", "whoIsWatching"]],
+    ["Home", ["topTen", "myList", "forYou", "videoRowsOnly", "billboard", "billboardSource", "billboardInterval", "newEpisodes", "airingRow", "whoIsWatching"]],
     ["Hover cards & trailers", ["previews", "trailers", "trailerDelay"]],
     ["Browsing & library", ["watchedTitles", "librarySort", "streamRows", "streamTools", "addonTools", "watchStats", "reviews", "tmdbKey", "mdblistKey", "profileSync"]],
-    ["Player", ["quickPlay", "quickPlayMemory", "quickPlayQuality", "quickPlayFallback", "tvTorrents", "playerExtras", "remainingTime", "playerClock", "seekPreviews", "enhance", "pictureSound", "streamStats", "rememberPlayback", "playerKeys", "pip", "externalPlayer", "convertVideo"]],
+    ["Player", ["quickPlay", "quickPlayMemory", "quickPlayQuality", "quickPlayFallback", "tvTorrents", "playerExtras", "remainingTime", "playerClock", "seekPreviews", "enhance", "pictureSound", "streamStats", "rememberPlayback", "sleepTimer", "stillWatching", "playerKeys", "pip", "externalPlayer", "convertVideo"]],
     ["Subtitles", ["subtitleStyle", "subtitleFont", "subtitleCustomFont", "subtitlesStart", "hdrSubtitles"]],
     ["Episodes & skipping", ["skipButtons", "autoSkip", "upNext", "preloadNext", "fillerGuide", "skipFiller"]],
     ["Watch party", ["watchParty", "partyFollow", "partyActivity", "partySounds"]],
@@ -590,6 +596,10 @@
   // ---------------------------------------------------------------------------
 
   const ICONS = {
+    bell: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>',
+    key: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.8-9.8M17 6l3 3M14 9l2 2"/></svg>',
+    anime: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"/><path d="M9 10l2 2 4-4"/></svg>',
+    moon: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>',
     sliders: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>',
     bug: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="8" width="10" height="12" rx="5"/><path d="M12 8v12M9 5l1.5 2M15 5l-1.5 2M3 13h4M17 13h4M4 8l3 2M20 8l-3 2M4 19l3-2M20 19l-3-2"/></svg>',
     eye: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>',
@@ -735,20 +745,26 @@
     }
   }
 
-  // Keep the cache bounded: drop expired entries, then the oldest beyond `limit`
+  // The other caches kept per title (each entry has its time in `t`); they only ever grow otherwise
+  const CACHE_PREFIXES = [META_PREFIX, "dxbi.age:", "dxbi.eps.", "dxbi.tmdb2imdb.", "dxbi.afl."];
+
+  // Keep the caches bounded: drop expired metadata, then the oldest of each cache beyond `limit`
   function pruneCache(limit) {
     try {
-      const entries = [];
+      const byPrefix = new Map(CACHE_PREFIXES.map((p) => [p, []]));
       for (const k of Object.keys(localStorage)) {
-        if (!k.startsWith(META_PREFIX)) continue;
+        const prefix = CACHE_PREFIXES.find((p) => k.startsWith(p));
+        if (!prefix) continue;
         let t = 0;
         try { t = JSON.parse(localStorage.getItem(k)).t || 0; } catch (_) { /* corrupt entry */ }
-        if (Date.now() - t > META_TTL) localStorage.removeItem(k);
-        else entries.push([k, t]);
+        if (prefix === META_PREFIX && Date.now() - t > META_TTL) localStorage.removeItem(k);
+        else byPrefix.get(prefix).push([k, t]);
       }
-      const keep = limit || Math.floor(entries.length / 2);
-      entries.sort((a, b) => a[1] - b[1]);
-      entries.slice(0, Math.max(0, entries.length - keep)).forEach(([k]) => localStorage.removeItem(k));
+      for (const entries of byPrefix.values()) {
+        const keep = limit || Math.floor(entries.length / 2);
+        entries.sort((a, b) => a[1] - b[1]);
+        entries.slice(0, Math.max(0, entries.length - keep)).forEach(([k]) => localStorage.removeItem(k));
+      }
     } catch (_) { /* ignore */ }
   }
 
@@ -1665,6 +1681,12 @@
       const hide = (settings.videoRowsOnly && !isVideoRow(row, type)) || homeLayout.hides(row);
       if (row.classList.contains("dx-row-off") !== hide) row.classList.toggle("dx-row-off", hide);
     }
+    // Top 10: the first catalog row still showing is numbered (Continue Watching and My List aren't rankings)
+    // (Customise Home moves rows on screen only, so it is the first by position)
+    const shown = settings.topTen ? [...homeLayout.rows()].filter((r) => !r.classList.contains("dx-row-off")) : [];
+    const first = homeLayout.active() ? shown.sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)[0] : shown[0];
+    for (const row of document.querySelectorAll(".dx-top10")) if (row !== first) row.classList.remove("dx-top10");
+    if (first && !first.classList.contains("dx-top10")) first.classList.add("dx-top10");
   }
 
   function allCards() {
@@ -2067,7 +2089,8 @@
       const playHref = info.type === "movie" ? `/detail/movie/${info.id}/${info.id}` : href;
       const bg = artFor(meta, info.id, "background");
       const logoUrl = artFor(meta, info.id, "logo");
-      const media = [bg && `url('${bg}')`, info.poster && `url('${info.poster}')`].filter(Boolean).join(", ") || "none";
+      const poster = artworkUrl(info.poster); // (straight from the card's img: an addon's link, unchecked)
+      const media = [bg && `url('${bg}')`, poster && `url('${poster}')`].filter(Boolean).join(", ") || "none";
       const score = scoreOf(meta);
       const length = info.type === "series"
         ? (meta.seasons ? `${meta.seasons} Season${meta.seasons > 1 ? "s" : ""}` : "")
@@ -2180,7 +2203,7 @@
       const ghost = el.querySelector(".dx-preview-ghost");
       if (ghost) {
         const wideArt = card.querySelector(".dx-wide-art");
-        const art = (wideArt && wideArt.style.backgroundImage) || (info.poster ? `url("${info.poster}")` : "none");
+        const art = (wideArt && wideArt.style.backgroundImage) || (artworkUrl(info.poster) ? `url("${artworkUrl(info.poster)}")` : "none");
         Object.assign(ghost.style, { left: Math.round(rect.left - left) + "px", top: Math.round(rect.top - top) + "px", width: Math.round(rect.width) + "px", height: Math.round(rect.height) + "px", backgroundImage: art });
       }
       if (inner) inner.style.clipPath = from;
@@ -3676,6 +3699,15 @@
   // ---------------------------------------------------------------------------
 
   // Hover labels for Stremio's player buttons that have none, by the icon they show
+  // The icon a Stremio button draws ("speed", "video-scale-crop"…), read from React: its class names are hashed
+  function stremioIconName(button) {
+    const svg = button.querySelector(":scope > svg");
+    const key = svg && Object.keys(svg).find((k) => k.startsWith("__reactFiber"));
+    let f = key ? svg[key] : null;
+    for (let n = 0; f && n < 4 && typeof f.memoizedProps?.name !== "string"; n++) f = f.return;
+    return f ? f.memoizedProps.name : null;
+  }
+
   const STREMIO_BUTTON_LABELS = {
     "chevron-back": "Back",
     network: "Statistics",
@@ -3730,6 +3762,7 @@
 
       this.ensureExternal(row);
       this.ensurePip(row);
+      sleepTimer.ensureButton(row);
       this.labelButtons(root);
 
       // (Stremio's current site has a player-title; the public release dx.bi builds itself, a plain
@@ -3788,11 +3821,7 @@
       const buttons = root.querySelectorAll('[class*="control-bar-button"], [class*="player-button"]');
       for (const b of buttons) {
         if (b.title || b.dataset.dxLabel) continue;
-        const svg = b.querySelector(":scope > svg");
-        const key = svg && Object.keys(svg).find((k) => k.startsWith("__reactFiber"));
-        let f = key ? svg[key] : null;
-        for (let n = 0; f && n < 4 && typeof f.memoizedProps?.name !== "string"; n++) f = f.return;
-        const name = f && f.memoizedProps.name;
+        const name = stremioIconName(b);
         // Stremio's Cast button needs Chrome's Google Cast; in the dx.bi app and on TV it does nothing
         if (name === "cast" && (IN_APP || IN_TV)) b.dataset.dxReplaced = "1";
         const label = name && STREMIO_BUTTON_LABELS[name];
@@ -4308,8 +4337,10 @@
 
     // items: [{ hint, d, torrent }]. memory: what this viewer chose last. Returns { item, how } or null.
     choose(items, memory, { limit = Infinity, fallback = "best", torrents = true } = {}) {
-      const usable = items.filter((x) => x.d.source !== "CAM" && !x.d.pending && (torrents || !x.torrent));
+      let usable = items.filter((x) => x.d.source !== "CAM" && !x.d.pending && (torrents || !x.torrent));
       if (!usable.length) return null;
+      const working = usable.filter((x) => !streamHealth.failedItem(x));
+      if (working.length) usable = working; // (all failed here before: one may play this time)
       const m = memory || null;
       if (m) {
         const same = usable.find((x) => m.infoHash && x.hint.infoHash === m.infoHash) ||
@@ -4335,17 +4366,153 @@
 
     // What to try if the pick won't play: at most two, each a different release
     spares(items, picked, { limit = Infinity, torrents = true } = {}) {
-      const rest = items.filter((x) => x !== picked && x.d.source !== "CAM" && !x.d.pending && (torrents || !x.torrent) && x.d.res <= limit);
+      let rest = items.filter((x) => x !== picked && x.d.source !== "CAM" && !x.d.pending && (torrents || !x.torrent) && x.d.res <= limit);
+      const working = rest.filter((x) => !streamHealth.failedItem(x));
+      if (working.length) rest = working;
       const out = [];
       while (rest.length && out.length < 2) {
         // A stream that wouldn't play is often one this device can't decode: Dolby Vision (the hardest
         // to decode, and only a few phones and TVs can) waits until nothing else is left
         const plain = rest.filter((x) => !x.d.dv);
-        const next = this.best(plain.length ? plain : rest);
+        // The second try a step down: a dead link fails at any quality, but a phone or TV that
+        // can't decode 4K fails on every 4K release (#115)
+        const smaller = out.length ? plain.filter((x) => x.d.res < picked.d.res) : [];
+        const next = this.best(smaller.length ? smaller : plain.length ? plain : rest);
         rest.splice(rest.indexOf(next), 1);
         if (!next.hint.infoHash || next.hint.infoHash !== picked.hint.infoHash) out.push(next);
       }
       return out;
+    },
+  };
+
+  // Streams that work (#113, #122): on this device, which releases played and which didn't. The list
+  // shows ✓ or ✗ on them, failed ones go last, and Just press Play and its spares skip them while
+  // something else is left. Per device, not per viewer: what fails is mostly what this one can't play.
+  const streamHealth = {
+    KEY: "dxbi.streamHealth",
+    MAX: 1000,
+    hrefs: new Map(), // the stream list on screen: player address → release
+    version: 0,
+    current: null, // { hash, key }: the release in the player
+    timer: null,
+    busy: false,
+    data: null,
+    off: null,
+
+    // A release: its torrent and, for a season pack, which file in it (debrid links carry the torrent
+    // too), else its file name
+    keyOf(hint) {
+      if (!hint) return "";
+      if (hint.infoHash) return Number.isInteger(hint.fileIdx) ? `${hint.infoHash}:${hint.fileIdx}` : hint.infoHash;
+      return hint.filename || "";
+    },
+    load() {
+      if (!this.data) try { this.data = JSON.parse(localStorage.getItem(this.KEY) || "{}") || {}; } catch (_) { this.data = {}; }
+      return this.data;
+    },
+    // "ok", "fail" or "" (not tried here)
+    get(key) {
+      const x = key && this.load()[key];
+      return x ? (x[0] ? "ok" : "fail") : "";
+    },
+    set(key, ok) {
+      if (!key) return;
+      const all = this.load();
+      if (all[key] && all[key][0] === (ok ? 1 : 0)) return;
+      all[key] = [ok ? 1 : 0, Date.now()];
+      const keys = Object.keys(all);
+      if (keys.length > this.MAX) keys.sort((a, b) => all[a][1] - all[b][1]).slice(0, keys.length - this.MAX).forEach((k) => delete all[k]);
+      try { localStorage.setItem(this.KEY, JSON.stringify(all)); } catch (_) { /* full: not kept */ }
+      this.version++;
+    },
+    failedItem(x) {
+      return this.get(this.keyOf(x && x.hint)) === "fail";
+    },
+    // A row of Stremio's stream list
+    of(el) {
+      return this.get(this.hrefs.get(webTorrents.norm(el.getAttribute("href"))));
+    },
+
+    // ✓ or ✗ on the rows of the list on screen
+    mark() {
+      const list = dpage.streamList(dpage.streamPanel());
+      if (!list) return;
+      for (const el of dpage.streamItems(list)) {
+        const h = this.of(el);
+        if ((el.getAttribute("data-dx-health") || "") === h) continue;
+        if (h) {
+          el.setAttribute("data-dx-health", h);
+          el.setAttribute("title", h === "ok" ? "Played on this device before" : "Didn't play on this device before");
+        } else {
+          el.removeAttribute("data-dx-health");
+          el.removeAttribute("title");
+        }
+      }
+    },
+
+    // Detail page: which row is which release (rows only carry their player address)
+    async refresh() {
+      if (this.busy) return;
+      this.busy = true;
+      try {
+        const md = await core().getState("meta_details").catch(() => null);
+        const map = new Map();
+        for (const g of (md && Array.isArray(md.streams) ? md.streams : [])) {
+          const list = g && g.content && g.content.type === "Ready" && Array.isArray(g.content.content) ? g.content.content : [];
+          for (const st of list) {
+            const key = st && st.deepLinks && st.deepLinks.player && this.keyOf(watchParty.streamHints(st));
+            if (key) map.set(webTorrents.norm(st.deepLinks.player), key);
+          }
+        }
+        if (map.size !== this.hrefs.size || [...map].some(([h, k]) => this.hrefs.get(h) !== k)) {
+          this.hrefs = map;
+          this.version++;
+        }
+      } finally {
+        this.busy = false;
+      }
+    },
+
+    // Player: note the release, and watch the first two minutes for it playing or failing
+    async ensure() {
+      if (!this.off && IN_TV) this.off = scrobble.on((e) => { if (e.action === "start") this.played(); });
+      if (currentRoute() !== "player") {
+        clearInterval(this.timer);
+        this.timer = null;
+        this.current = null;
+        return;
+      }
+      const hash = location.hash;
+      if (this.current && this.current.hash === hash) return;
+      this.current = { hash, key: "" };
+      const state = await core().getState("player").catch(() => null);
+      const stream = state && state.selected && state.selected.stream;
+      if (location.hash !== hash || !this.current || this.current.hash !== hash) return;
+      this.current.key = stream && !stream.ytId ? this.keyOf(watchParty.streamHints(stream)) : "";
+      clearInterval(this.timer);
+      if (!this.current.key || IN_TV) return; // the TV's player says: see played() and failed()
+      const cur = this.current;
+      const started = Date.now();
+      let failedAt = 0;
+      this.timer = setInterval(() => {
+        const video = document.querySelector('[class*="player-container"] video');
+        if (this.current !== cur || Date.now() - started > 120000) { clearInterval(this.timer); return; }
+        if (video && video.currentTime >= 2) { clearInterval(this.timer); this.set(cur.key, true); return; }
+        // as in quickPlay.watch: Hank's own conversion gets its turn first
+        const error = document.querySelector('[class*="player-container"] [class*="error-layer"]');
+        const converting = [...document.querySelectorAll(".dxe-playhelp")].some((n) => /^Converting it/.test(n.textContent.trim()));
+        if (!error || converting) { failedAt = 0; return; }
+        failedAt = failedAt || Date.now();
+        if (Date.now() - failedAt > 5000) { clearInterval(this.timer); this.set(cur.key, false); }
+      }, 1000);
+    },
+
+    // From the TV's own player (dxbi-tv.js), which plays the release the page is on
+    played() {
+      if (this.current && this.current.hash === location.hash) this.set(this.current.key, true);
+    },
+    failed() {
+      if (this.current && this.current.hash === location.hash) this.set(this.current.key, false);
     },
   };
 
@@ -4399,7 +4566,7 @@
       list.classList.add("dx-sortable");
       // Nothing new since the last pass (same rows, same choices): the order and filters already hold
       // (the open menu counts: opening one changes nothing else, and was skipped here in 2.38.0-2.38.1)
-      const key = `${items.length}|${JSON.stringify(this.state)}|${settings.streamRows}|${bar.firstChild ? 1 : 0}|${this.open || ""}`;
+      const key = `${items.length}|${JSON.stringify(this.state)}|${settings.streamRows}|${streamHealth.version}|${bar.firstChild ? 1 : 0}|${this.open || ""}`;
       if (this.lastList === list && this.lastKey === key && this.lastFirst === items[0] && this.lastLast === items[items.length - 1]) return;
       const rows = items.map((el) => [el, this.data(el)]);
       this.apply(list, rows, bar);
@@ -4462,7 +4629,9 @@
       s.instant = saved.instant && f.instant > 0;
       s.hdr = saved.hdr && f.hdr > 0;
 
-      const ranked = rows.map(([el, d], i) => ({ el, d, i, keep: this.matches(d) }));
+      const ranked = rows.map(([el, d], i) => ({ el, d, i, keep: this.matches(d), bad: streamHealth.of(el) === "fail" }));
+      // Releases that didn't play here go last, whatever the order
+      const last = (a, b) => a.bad - b.bad;
       const by = {
         quality: (a, b) => this.score(b.d) - this.score(a.d) || (b.d.instant - a.d.instant) || b.d.seeds - a.d.seeds || b.d.size - a.d.size,
         seeds: (a, b) => b.d.seeds - a.d.seeds || this.score(b.d) - this.score(a.d),
@@ -4471,11 +4640,11 @@
       }[s.sort];
       // The clean list leads with the best match and ends with links out to rent or buy
       const lead = !by && settings.streamRows;
-      const top = lead ? ranked.filter((r) => r.d.source !== "CAM" && !r.d.pending && !streamRows.isLink(r.d))
+      const top = lead ? ranked.filter((r) => r.d.source !== "CAM" && !r.d.pending && !r.bad && !streamRows.isLink(r.d))
         .reduce((a, r) => (!a || streamChoice.rank(r.d) > streamChoice.rank(a.d) ? r : a), null) : null;
       const led = (a, b) => streamRows.isLink(a.d) - streamRows.isLink(b.d) || (b === top) - (a === top);
-      const sorted = by || lead;
-      const order = sorted ? [...ranked].sort((a, b) => (by ? by(a, b) : led(a, b)) || a.i - b.i) : ranked;
+      const sorted = by || lead || ranked.some((r) => r.bad);
+      const order = sorted ? [...ranked].sort((a, b) => last(a, b) || (by ? by(a, b) : lead ? led(a, b) : 0) || a.i - b.i) : ranked;
       // (the newer page groups streams by addon: sorted, they run as one list without the headings)
       list.classList.toggle("dx-sorted", !!sorted);
       order.forEach((r, pos) => {
@@ -4798,7 +4967,9 @@
         priority = true;
       } else if (this.grid.length) {
         // every preview makes the server open the stream again, so only with plenty loaded ahead
-        const smooth = v && !v.paused && v.readyState >= 3 && !v.seeking && this.loadedAhead(v) >= PREVIEW_MIN_AHEAD;
+        // (not while the server converts: on a Mac each preview needs the same video hardware, and
+        // the converter fell behind, draining the buffer to a stall every 40 s: #110)
+        const smooth = v && !v.paused && !convert.active() && v.readyState >= 3 && !v.seeking && this.loadedAhead(v) >= PREVIEW_MIN_AHEAD;
         const idle = v && v.paused;
         if (performance.now() < this.pauseUntil || !(smooth || idle) || document.hidden) {
           this.schedulePump(2000);
@@ -6022,6 +6193,12 @@
         if (target === owner || by === target) return false;
         return by === owner || (mods.includes(by) && !mods.includes(target));
       },
+      // A member's timeline speaks for itself and moves on a little at a time; the host's heartbeat
+      // repeats whoever's is current. (A huge revision or someone else's name would freeze the party.)
+      mayState({ from, host, state, current }) {
+        if (!state || !Number.isSafeInteger(state.rev)) return false;
+        return from === host || (state.by === from && state.rev <= (current || 0) + 1000);
+      },
       // Pretending to buffer would pause everybody, so a viewer gets a few waits
       mayWait(times, now) {
         return times.filter((t) => now - t < 300000).length < 3;
@@ -6348,7 +6525,9 @@
       creator: false,
       links: [],
       key: null,
-      seq: 0,
+      // (from the clock, not 0: a guest who reloads keeps their id, and messages counted from 0 again
+      // would look like ones everyone has already seen)
+      seq: Date.now(),
       owned: false,
       self: null,
       ownerId: null,
@@ -6669,7 +6848,7 @@
             ui.render();
             break;
           case "state":
-            if (this.mayControl(msg.from)) this.acceptState(msg.state, p);
+            if (this.mayControl(msg.from) && partyRules.mayState({ from: msg.from, host: this.hostId(), state: msg.state, current: this.state && this.state.rev })) this.acceptState(msg.state, p);
             break;
           case "ping":
             if (msg.to === this.me) this.send({ type: "pong", to: msg.from, id: msg.id, t0: msg.t0, th: this.hostNow() });
@@ -7976,12 +8155,12 @@
       ? [updateRoute, brandTitle, () => addonTools.ensure(), () => watchParty.ensure(), communitySync]
       : [updateRoute, brandTitle, () => player.ensure(), () => playerClock.ensure(), () => { convert.ensure().catch(() => { /* player state not ready */ }); }, () => convert.confirmHevc(), () => externalDefault.ensure(), () => placeholder.ensure(), () => playbackHelp.ensure(), () => scrub.ensure(), () => enhance.ensure(), () => watchParty.ensure(), () => skip.ensure(), () => tune.ensure(), () => streamInfo.ensure(), () => addonTools.ensure(), communitySync];
     steps.push(() => { titleColour.ensure().catch(() => { /* next sync */ }); }, () => webSettings.ensure(), () => settingsPage.ensure());
-    if (currentRoute() === "detail") steps.push(() => streamTools.ensure(), () => streamRows.ensure(), () => quickPlay.ensure(), () => webTorrents.ensure());
+    if (currentRoute() === "detail") steps.push(() => tracking.ensure().catch(() => {}), () => { streamHealth.refresh().catch(() => { /* next sync */ }); }, () => streamTools.ensure(), () => streamHealth.mark(), () => streamRows.ensure(), () => quickPlay.ensure(), () => webTorrents.ensure(), () => debridCache.ensure());
     if (!IN_TV) steps.push(() => downloads.ensure());
-    steps.push(() => { quickPlay.note().catch(() => { /* next sync */ }); });
+    steps.push(() => { quickPlay.note().catch(() => { /* next sync */ }); }, () => { streamHealth.ensure().catch(() => { /* next sync */ }); }, () => reminders.check());
     steps.push(() => reviews.ensure(), () => hideButton.ensure(), () => { endsAt.ensure().catch(() => { /* next sync */ }); }, () => { calendarFill.ensure().catch(() => { /* next sync */ }); }, () => { restrict.guard().catch(() => { /* next sync */ }); });
     if (currentRoute() !== "player") {
-      steps.push(() => cloudSync.watch(), () => hero.ensure(), filterRows, () => homeLayout.ensure(), () => myList.ensure(), () => forYou.ensure(), updateAllArrows, syncCards, () => librarySort.ensure(), () => libraryWatched.ensure(), applyWatchedTitles);
+      steps.push(() => cloudSync.watch(), () => hero.ensure(), filterRows, () => homeLayout.ensure(), () => myList.ensure(), () => forYou.ensure(), updateAllArrows, syncCards, () => librarySort.ensure(), () => surprise.ensure(), () => libraryWatched.ensure(), () => libraryFolders.ensure(), applyWatchedTitles);
     }
     // One failing step must never stop the others
     for (const step of steps) {
@@ -7996,7 +8175,7 @@
       scheduleSync();
       // Library's watched filters hide titles in the same frame Stremio draws them (a whole sync
       // later, the wrong titles were on screen for a moment)
-      if (currentRoute() === "library") { try { libraryWatched.ensure(); } catch (_) { /* next sync */ } }
+      if (currentRoute() === "library") { try { libraryWatched.ensure(); libraryFolders.ensure(); } catch (_) { /* next sync */ } }
       // Streams get their dx.bi rows before the browser paints, so Stremio's own never show
       if (currentRoute() === "detail" && streamRows.waiting()) {
         try { streamTools.ensure(); streamRows.ensure(); } catch (_) { /* next sync */ }
@@ -8107,10 +8286,28 @@
   .dxe-btn:hover, .dxe-btn:focus-visible { background: rgba(255,255,255,.17); }
   .dxe-btn.is-primary { background: var(--dx-accent, #e50914); }
   .dxe-btn:disabled { opacity: .4; cursor: default; }
+  .dxe-anime-row { display: flex; align-items: center; gap: 1rem; padding: .8rem 0; border-bottom: 1px solid rgba(255,255,255,.08); }
+  .dxe-anime-row b { flex: 1; font: 700 1rem Inter, system-ui, sans-serif !important; }
+  .dxe-anime-row small { display: block; margin-top: .15rem; color: rgba(255,255,255,.55); font: 500 .8rem Inter, system-ui, sans-serif !important; }
+  .dxe-anime-code { margin-top: 1rem; }
+  .dxe-anime-qr { display: block; width: 14rem; height: 14rem; margin: .6rem 0; background: #fff; border-radius: .5rem; fill: #000; }
+  .dxe-track-code { font: 800 2rem ui-monospace, monospace !important; letter-spacing: .2em; color: #fff; margin: .4rem 0 !important; }
+  .dxe-anime-link { font: 500 .75rem ui-monospace, monospace !important; color: rgba(255,255,255,.6); word-break: break-all; }
+  .dxe-anime-btns { display: flex; gap: .5rem; margin-top: .7rem; }
+  .dxe-anime-error { margin-top: .6rem !important; color: #ff8a80; }
+  .dxe-input { width: 13rem; max-width: 40vw; padding: .5rem .7rem; border-radius: 8px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.06); color: #fff; font: 500 .9rem Inter, system-ui, sans-serif; }
+  .dxe-debrid-link { color: inherit !important; font: inherit !important; text-decoration: underline; }
+  .dxe-input:focus-visible { outline: 2px solid var(--dx-accent, #e50914); outline-offset: 1px; }
+  .dxe-anime-last { margin-top: 1rem !important; color: #8ee59a; }
+  .dxe-anime-note { margin: 1rem 0 1.3rem !important; color: rgba(255,255,255,.5); font-size: .8rem !important; }
   .dxe-text { padding: 0 1.4rem; color: rgba(255,255,255,.75); }
   .dxe-text p { margin: 0 0 .7rem; font: 500 .92rem/1.55 Inter, system-ui, sans-serif !important; }
   .dxe-text b { color: #fff; font-weight: 700 !important; }
   [data-dx-needs-app] { opacity: .65; }
+  .dxv-top[data-dx-cache-label]::after, [data-dx-cache]:not([data-dxv])::after { content: attr(data-dx-cache-label); margin-left: .5rem; padding: .1rem .45rem; border-radius: .3rem; background: rgba(255,255,255,.14); color: #fff; font: 600 .72rem Inter, system-ui, sans-serif; white-space: nowrap; }
+  [data-dx-cache="caching"] .dxv-top[data-dx-cache-label]::after, [data-dx-cache="caching"]:not([data-dxv])::after { background: rgba(255,196,0,.22); }
+  [data-dx-cache="ready"] .dxv-top[data-dx-cache-label]::after, [data-dx-cache="ready"]:not([data-dxv])::after { background: rgba(70,211,105,.25); }
+  [data-dx-cache="failed"] .dxv-top[data-dx-cache-label]::after, [data-dx-cache="failed"]:not([data-dxv])::after { background: rgba(255,107,107,.25); }
   [data-dx-needs-app] .dxv-top::after { content: "Needs the app or debrid"; margin-left: .5rem; padding: .1rem .45rem; border-radius: .3rem; background: rgba(255,255,255,.14); color: #fff; font: 700 .7rem/1.4 Inter, system-ui, sans-serif; white-space: nowrap; }
   .dx-row-off { display: none !important; }
   [data-dx-ordered] { display: flex; flex-direction: column; }
@@ -8259,6 +8456,19 @@
   .dxe-who-opt.dxe-who-del { color: #ff6b6b; }
   .dx-vol-tip { position: fixed; z-index: 100002; transform: translateX(-50%); padding: .2rem .5rem; border-radius: .35rem; background: rgba(15,15,18,.92); color: #fff; font: 600 .8rem Inter, system-ui, sans-serif !important; pointer-events: none; opacity: 0; transition: opacity .15s; }
   .dx-vol-tip.is-on { opacity: 1; }
+  /* (::before: the theme draws each poster's ring with ::after) */
+  #app .dx-top10 [class*="meta-items-container"] { counter-reset: dx-rank; }
+  #app .dx-top10 [class*="meta-items-container"] > [class*="meta-item-container"] { counter-increment: dx-rank; }
+  #app .dx-top10 [class*="meta-items-container"] > [class*="meta-item-container"]:nth-child(-n+10) [class*="poster-container"]::before { content: counter(dx-rank); position: absolute; left: .45rem; bottom: .15rem; z-index: 2; /* (bottom: the rating badge sits top left) */ color: #fff; font: 900 clamp(1.8rem, 3.2vw, 3.2rem)/1 Inter, system-ui, sans-serif; letter-spacing: -.04em; text-shadow: 0 2px 10px rgba(0,0,0,.7); pointer-events: none; }
+  .dx-sleep { position: relative; }
+  .dx-sleep[data-left]::after { content: attr(data-left); position: absolute; right: -.2rem; bottom: .1rem; padding: 0 .2rem; border-radius: .25rem; background: var(--dx-accent, #e50914); color: #fff; font: 800 .58rem/1.3 Inter, system-ui, sans-serif; pointer-events: none; }
+  .dx-still { position: absolute; inset: 0; z-index: 100003; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; background: rgba(0,0,0,.78); color: #fff; font-family: Inter, system-ui, sans-serif; text-align: center; padding: 1rem; }
+  .dx-still h2 { margin: 0; font-size: clamp(1.3rem, 3vw, 2rem); font-weight: 800; }
+  .dx-still p { margin: 0; color: rgba(255,255,255,.7); }
+  .dx-still-btns { display: flex; flex-wrap: wrap; gap: .6rem; justify-content: center; }
+  .dx-still button { min-height: 2.6rem; padding: 0 1.2rem; border: 1px solid rgba(255,255,255,.3); border-radius: .45rem; background: transparent; color: #fff; font: 700 .95rem Inter, system-ui, sans-serif; cursor: pointer; }
+  .dx-still button.is-primary { background: #fff; border-color: #fff; color: #000; }
+  .dx-still button:focus-visible { outline: 3px solid var(--dx-accent, #e50914); outline-offset: 2px; }
   .dxe-hidden-list { display: flex; flex-direction: column; gap: .5rem; width: min(34rem, 90vw); max-height: 55vh; overflow: auto; }
   .dxe-hidden-row { display: flex; align-items: center; gap: .9rem; padding: .5rem; border-radius: .5rem; background: rgba(255,255,255,.05); color: #fff; text-align: left; }
   .dxe-hidden-row img { width: 2.6rem; height: 3.9rem; object-fit: cover; border-radius: .25rem; background: #222; }
@@ -8275,6 +8485,8 @@
   .dxe-air:hover, .dxe-air:focus-visible { transform: scale(1.03); }
   .dxe-air-art { position: absolute; inset: 0; background-size: cover; background-position: center; }
   .dxe-air::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgba(0,0,0,.92) 0%, rgba(0,0,0,.45) 45%, transparent 75%); }
+  .dxe-air-bell { position: absolute; z-index: 2; top: .5rem; right: .5rem; width: 1.7rem; height: 1.7rem; display: grid; place-items: center; border-radius: 50%; background: rgba(0,0,0,.6); color: #fff; }
+  .dxe-air-bell svg { width: 1rem; height: 1rem; }
   .dxe-air-badge { position: absolute; z-index: 2; top: .55rem; left: .55rem; padding: .18rem .45rem; border-radius: .2rem; background: var(--dx-accent, #e50914); font: 800 .66rem/1.2 Inter, system-ui, sans-serif !important; letter-spacing: .06em; }
   .dxe-air-text { position: absolute; z-index: 2; left: .8rem; right: .8rem; bottom: .7rem; display: flex; flex-direction: column; gap: .15rem; }
   .dxe-air-text b { font: 800 1rem/1.2 Inter, system-ui, sans-serif !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -8417,11 +8629,21 @@
 
   .dxl-tools { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; padding: 0 1.5rem .9rem; }
   .dxl-tools > * { flex: none; }
+  .dxd-surprise { flex: none; }
   .dxl-tools::before { content: "Sort by"; margin-right: .35rem; color: rgba(255,255,255,.45); font: 600 .8rem Inter, system-ui, sans-serif; }
   #app .dxl-sorted [class*="selectable-inputs-container"] [class*="chip"][class*="active"] { background: transparent !important; border-color: rgba(255,255,255,.14) !important; color: rgba(255,255,255,.6) !important; }
   .dxl-opt { height: 2.3rem; padding: 0 1rem; border-radius: 1.15rem; font-size: .84rem !important; }
   .dxl-select { height: 2.3rem; border-radius: 1.15rem; }
-  .dxl-off, .dxl-watch-off { display: none !important; }
+  .dxl-off, .dxl-watch-off, .dxl-folder-off { display: none !important; }
+  .dxl-folders { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; padding: 0 1.5rem .9rem; }
+  .dxl-folders > * { flex: none; }
+  .dxl-folders::before { content: "Folders"; margin-right: .35rem; color: rgba(255,255,255,.45); font: 600 .8rem Inter, system-ui, sans-serif; }
+  .dxl-sep { width: 1px; height: 1.4rem; margin: 0 .3rem; background: rgba(255,255,255,.16); }
+  .dxl-note { color: rgba(255,255,255,.6); font: 500 .8rem Inter, system-ui, sans-serif; }
+  .dxl-picking [class*="meta-item-container"] { cursor: copy; }
+  .dxl-picking [class*="meta-item-container"]:not(.dxl-in-folder) { opacity: .5; }
+  .dxl-in-folder { position: relative; }
+  .dxl-in-folder::after { content: "✓"; position: absolute; top: .5rem; right: .5rem; width: 1.8rem; height: 1.8rem; display: grid; place-items: center; border-radius: 50%; background: var(--dx-accent, #e50914); color: #fff; font: 700 1rem Inter, system-ui, sans-serif; pointer-events: none; }
   .dxl-empty { padding: 3rem var(--dx-gutter, 4%); color: var(--dx-text-2, #a3a3ab); font-size: 1.05rem; }
 
   body.dx-watched-dim:is([data-dx-route="discover"], [data-dx-route="search"], [data-dx-route="board"]) #app [data-dx-watched] { opacity: .38; transition: opacity .2s ease; }
@@ -10041,8 +10263,14 @@
       this.schedule();
     },
 
+    // Storage full: the per-title caches make room first (a browser has no disk copy, so the viewers
+    // and the parental PIN would be gone after a reload)
     saveLocal() {
-      try { localStorage.setItem(DATA_LOCAL, JSON.stringify(this.data)); } catch (_) { /* storage full: disk copy still saves */ }
+      const json = JSON.stringify(this.data);
+      try { localStorage.setItem(DATA_LOCAL, json); } catch (_) {
+        pruneCache(0);
+        try { localStorage.setItem(DATA_LOCAL, json); } catch (err) { log("viewers couldn't be saved on this device", err); }
+      }
     },
 
     schedule() {
@@ -10066,12 +10294,12 @@
   // device, so a title Mum watched on the TV landed in the first viewer's Continue Watching on the
   // computer. With two or more viewers, the viewers and what's theirs follow the account through
   // tools/profile-sync (way of working from Nathflix, by Lavagnou). The session key goes to that Worker
-  // only, which checks it with Stremio and never keeps it. The parental PIN stays on each device.
+  // only, which checks it with Stremio and never keeps it. The parental PIN goes too, as its hash.
   // ---------------------------------------------------------------------------
 
   // Hank's own sync server (tools/profile-sync); empty turns viewer sync off
   const SYNC_ENDPOINT = "https://hank-sync.keeganlabutte77.workers.dev/sync";
-  const SYNCED = /^(viewers|libraryOwners|kidsAllow|(homeLayout|hidden|cwDismissed|progress):[\w-]{1,40})$/;
+  const SYNCED = /^(viewers|libraryOwners|kidsAllow|parentPin|(homeLayout|hidden|cwDismissed|progress|folders):[\w-]{1,40})$/;
   const SYNC_MAX_VALUE = 100 * 1024;
 
   // Two copies of the same thing, from two devices. Nothing here touches the page or the store.
@@ -10133,6 +10361,24 @@
       return out;
     },
 
+    // Hidden titles or titles allowed for kids, changed on two devices at once: a title hidden on either
+    // stays hidden, and a title stays allowed only if both allow it
+    restrictions(key, mine, theirs) {
+      if (key === "kidsAllow") return theirs.filter((k) => mine.includes(k));
+      const out = [...theirs];
+      for (const x of mine) if (x && !out.some((y) => y && y.key === x.key)) out.push(x);
+      return out;
+    },
+
+    // Folders changed on two devices at once: the newer copy wins a folder both have, a folder only
+    // one has is kept (so a folder deleted on one device comes back, but a new one is never lost)
+    folders(mine, theirs, theirsNewer) {
+      const [newer, older] = theirsNewer ? [theirs, mine] : [mine, theirs];
+      const list = [...((newer && newer.list) || [])];
+      for (const f of (older && older.list) || []) if (f && !list.some((g) => g && g.id === f.id)) list.push(f);
+      return { list };
+    },
+
     // A viewer's places from two devices: the newest place per title wins
     progress(mine, theirs) {
       const out = { ...(theirs || {}) };
@@ -10179,8 +10425,21 @@
 
     changed(key) {
       if (!SYNCED.test(key) || !this.on()) return;
+      this.loadDirty();
       this.dirty.add(key);
+      this.keepDirty();
       this.schedule();
+    },
+
+    // What's still to send is kept on the device: a change made just before the app closed (or while
+    // offline) still goes out next time
+    loadDirty() {
+      if (this.dirtyLoaded) return;
+      this.dirtyLoaded = true;
+      try { for (const k of JSON.parse(this.local("dxbi.syncDirty") || "[]")) if (typeof k === "string" && SYNCED.test(k)) this.dirty.add(k); } catch (_) { /* unreadable: nothing waiting */ }
+    },
+    keepDirty() {
+      this.local("dxbi.syncDirty", this.dirty.size ? JSON.stringify([...this.dirty]) : null);
     },
 
     // 20 s after the last change, and never more than a minute after the first one
@@ -10207,6 +10466,7 @@
       if (Date.now() < this.retryAt && !keepalive) return;
       this.busy = true;
       this.lastTry = Date.now();
+      this.loadDirty();
       try {
         const previous = this.local("dxbi.syncAccount");
         if (previous && previous !== auth.id) {
@@ -10253,7 +10513,10 @@
         this.failures = 0;
         this.retryAt = 0;
         const received = Array.isArray(answer.entries) ? answer.entries : [];
-        this.merge(received);
+        // a PIN set here before this device first synced doesn't replace the account's
+        if (first && received.some((e) => e && e.k === "parentPin")) delete store.data.parentPin;
+        this.capTimes(Number(answer.now));
+        this.merge(received, new Set(entries.map((e) => e.k)));
         if (Number(answer.now)) this.local(sinceKey, String(answer.now));
         // this device's first sync with this account: what it already has goes up too
         if (first) {
@@ -10265,6 +10528,7 @@
       } finally {
         this.busy = false;
         this.firstDirty = 0;
+        this.keepDirty();
         if (this.dirty.size && !this.retryAt) this.schedule();
       }
     },
@@ -10296,7 +10560,15 @@
       return !same;
     },
 
-    merge(list) {
+    // A clock running fast stamps changes ahead of the server's, which keeps them at its own time:
+    // bring them back to it too, or this device would never take a later change from another one
+    capTimes(now) {
+      if (!(now > 0)) return;
+      for (const [k, entry] of Object.entries(store.data)) if (SYNCED.test(k) && entry.t > now) entry.t = now;
+    },
+
+    // [sent]: keys this device just sent, which lost to the copy that came back: both changed
+    merge(list, sent = new Set()) {
       if (!list.length) return;
       const changed = new Set();
       let aliases = {};
@@ -10319,6 +10591,11 @@
           if (!this.keep(key, e, before, syncMerge.latest(before, e.v))) continue;
         } else if (/^progress:/.test(key) && e.v && typeof e.v === "object") {
           if (!this.keep(key, e, before, syncMerge.progress(before, e.v))) continue;
+        } else if ((/^hidden:/.test(key) || key === "kidsAllow") && Array.isArray(e.v) && Array.isArray(before) && (sent.has(key) || this.dirty.has(key))) {
+          // both devices changed it: neither change is lost the unsafe way
+          if (!this.keep(key, e, before, syncMerge.restrictions(key, before, e.v))) continue;
+        } else if (/^folders:/.test(key) && e.v && Array.isArray(e.v.list) && before && Array.isArray(before.list) && (sent.has(key) || this.dirty.has(key))) {
+          if (!this.keep(key, e, before, syncMerge.folders(before, e.v, newer))) continue;
         } else {
           if (!newer) continue;
           store.put(key, { t: e.t, v: e.v });
@@ -10415,7 +10692,14 @@
     save(v) {
       store.set("viewers", v);
     },
+    // Sync takes two viewers with the same name for one person and merges them, so one device
+    // never has two (a rename to "Dad " next to "Dad" would lose one's progress and stats)
+    nameTaken(name, except) {
+      const n = name.trim().slice(0, 20).toLowerCase();
+      return this.list().list.some((x) => x.id !== except && String(x.name || "").trim().toLowerCase() === n);
+    },
     add(name) {
+      if (this.nameTaken(name)) return null;
       const v = this.list();
       const used = new Set(v.list.map((x) => x.colour));
       const colour = VIEWER_COLOURS.find((c) => !used.has(c)) || VIEWER_COLOURS[v.list.length % VIEWER_COLOURS.length];
@@ -10425,8 +10709,8 @@
       return viewer;
     },
     async remove(id, pin) {
-      // removing the kids profile you're on would leave it for someone else's
-      if (id === this.list().current && !(await this.kidsMayLeave("Removing this viewer needs the parental PIN.", pin))) return false;
+      // from a kids profile, removing any viewer needs the PIN (the phone calls this directly)
+      if (!(await this.kidsMayLeave("Removing this viewer needs the parental PIN.", pin))) return false;
       const v = this.list();
       if (v.list.length < 2) return false;
       viewerLibrary.forget(id);
@@ -10439,8 +10723,10 @@
     rename(id, name) {
       const v = this.list();
       const viewer = v.list.find((x) => x.id === id);
-      if (viewer && name.trim()) viewer.name = name.trim().slice(0, 20);
+      if (!viewer || !name.trim() || this.nameTaken(name, id)) return false;
+      viewer.name = name.trim().slice(0, 20);
       this.save(v);
+      return true;
     },
     // Leaving a kids profile needs the parental PIN, whichever screen asks (the phone passes the PIN it asked for)
     async kidsMayLeave(why, pin) {
@@ -10552,7 +10838,9 @@
       if (!viewerLibrary.shared(item._id)) return true;
       const r = this.get(item._id);
       if (!r) return false;
-      if (this.finished(r)) return true;
+      // finished: Stremio's own state moves on to the next episode, unless another viewer watched it
+      // since, when that state is their place (left out of this viewer's Continue Watching instead)
+      if (this.finished(r)) return !(Date.parse(item.state.lastWatched) > r.at + 60000);
       const was = item.state.video_id;
       item.state = { ...item.state, timeOffset: r.t, duration: r.d || item.state.duration, video_id: r.v, lastWatched: new Date(r.at).toISOString() };
       // the progress bar Stremio worked out, and links to the episode the other viewer is on
@@ -10978,7 +11266,7 @@
           }
         } else {
           const name = await this.ask("Rename viewer", viewer.name);
-          if (name) viewers.rename(id, name);
+          if (name && !viewers.rename(id, name)) await this.nameInUse(name);
         }
         this.render();
         return;
@@ -10993,7 +11281,7 @@
       }
       if (e.target.closest("[data-add]")) {
         const name = await this.ask("Add viewer", "");
-        if (name) viewers.add(name);
+        if (name && !viewers.add(name)) await this.nameInUse(name);
         this.render();
         return;
       }
@@ -11009,6 +11297,10 @@
       if (typeof prompt !== "function") return null;
       const answer = await prompt("dxbi-viewer", title, "Name (up to 20 characters)", value);
       return answer && answer.trim() ? answer.trim().slice(0, 20) : null;
+    },
+
+    nameInUse(name) {
+      return window.StremioEnhancedAPI?.showAlert?.("warning", "Name in use", `There's already a viewer called ${name}. Pick another name.`, ["OK"]);
     },
 
     close() {
@@ -11356,6 +11648,15 @@
       } else {
         row.querySelector(':scope > .dx-hide-btn[data-kind="kids"]')?.remove();
       }
+      // Remind me: shows in the library, whose episodes Hank follows (episodes.index)
+      if (t.type === "series" && episodes.index.has(t.id)) {
+        const on = reminders.has(t.id);
+        this.button(row, "remind", on ? "Reminding you" : "Remind me", on ? "Stop telling me about new episodes" : "Tell me when a new episode is out", () => {
+          reminders.toggle(t.id, dpage.logoName(box) || (episodes.index.get(t.id) || {}).name || "");
+        });
+      } else {
+        row.querySelector(':scope > .dx-hide-btn[data-kind="remind"]')?.remove();
+      }
       row.querySelectorAll(":scope > .dx-hide-btn").forEach((b) => dpage.native(b, row));
     },
 
@@ -11381,10 +11682,10 @@
         row.append(b);
       }
       b.dxAct = act;
-      const html = `${kind === "hide" ? ICONS.eyeOff : ICONS.people}<span>${esc(label)}</span>`;
+      const html = `${kind === "hide" ? ICONS.eyeOff : kind === "remind" ? ICONS.bell : ICONS.people}<span>${esc(label)}</span>`;
       if (b.innerHTML !== html) b.innerHTML = html;
       b.title = tip;
-      b.classList.toggle("is-on", /^(Hidden|Allowed)/.test(label));
+      b.classList.toggle("is-on", /^(Hidden|Allowed|Reminding)/.test(label));
     },
 
     toast(info) {
@@ -11405,7 +11706,17 @@
   // The parental PIN: set in Who's watching → Manage viewers. Asked for to leave a kids profile, to
   // manage viewers, and to open Settings or Addons from a kids profile. (Kept as a hash.)
   const parentPin = {
+    // The PIN is kept (and synced) as a slow hash, so trying every PIN against it takes a while.
+    // shortcut: a 4-8 digit PIN can't be made safe from someone who has the hash, only slower; the
+    // lockout below is the real guard, in the app
     async hash(pin) {
+      const enc = new TextEncoder();
+      const key = await crypto.subtle.importKey("raw", enc.encode(pin), "PBKDF2", false, ["deriveBits"]);
+      const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: enc.encode("hank-pin-v2"), iterations: 150000 }, key, 256);
+      return "p2:" + [...new Uint8Array(bits)].map((b) => b.toString(16).padStart(2, "0")).join("");
+    },
+    // (how PINs were kept before 3.0: still accepted, and saved the new way once it's given)
+    async legacyHash(pin) {
       const data = new TextEncoder().encode("dxbi-pin:" + pin);
       return [...new Uint8Array(await crypto.subtle.digest("SHA-256", data))].map((b) => b.toString(16).padStart(2, "0")).join("");
     },
@@ -11426,16 +11737,42 @@
       store.set("parentPin", await this.hash(clean));
       return true;
     },
+    // After 5 wrong PINs, a wait before the next try: 30 s, doubling each time, at most an hour.
+    // Kept in the store (not synced), so reloading the page doesn't reset it.
+    lockedFor(now = Date.now()) {
+      const f = store.get("parentPinFails", null);
+      if (!f || f.n < 5) return 0;
+      return Math.max(0, f.at + Math.min(3600000, 30000 * 2 ** (f.n - 5)) - now);
+    },
+
+    async verify(pin, saved) {
+      const clean = String(pin).replace(/\s/g, "");
+      const right = String(saved).startsWith("p2:") ? (await this.hash(clean)) === saved : (await this.legacyHash(clean)) === saved;
+      if (right) {
+        store.set("parentPinFails", null);
+        if (!String(saved).startsWith("p2:")) store.set("parentPin", await this.hash(clean));
+        return true;
+      }
+      const f = store.get("parentPinFails", null);
+      store.set("parentPinFails", { n: (f ? f.n : 0) + 1, at: Date.now() });
+      return false;
+    },
+
     // true when there's no PIN, or the right one is given
     async check(why, given) {
       const saved = store.get("parentPin", null);
       if (!saved) return true;
-      if (typeof given === "string") return (await this.hash(given.replace(/\s/g, ""))) === saved;
+      const wait = this.lockedFor();
+      if (wait) {
+        await window.StremioEnhancedAPI?.showAlert?.("warning", "Too many wrong PINs", `Try again in ${Math.ceil(wait / 60000)} min.`, ["OK"]);
+        return false;
+      }
+      if (typeof given === "string") return this.verify(given, saved);
       const prompt = window.StremioEnhancedAPI && window.StremioEnhancedAPI.showPrompt;
       if (typeof prompt !== "function") return false;
       const pin = await prompt("dxbi-viewer", "Parental PIN", why || "Enter the parental PIN.", "");
       if (pin == null) return false;
-      if ((await this.hash(String(pin).replace(/\s/g, ""))) === saved) return true;
+      if (await this.verify(pin, saved)) return true;
       await window.StremioEnhancedAPI.showAlert?.("warning", "Wrong PIN", "That isn't the parental PIN.", ["OK"]);
       return false;
     },
@@ -11454,7 +11791,10 @@
   const REPORT_ENDPOINT = "https://hank-reports.keeganlabutte77.workers.dev/report";
 
   function redact(text) {
-    return String(text == null ? "" : text)
+    let out = String(text == null ? "" : text);
+    // Debrid keys aren't all hex: the ones saved here are taken out wherever they turn up
+    try { for (const k of debridAccounts.keys()) out = out.split(k).join("[key]"); } catch (_) { /* not set up yet */ }
+    return out
       .replace(/\b(?:https?|wss?|stremio|magnet):\/\/[^\s"'<>)]*/gi, (u) => {
         try { return new URL(u.replace(/^stremio:/i, "https:")).host + "/…"; } catch (_) { return "[link]"; }
       })
@@ -11656,6 +11996,84 @@
     return h ? `${h}h ${String(m).padStart(2, "0")}m` : `${m}m`;
   }
 
+  // ---------------------------------------------------------------------------
+  // Scrobble hooks: what's playing, for trackers to follow (Trakt, AniList, MAL; none yet).
+  // dx.bi.scrobble.on(fn) gets { action: "start" | "pause" | "stop", type, metaId, videoId, progress }
+  // (progress 0–100). The web and desktop player report here; Hank's own players (TV, phone,
+  // iPhone) through dxbi-tv.js
+  // ---------------------------------------------------------------------------
+  const scrobble = {
+    listeners: new Set(),
+    video: null,
+    hash: null,
+    media: null,
+    started: false,
+    progress: 0,
+
+    on(fn) {
+      this.listeners.add(fn);
+      return () => this.listeners.delete(fn);
+    },
+
+    emit(action, media, progress) {
+      if (!media || !media.metaId) return;
+      const e = { action, type: media.type, metaId: media.metaId, videoId: media.videoId || null, progress: Math.round(Math.max(0, Math.min(100, progress || 0)) * 10) / 10 };
+      for (const fn of this.listeners) {
+        try { fn(e); } catch (err) { console.warn("[Hank] a scrobble listener failed", err); }
+      }
+    },
+
+    // Called on every sync. (Hank's own players hand the web player a silent copy: dxbi-tv.js reports those)
+    ensure() {
+      const video = !window.__dxbiTv && currentRoute() === "player" ? document.querySelector('[class*="player-container"] video') : null;
+      if (video === this.video && (!video || this.hash === location.hash)) return;
+      if (this.started) this.emit("stop", this.media, this.progress);
+      if (this.video) for (const t of ["playing", "pause", "ended", "timeupdate"]) this.video.removeEventListener(t, this.onEvent);
+      this.video = video;
+      this.hash = location.hash;
+      this.media = null;
+      this.started = false;
+      this.progress = 0;
+      if (!video) return;
+      for (const t of ["playing", "pause", "ended", "timeupdate"]) video.addEventListener(t, this.onEvent);
+      this.loadMedia(location.hash);
+    },
+
+    async loadMedia(hash) {
+      const { getState } = core();
+      for (let i = 0; i < 20 && getState && this.hash === hash && !this.media; i++) {
+        try {
+          const sel = (await getState("player"))?.selected;
+          const mp = sel?.metaRequest?.path;
+          if (mp && mp.id && this.hash === hash) this.media = { type: mp.type, metaId: mp.id, videoId: sel.streamRequest?.path?.id || null };
+        } catch (_) { /* not ready yet */ }
+        if (!this.media) await new Promise((r) => setTimeout(r, 500));
+      }
+      // it was already playing before Stremio said what it is
+      if (this.media && this.video && !this.video.paused) this.onEvent({ type: "playing" });
+    },
+
+    onEvent: (e) => {
+      const self = scrobble;
+      const v = self.video;
+      if (!v) return;
+      if (v.duration > 0) self.progress = (v.currentTime / v.duration) * 100;
+      if (e.type === "timeupdate" || !self.media) return;
+      if (e.type === "playing" && !self.started) {
+        self.started = true;
+        self.emit("start", self.media, self.progress);
+      } else if (e.type === "playing" && self.paused) {
+        self.emit("start", self.media, self.progress);
+      } else if (e.type === "pause" && self.started && !v.ended) {
+        self.emit("pause", self.media, self.progress);
+      } else if (e.type === "ended" && self.started) {
+        self.started = false;
+        self.emit("stop", self.media, 100);
+      }
+      self.paused = e.type === "pause";
+    },
+  };
+
   const stats = {
     data: null,
     video: null,
@@ -11851,6 +12269,1230 @@
     }
   }
 
+  // ---------------------------------------------------------------------------
+  // Anime tracking: an episode watched here (past 80%) moves your AniList and MyAnimeList
+  // progress on. Each viewer connects their own accounts, on this device only: the sign-in is kept
+  // in this browser and goes only to AniList, or to MyAnimeList through Hank's relay
+  // (tools/anime-relay: MyAnimeList's API doesn't answer web pages).
+  // ---------------------------------------------------------------------------
+  // Hank's own apps (public ids: every sign-in link shows them). Set up: tools/anime-relay/README.md
+  const ANILIST_CLIENT_ID = "58849";
+  const MAL_CLIENT_ID = "e9747e1686666378703e68d8fcedb343";
+  const ANIME_RELAY = "https://hank-anime.keeganlabutte77.workers.dev";
+  const ANIME_WATCHED_AT = 80; // percent, as Trakt counts a watch
+  const onTv = () => IN_TV && !window.__dxbiEngine; // (the phones have the TV's page too, under their own screens)
+
+  // A QR code (byte mode, error correction L, versions 1–4: up to 78 bytes, enough for a relay link),
+  // as an SVG path with one square per dark module. For the TV, where a link can't be clicked.
+  // Follows Nayuki's QR Code generator (MIT), cut down to single-block versions and mask 0.
+  function qrPath(text) {
+    const bytes = new TextEncoder().encode(text);
+    const DATA = [0, 19, 34, 55, 80], EC = [0, 7, 10, 15, 20];
+    const version = [1, 2, 3, 4].find((v) => bytes.length <= DATA[v] - 2);
+    if (!version) throw new Error("too long for a QR code");
+    const size = 17 + 4 * version;
+    // the data: mode, length, bytes, end mark, padding
+    const bits = [];
+    const put = (val, n) => { for (let i = n - 1; i >= 0; i--) bits.push((val >>> i) & 1); };
+    put(4, 4); put(bytes.length, 8); for (const b of bytes) put(b, 8);
+    put(0, Math.min(4, DATA[version] * 8 - bits.length));
+    put(0, (8 - (bits.length % 8)) % 8);
+    for (let pad = 0xec; bits.length < DATA[version] * 8; pad ^= 0xec ^ 0x11) put(pad, 8);
+    const data = Array.from({ length: DATA[version] }, (_, i) => bits.slice(i * 8, i * 8 + 8).reduce((a, b) => (a << 1) | b, 0));
+    // Reed–Solomon error correction over GF(256)
+    const mul = (x, y) => { let z = 0; for (let i = 7; i >= 0; i--) { z = (z << 1) ^ ((z >>> 7) * 0x11d); z ^= ((y >>> i) & 1) * x; } return z; };
+    const div = new Array(EC[version]).fill(0); div[EC[version] - 1] = 1;
+    for (let i = 0, root = 1; i < EC[version]; i++, root = mul(root, 2)) {
+      for (let j = 0; j < div.length; j++) { div[j] = mul(div[j], root); if (j + 1 < div.length) div[j] ^= div[j + 1]; }
+    }
+    const ec = new Array(EC[version]).fill(0);
+    for (const b of data) { const f = b ^ ec.shift(); ec.push(0); div.forEach((d, i) => { ec[i] ^= mul(d, f); }); }
+    const words = data.concat(ec);
+    // the fixed patterns
+    const dark = Array.from({ length: size }, () => new Array(size).fill(false));
+    const fixed = Array.from({ length: size }, () => new Array(size).fill(false));
+    const set = (x, y, on) => { dark[y][x] = on; fixed[y][x] = true; };
+    for (let i = 0; i < size; i++) { set(6, i, i % 2 === 0); set(i, 6, i % 2 === 0); }
+    for (const [cx, cy] of [[3, 3], [size - 4, 3], [3, size - 4]]) {
+      for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) {
+        const x = cx + dx, y = cy + dy, d = Math.max(Math.abs(dx), Math.abs(dy));
+        if (x >= 0 && x < size && y >= 0 && y < size) set(x, y, d !== 2 && d !== 4);
+      }
+    }
+    if (version > 1) for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) set(size - 7 + dx, size - 7 + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
+    // format: level L (01), mask 0, with its BCH check bits
+    let rem = 0b01000;
+    for (let i = 0; i < 10; i++) rem = (rem << 1) ^ ((rem >>> 9) * 0x537);
+    const format = ((0b01000 << 10) | rem) ^ 0x5412;
+    const fbit = (i) => ((format >>> i) & 1) === 1;
+    for (let i = 0; i <= 5; i++) set(8, i, fbit(i));
+    set(8, 7, fbit(6)); set(8, 8, fbit(7)); set(7, 8, fbit(8));
+    for (let i = 9; i < 15; i++) set(14 - i, 8, fbit(i));
+    for (let i = 0; i < 8; i++) set(size - 1 - i, 8, fbit(i));
+    for (let i = 8; i < 15; i++) set(8, size - 15 + i, fbit(i));
+    set(8, size - 8, true);
+    // the data, in two-column zigzags from the bottom right, with mask 0 ((x + y) even flips)
+    let n = 0;
+    for (let right = size - 1; right >= 1; right -= 2) {
+      if (right === 6) right = 5;
+      for (let v = 0; v < size; v++) for (let j = 0; j < 2; j++) {
+        const x = right - j, y = ((right + 1) & 2) === 0 ? size - 1 - v : v;
+        if (fixed[y][x]) continue;
+        const on = n < words.length * 8 && ((words[n >>> 3] >>> (7 - (n & 7))) & 1) === 1;
+        n++;
+        dark[y][x] = on !== ((x + y) % 2 === 0);
+      }
+    }
+    let d = "";
+    dark.forEach((row, y) => row.forEach((on, x) => { if (on) d += `M${x} ${y}h1v1h-1z`; }));
+    return { size, d };
+  }
+
+  // Which entry and episode a Stremio video is. Kitsu and MyAnimeList ids carry the episode number.
+  // shortcut: IMDb/TMDB shows only in season 1 (each later season is its own anime entry: needs AniList's sequel chain)
+  function animeEpisode(e) {
+    const [site, id] = String(e.metaId || "").split(":");
+    const parts = String(e.videoId || "").split(":");
+    if ((site === "kitsu" || site === "mal") && /^\d+$/.test(id || "")) {
+      const episode = e.type === "movie" ? 1 : parseInt(parts[2], 10);
+      return episode > 0 ? { site, id, episode } : null;
+    }
+    if (e.type === "movie") return { site: "other", episode: 1 };
+    const [season, episode] = parts.slice(-2).map((n) => parseInt(n, 10));
+    return parts.length >= 3 && season === 1 && episode > 0 ? { site: "other", episode } : null;
+  }
+
+  const animeSync = {
+    done: new Set(),
+    off: null,
+    el: null,
+    connecting: null, // { site, id, link, key, until } while a sign-in is on its way through the relay
+
+    key: () => `dxbi.anime:${viewers.current().id}`,
+    auth(key = this.key()) {
+      try { return JSON.parse(localStorage.getItem(key) || "{}") || {}; } catch (_) { return {}; }
+    },
+    save(a, key = this.key()) {
+      try { localStorage.setItem(key, JSON.stringify(a)); } catch (_) { /* private mode: not kept */ }
+    },
+
+    start() {
+      if (!this.off) this.off = scrobble.on((e) => this.onScrobble(e));
+    },
+    stop() {
+      if (this.off) this.off();
+      this.off = null;
+      this.close();
+    },
+
+    onScrobble(e) {
+      if (e.action !== "stop" || e.progress < ANIME_WATCHED_AT) return;
+      const a = this.auth();
+      if (!(a.anilist && !a.anilist.signedOut) && !(a.mal && !a.mal.signedOut)) return;
+      const k = `${viewers.current().id}|${e.metaId}|${e.videoId}`;
+      if (this.done.has(k)) return;
+      this.done.add(k);
+      this.update(e).catch((err) => console.warn("[Hank] anime tracking", err));
+    },
+
+    // The AniList and MyAnimeList ids, from what Hank already looks up for a title's page
+    async ids(e, ep) {
+      if (ep.site === "kitsu" || ep.site === "mal") {
+        const mal = ep.site === "mal" ? ep.id : await skip.malId(ep.id).catch(() => null);
+        return { mal: mal ? String(mal) : null, anilist: mal ? await reviews.anilistByMal(mal).catch(() => null) : null };
+      }
+      const t = { type: e.type, id: e.metaId, key: `${e.type}:${e.metaId}` };
+      const ids = { ...(await reviews.load(t)).ids };
+      // (the TV and the phones skip these lookups for a title's page)
+      if (!ids.mal && !ids.anilist) Object.assign(ids, await reviews.anilistFind(t).catch(() => null));
+      if (ids.mal && !ids.anilist) ids.anilist = await reviews.anilistByMal(ids.mal).catch(() => null);
+      return { mal: ids.mal || null, anilist: ids.anilist || null };
+    },
+
+    async update(e) {
+      const ep = animeEpisode(e);
+      if (!ep) return;
+      // (the viewer it started for: another may be picked while it runs)
+      const key = this.key();
+      const ids = await this.ids(e, ep);
+      const a = this.auth(key);
+      const did = [];
+      for (const [site, id, run] of [["anilist", ids.anilist, () => this.anilist(a, Number(ids.anilist), ep.episode)], ["mal", ids.mal, () => this.mal(a, Number(ids.mal), ep.episode)]]) {
+        if (!a[site] || a[site].signedOut || !id) continue;
+        try {
+          if (await run()) did.push(site === "anilist" ? "AniList" : "MyAnimeList");
+        } catch (err) {
+          if (err.signedOut) a[site].signedOut = true;
+          else console.warn(`[Hank] anime tracking: ${site}`, err);
+        }
+      }
+      // Saved onto what's stored now: an account disconnected (or reconnected) meanwhile stays as the viewer left it
+      const latest = this.auth(key);
+      for (const site of ["anilist", "mal"]) {
+        const same = latest[site] && a[site] && (site === "anilist" ? latest[site].token === a[site].token : latest[site].refresh === a[site].refresh || latest[site].refresh === a[site].was);
+        if (same) latest[site] = { ...a[site], was: undefined };
+      }
+      if (did.length) latest.last = { text: `Episode ${ep.episode} marked watched on ${did.join(" and ")}`, t: Date.now() };
+      this.save(latest, key);
+      this.render();
+    },
+
+    async anilistCall(token, query, variables) {
+      const r = await fetch("https://graphql.anilist.co", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ query, variables }),
+        signal: AbortSignal.timeout(10000),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (r.status === 401 || (j.errors || []).some((x) => x.status === 401)) throw Object.assign(new Error("signed out"), { signedOut: true });
+      if (!r.ok || j.errors) throw new Error(`AniList answered ${r.status}`);
+      return j.data;
+    },
+
+    // true: moved on. Never moves a list back, and leaves finished and rewatched entries alone
+    async anilist(a, id, episode) {
+      const d = await this.anilistCall(a.anilist.token, "query($id:Int){Media(id:$id){episodes mediaListEntry{progress status}}}", { id });
+      const media = d && d.Media;
+      if (!media) return false;
+      const entry = media.mediaListEntry;
+      if (entry && (entry.progress >= episode || entry.status === "COMPLETED")) return false;
+      // past its last episode: a season split into two entries (the next one's episode), not this one
+      if (media.episodes && episode > media.episodes) return false;
+      const status = media.episodes && episode >= media.episodes ? "COMPLETED" : entry && entry.status === "REPEATING" ? "REPEATING" : "CURRENT";
+      await this.anilistCall(a.anilist.token, "mutation($id:Int,$p:Int,$s:MediaListStatus){SaveMediaListEntry(mediaId:$id,progress:$p,status:$s){id}}", { id, p: episode, s: status });
+      return true;
+    },
+
+    async relay(path, { method = "GET", body, token } = {}) {
+      const r = await fetch(ANIME_RELAY + path, {
+        method,
+        headers: { ...(body ? { "Content-Type": "application/json" } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: body ? JSON.stringify(body) : undefined,
+        signal: AbortSignal.timeout(15000),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (r.status === 401) throw Object.assign(new Error("signed out"), { signedOut: true });
+      if (!r.ok) throw new Error(j.error || `The relay answered ${r.status}`);
+      return j;
+    },
+
+    // MyAnimeList's tokens last an hour: a new one from the refresh token when it's nearly up
+    // (was: the refresh token it replaced, so the save in update() knows it's the same sign-in)
+    async malToken(a) {
+      if (a.mal.until > Date.now() + 60000) return a.mal.access;
+      const t = await this.relay("/mal/token", { method: "POST", body: { refresh: a.mal.refresh } });
+      a.mal = { ...a.mal, access: t.access_token, refresh: t.refresh_token || a.mal.refresh, was: a.mal.refresh, until: Date.now() + (t.expires_in || 3600) * 1000 };
+      return a.mal.access;
+    },
+
+    async mal(a, id, episode) {
+      const token = await this.malToken(a);
+      const m = await this.relay(`/mal/api/anime/${id}`, { token });
+      const s = m.my_list_status || {};
+      if ((s.num_episodes_watched || 0) >= episode || s.status === "completed") return false;
+      const total = m.num_episodes || 0;
+      if (total && episode > total) return false; // (a season split into two entries, as on AniList)
+      await this.relay(`/mal/api/anime/${id}/my_list_status`, { method: "PATCH", token, body: { status: total && episode >= total ? "completed" : "watching", num_watched_episodes: episode } });
+      return true;
+    },
+
+    // --- signing in: Hank shows a relay link (a QR code on the TV), the viewer signs in on any phone
+    // or computer, and the relay hands the tokens back here. Nothing to paste.
+
+    // The link to open; the sign-in is picked up for the viewer chosen now, for 10 minutes
+    connect(site) {
+      const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+      const id = Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => chars[b % 64]).join("");
+      const c = { site, id, link: `${ANIME_RELAY}/${site === "anilist" ? "a" : "m"}/${id}`, key: this.key(), until: Date.now() + 10 * 60 * 1000 };
+      this.connecting = c;
+      this.wait(c);
+      this.render();
+      return c.link;
+    },
+
+    async wait(c) {
+      while (this.connecting === c && Date.now() < c.until) {
+        await new Promise((r) => setTimeout(r, 3000));
+        if (this.connecting !== c) return;
+        let t;
+        try { t = await this.relay(`/handoff/${c.id}`); } catch (_) { continue; } // not yet (or offline for a moment)
+        try {
+          await this.finish(c, t);
+          this.connecting = null;
+          this.render();
+        } catch (_) {
+          this.connecting = null;
+          this.render("That sign-in didn't work. Try connecting again.");
+        }
+        return;
+      }
+      if (this.connecting === c) { this.connecting = null; this.render("The sign-in ran out of time. Try connecting again."); }
+    },
+
+    async finish(c, t) {
+      let account;
+      if (c.site === "anilist") {
+        const d = await this.anilistCall(t.access_token, "query{Viewer{id name}}", {});
+        account = { token: t.access_token, name: d.Viewer.name };
+      } else {
+        const me = await this.relay("/mal/api/users/@me", { token: t.access_token });
+        account = { access: t.access_token, refresh: t.refresh_token, until: Date.now() + (t.expires_in || 3600) * 1000, name: me.name || "" };
+      }
+      const a = this.auth(c.key);
+      a[c.site] = account;
+      this.save(a, c.key);
+    },
+
+    // For the phones' own screens (and the panel): who is connected, AniList and MyAnimeList here,
+    // Trakt and Simkl in tracking. waiting: a sign-in on its way; code: what to type at link for it
+    state() {
+      const a = this.auth();
+      const t = tracking.auth();
+      const one = (id, name, ready, acc, c) => ({
+        id, name, ready, connected: !!acc && !acc.signedOut, signedOut: !!acc?.signedOut, account: acc?.name || "",
+        waiting: c?.site === id, code: (c?.site === id && c.code) || "", link: (c?.site === id && c.link) || "",
+      });
+      return {
+        viewer: viewers.current().name,
+        services: [
+          one("anilist", "AniList", !!ANILIST_CLIENT_ID, a.anilist, this.connecting),
+          one("mal", "MyAnimeList", !!MAL_CLIENT_ID, a.mal, this.connecting),
+          ...Object.entries(tracking.SITES).map(([id, name]) => one(id, name, tracking.ready(id), t[id], tracking.connecting)),
+        ],
+        last: [a.last, t.last].filter(Boolean).sort((x, y) => y.t - x.t).map((x) => x.text).join("\n"),
+      };
+    },
+
+    // The panel's and the phones' buttons, for any of the four
+    connectAny(site) {
+      this.cancel();
+      return tracking.SITES[site] ? tracking.connect(site) : this.connect(site === "mal" ? "mal" : "anilist");
+    },
+    cancel() {
+      this.connecting = null;
+      tracking.connecting = null;
+      this.render();
+    },
+    disconnectAny(site) {
+      if (tracking.SITES[site]) tracking.disconnect(site);
+      else this.disconnect(site === "mal" ? "mal" : "anilist");
+      this.render();
+    },
+
+    disconnect(site) {
+      const a = this.auth();
+      delete a[site];
+      this.save(a);
+      this.render();
+    },
+
+    // --- the panel (profile menu → Anime tracking)
+
+    open() {
+      ensureExtrasStyle();
+      this.close();
+      const el = document.createElement("div");
+      el.className = "dxe-modal";
+      for (const type of ["keydown", "keyup", "keypress"]) el.addEventListener(type, (e) => {
+        e.stopPropagation();
+        if (e.type === "keydown" && e.key === "Escape") this.close();
+      });
+      el.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-act]");
+        if (e.target === el || b?.dataset.act === "close") return this.close();
+        if (!b) return;
+        // (Trakt and Simkl show a code to type at their address: that link is in the panel to click)
+        if (b.dataset.act === "connect") { const link = this.connectAny(b.dataset.site); if (typeof link === "string" && !onTv()) window.open(link, "_blank", "noopener"); }
+        if (b.dataset.act === "disconnect") this.disconnectAny(b.dataset.site);
+        if (b.dataset.act === "cancel") this.cancel();
+        if (b.dataset.act === "import") el.querySelector("[data-import]")?.click();
+        if (b.dataset.act === "import-clear") importHistory.clear();
+      });
+      el.addEventListener("change", (e) => {
+        if (e.target.matches("[data-import]") && e.target.files.length) importHistory.files([...e.target.files]);
+      });
+      document.body.append(el);
+      this.el = el;
+      this.render();
+    },
+
+    close() {
+      this.el?.remove();
+      this.el = null;
+    },
+
+    render(error = "") {
+      if (!this.el) return;
+      const st = this.state();
+      const row = (x) => {
+        const status = !x.ready ? "Not set up in this version of Hank yet" : x.waiting ? "Waiting for the sign-in…" : x.signedOut ? "Signed out: connect again" : x.connected ? `Connected${x.account ? ` as ${esc(x.account)}` : ""}` : "Not connected";
+        const button = !x.ready || x.waiting ? "" : x.connected ? `<button class="dxe-btn" data-act="disconnect" data-site="${x.id}">Disconnect</button>` : `<button class="dxe-btn is-primary" data-act="connect" data-site="${x.id}">Connect</button>`;
+        return `<div class="dxe-anime-row"><b>${x.name}<small>${status}</small></b>${button}</div>`;
+      };
+      const w = st.services.find((x) => x.waiting);
+      const anime = this.connecting;
+      const link = w && (anime ? anime.link : w.link);
+      const qr = link && onTv() && qrPath(link);
+      const qrSvg = qr ? `<svg class="dxe-anime-qr" viewBox="-4 -4 ${qr.size + 8} ${qr.size + 8}" aria-hidden="true"><path d="${qr.d}"/></svg>` : "";
+      const asking = !w
+        ? error ? `<p class="dxe-anime-error" role="alert">${esc(error)}</p>` : ""
+        : `<div class="dxe-anime-code">${anime
+            ? qr
+              ? `<p>Scan this with your phone and sign in to ${w.name} there:</p>${qrSvg}<p class="dxe-anime-link">${esc(link)}</p>`
+              : `<p>Sign in to ${w.name} on the page that opened (or <a href="${esc(link)}" target="_blank" rel="noopener">open it again</a>). Hank picks it up by itself.</p>`
+            : !w.code
+              ? `<p>Asking ${w.name} for a code…</p>`
+              : `<p>On your phone or computer, go to ${qr ? `<b>${esc(link)}</b> (or scan this)` : `<a href="${esc(link)}" target="_blank" rel="noopener">${esc(link)}</a>`} and enter:</p><p class="dxe-track-code">${esc(w.code)}</p>${qrSvg}`}
+           <div class="dxe-anime-btns"><button class="dxe-btn" data-act="cancel">Cancel</button></div></div>`;
+      const sheet = this.el.querySelector(".dxe-sheet") || this.el.appendChild(Object.assign(document.createElement("div"), { className: "dxe-sheet" }));
+      sheet.setAttribute("role", "dialog");
+      sheet.setAttribute("aria-label", "Tracking");
+      sheet.innerHTML = `
+        <div class="dxe-head"><b>Tracking<small>For ${esc(st.viewer)}, on this device. What you watch past 80% is marked watched there, and what's watched there shows here when you open a title.</small></b><button class="dxe-btn" data-act="close">Close</button></div>
+        <div class="dxe-text">
+          ${st.services.map(row).join("")}
+          ${asking}
+          ${onTv() ? "" : `<div class="dxe-anime-row"><b>Import history<small>${esc(importHistory.summary())}</small></b>${importHistory.busy ? "" : `${importHistory.load().films.length || Object.keys(importHistory.load().shows).length ? `<button class="dxe-btn" data-act="import-clear">Forget</button>` : ""}<button class="dxe-btn" data-act="import">Choose files</button><input type="file" accept=".json,.csv" multiple hidden data-import>`}</div>`}
+          ${st.last ? `<p class="dxe-anime-last">${esc(st.last).replace(/\n/g, "<br>")}</p>` : ""}
+          <p class="dxe-anime-note">AniList and MyAnimeList: series from IMDb-based catalogs update for season 1 only, for now. Trakt and Simkl: titles from IMDb-based catalogs (Cinemeta and most others).</p>
+        </div>`;
+    },
+  };
+
+  // ---------------------------------------------------------------------------
+  // Trakt and Simkl: what's watched in Hank is scrobbled there (started, paused, finished past 80%),
+  // and opening a title marks the episodes watched there as watched here. Both sign in with a code
+  // typed on any phone or computer, so a TV needs no keyboard; neither needs a client secret.
+  // ---------------------------------------------------------------------------
+
+  const TRAKT_CLIENT_ID = "hDP6AvJK840B8SHopQ4fGBV-4MFaojeuGrH8-6S2pZo"; // app.trakt.tv → Settings → Your API apps (redirect URI urn:ietf:wg:oauth:2.0:oob)
+  const SIMKL_CLIENT_ID = "b7a15150b856388f3e9ea38a42758ebe92801cf7766c609ff1dfce4620c3052c"; // simkl.com → Settings → Developer → New app
+  const TRAKT_AUTH = "https://auth.trakt.tv";
+  const TRAKT_API = "https://api.trakt.tv";
+  const SIMKL_API = "https://api.simkl.com";
+
+  // What Trakt and Simkl call a Stremio video: by IMDb or TMDB id, an episode by its season and number
+  function trackedItem(e) {
+    const tmdb = /^tmdb:(\d+)$/.exec(e.metaId || "");
+    const ids = /^tt\d+$/.test(e.metaId || "") ? { imdb: e.metaId } : tmdb ? { tmdb: Number(tmdb[1]) } : null;
+    if (!ids) return null;
+    if (e.type === "movie") return { movie: { ids } };
+    const parts = String(e.videoId || "").split(":");
+    const [season, number] = parts.slice(-2).map((n) => parseInt(n, 10));
+    return parts.length >= 3 && season >= 0 && number > 0 ? { show: { ids }, episode: { season, number } } : null;
+  }
+
+  const tracking = {
+    SITES: { trakt: "Trakt", simkl: "Simkl" },
+    off: null,
+    connecting: null, // { site, code, link, key } while a sign-in code is shown
+    refreshing: new Map(),
+    pulled: new Set(),
+    films: new Map(), // viewer key → { at, ids }: Trakt's watched films, asked once in a while
+
+    key: () => `dxbi.tracking:${viewers.current().id}`,
+    auth(key = this.key()) {
+      try { return JSON.parse(localStorage.getItem(key) || "{}") || {}; } catch (_) { return {}; }
+    },
+    save(a, key = this.key()) {
+      try { localStorage.setItem(key, JSON.stringify(a)); } catch (_) { /* private mode: not kept */ }
+    },
+    ready: (site) => !!(site === "trakt" ? TRAKT_CLIENT_ID : SIMKL_CLIENT_ID),
+    sites(a) {
+      return Object.keys(this.SITES).filter((s) => this.ready(s) && a[s] && !a[s].signedOut);
+    },
+
+    start() {
+      if (!this.off) this.off = scrobble.on((e) => this.onScrobble(e));
+    },
+    stop() {
+      if (this.off) this.off();
+      this.off = null;
+    },
+
+    // --- calls
+
+    async send(url, { method = "GET", body, form, headers = {} } = {}) {
+      const r = await fetch(url, {
+        method,
+        headers: { ...(form ? { "Content-Type": "application/x-www-form-urlencoded" } : body ? { "Content-Type": "application/json" } : {}), ...headers },
+        body: form ? new URLSearchParams(form) : body ? JSON.stringify(body) : undefined,
+        signal: AbortSignal.timeout(15000),
+      });
+      const j = await r.json().catch(() => null);
+      if (!r.ok) throw Object.assign(new Error(`${url.split("?")[0]} answered ${r.status}`), { status: r.status, body: j, signedOut: r.status === 401 });
+      return j;
+    },
+
+    api(site, token, path, opts = {}) {
+      if (site === "trakt") {
+        return this.send(TRAKT_API + path, { ...opts, headers: { "trakt-api-version": "2", "trakt-api-key": TRAKT_CLIENT_ID, Authorization: `Bearer ${token}` } });
+      }
+      const q = `client_id=${encodeURIComponent(SIMKL_CLIENT_ID)}&app-name=hank&app-version=${encodeURIComponent(PLUGIN_VERSION)}`;
+      return this.send(`${SIMKL_API}${path}${path.includes("?") ? "&" : "?"}${q}`, { ...opts, headers: { Authorization: `Bearer ${token}` } });
+    },
+
+    // A call as the viewer signed in on key, with a fresh token when the old one is nearly up
+    async call(site, key, path, opts) {
+      try {
+        return await this.api(site, await this.token(site, key), path, opts);
+      } catch (err) {
+        if (err.signedOut) this.signedOut(site, key);
+        throw err;
+      }
+    },
+
+    async token(site, key) {
+      const acc = this.auth(key)[site];
+      if (!acc || acc.signedOut) throw Object.assign(new Error("signed out"), { signedOut: true });
+      if (!acc.until || acc.until > Date.now() + 3600 * 1000) return acc.access;
+      // One refresh at a time: a refresh token works once, so a second one would sign the viewer out
+      const k = `${key}|${site}`;
+      if (!this.refreshing.has(k)) this.refreshing.set(k, this.refresh(site, key, acc).finally(() => this.refreshing.delete(k)));
+      return this.refreshing.get(k);
+    },
+
+    async refresh(site, key, acc) {
+      let t;
+      try {
+        t = site === "trakt"
+          ? await this.send(`${TRAKT_AUTH}/oauth/token`, { method: "POST", body: { refresh_token: acc.refresh, client_id: TRAKT_CLIENT_ID, redirect_uri: "urn:ietf:wg:oauth:2.0:oob", grant_type: "refresh_token" } })
+          : await this.send(`${SIMKL_API}/oauth2/token`, { method: "POST", form: { grant_type: "refresh_token", refresh_token: acc.refresh, client_id: SIMKL_CLIENT_ID } });
+      } catch (err) {
+        if (err.status === 400 || err.status === 401) err.signedOut = true; // the refresh token was turned down
+        throw err;
+      }
+      const a = this.auth(key);
+      if (a[site]?.refresh !== acc.refresh) return a[site]?.access; // disconnected, or signed in again, meanwhile
+      a[site] = { ...a[site], access: t.access_token, refresh: t.refresh_token || acc.refresh, until: t.expires_in ? Date.now() + t.expires_in * 1000 : 0 };
+      this.save(a, key);
+      return t.access_token;
+    },
+
+    signedOut(site, key) {
+      const a = this.auth(key);
+      if (!a[site]) return;
+      a[site].signedOut = true;
+      this.save(a, key);
+      animeSync.render();
+    },
+
+    // --- scrobbling
+
+    onScrobble(e) {
+      const item = trackedItem(e);
+      const key = this.key();
+      const sites = item ? this.sites(this.auth(key)) : [];
+      if (!sites.length || (e.action === "stop" && e.progress < 1)) return; // (under 1%: both turn it down)
+      Promise.all(sites.map((site) => this.call(site, key, `/scrobble/${e.action}`, { method: "POST", body: { ...item, progress: e.progress } })
+        .then((r) => (r && r.action === "scrobble" ? this.SITES[site] : null))
+        .catch((err) => { if (err.status !== 409) console.warn("[Hank] scrobble", site, err.message); return null; })))
+        .then((done) => {
+          done = done.filter(Boolean);
+          if (!done.length) return;
+          const a = this.auth(key);
+          a.last = { text: `${item.episode ? `S${item.episode.season} E${item.episode.number}` : "Film"} marked watched on ${done.join(" and ")}`, t: Date.now() };
+          this.save(a, key);
+          animeSync.render();
+        });
+    },
+
+    // --- watched elsewhere → watched here (on opening a title)
+
+    async ensure() {
+      const key = this.key();
+      // shortcut: IMDb ids only (Trakt's addresses take no TMDB id), the ones Cinemeta and most catalogs use
+      const id = decodeURIComponent(String(location.hash).split("?")[0].split("/")[3] || "");
+      const k = `${key}|${id}`;
+      if (!/^tt\d+$/.test(id) || this.pulled.has(k)) return;
+      const sites = this.sites(this.auth(key));
+      const imported = importHistory.seen(id);
+      if (!sites.length && !imported) return;
+      const state = await core().getState?.("meta_details").catch(() => null);
+      const content = state && state.metaItem && state.metaItem.content;
+      const meta = content && content.type === "Ready" && content.content;
+      if (!meta || meta.id !== id || this.pulled.has(k)) return; // (not loaded yet: the next pass looks again)
+      this.pulled.add(k);
+      const seen = imported || { film: false, episodes: new Set() };
+      await Promise.all(sites.map((site) => this.watchedOn(site, key, meta, seen).catch((err) => console.warn("[Hank] watched on", site, err.message))));
+      await this.mark(meta.id, seen);
+    },
+
+    async watchedOn(site, key, meta, seen) {
+      if (site === "trakt" && meta.type === "movie") {
+        let films = this.films.get(key);
+        if (!films || Date.now() - films.at > 10 * 60 * 1000) {
+          const list = await this.call(site, key, "/sync/watched/movies");
+          films = { at: Date.now(), ids: new Set((list || []).map((x) => x.movie && x.movie.ids && x.movie.ids.imdb).filter(Boolean)) };
+          this.films.set(key, films);
+        }
+        if (films.ids.has(meta.id)) seen.film = true;
+        return;
+      }
+      let seasons;
+      if (site === "trakt") {
+        seasons = ((await this.call(site, key, `/shows/${meta.id}/progress/watched?specials=false`)) || {}).seasons || [];
+        for (const s of seasons) for (const e of s.episodes || []) if (e.completed) seen.episodes.add(`${s.number}:${e.number}`);
+      } else {
+        const r = ((await this.call(site, key, `/sync/watched${meta.type === "movie" ? "" : "?extended=episodes"}`, { method: "POST", body: [{ ids: { imdb: meta.id } }] })) || [])[0] || {};
+        if (meta.type === "movie" && (r.result === true || r.list === "completed")) seen.film = true;
+        for (const s of r.seasons || []) for (const e of s.episodes || []) if (e.watched) seen.episodes.add(`${s.number}:${e.number}`);
+      }
+    },
+
+    // Only ever adds: a title unwatched elsewhere stays as it is here
+    async mark(id, seen) {
+      const { getState, dispatch } = core();
+      const state = getState && await getState("meta_details").catch(() => null);
+      const content = state && state.metaItem && state.metaItem.content;
+      const meta = content && content.type === "Ready" && content.content;
+      if (!dispatch || !meta || meta.id !== id) return; // the viewer moved on
+      const num = (v, i) => (v[i === 0 ? "season" : "episode"] ?? parseInt((/:(\d+):(\d+)$/.exec(v.id || "") || [])[i + 1], 10));
+      const todo = (meta.videos || []).filter((v) => !v.watched && seen.episodes.has(`${num(v, 0)}:${num(v, 1)}`));
+      for (const v of todo) await dispatch({ action: "MetaDetails", args: { action: "MarkVideoAsWatched", args: [v, true] } }, "meta_details");
+      const lib = state.libraryItem && state.libraryItem.state;
+      const film = meta.type === "movie" && seen.film && !(lib && (lib.flaggedWatched || lib.timesWatched > 0));
+      if (film) await dispatch({ action: "MetaDetails", args: { action: "MarkAsWatched", args: true } }, "meta_details");
+      if (todo.length || film) log("tracking", `marked ${film ? "the film" : `${todo.length} episodes`} watched, as on Trakt/Simkl`);
+    },
+
+    // --- signing in: a code to type at the site's address, on any phone or computer
+
+    async connect(site) {
+      const key = this.key();
+      const c = { site, key, code: "", link: "" };
+      this.connecting = c;
+      animeSync.render();
+      try {
+        const d = site === "trakt"
+          ? await this.send(`${TRAKT_AUTH}/oauth/device/code`, { method: "POST", body: { client_id: TRAKT_CLIENT_ID } })
+          : await this.send(`${SIMKL_API}/oauth2/device`, { method: "POST", form: { client_id: SIMKL_CLIENT_ID, scope: "media:read media:write" } });
+        if (this.connecting !== c) return "";
+        Object.assign(c, { code: d.user_code, link: d.verification_url || d.verification_uri, device: d.device_code, every: (d.interval || 5) * 1000, until: Date.now() + (d.expires_in || 600) * 1000 });
+        animeSync.render();
+        this.wait(c);
+        return c.link;
+      } catch (err) {
+        if (this.connecting === c) this.connecting = null;
+        animeSync.render(`${this.SITES[site]} didn't answer. Try again in a moment.`);
+        return "";
+      }
+    },
+
+    async wait(c) {
+      while (this.connecting === c && Date.now() < c.until) {
+        await new Promise((r) => setTimeout(r, c.every));
+        if (this.connecting !== c) return;
+        let t;
+        try {
+          t = c.site === "trakt"
+            ? await this.send(`${TRAKT_AUTH}/oauth/device/token`, { method: "POST", body: { code: c.device, client_id: TRAKT_CLIENT_ID } })
+            : await this.send(`${SIMKL_API}/oauth2/token`, { method: "POST", form: { grant_type: "urn:ietf:params:oauth:grant-type:device_code", client_id: SIMKL_CLIENT_ID, device_code: c.device } });
+        } catch (err) {
+          const why = err.body && err.body.error;
+          if (err.status === 429 || why === "slow_down") c.every += 5000;
+          // (Trakt: 400 while waiting. Simkl: 400 authorization_pending. Anything else ends it)
+          if (err.status === 429 || why === "slow_down" || why === "authorization_pending" || (c.site === "trakt" && err.status === 400) || !err.status) continue;
+          break;
+        }
+        if (this.connecting !== c) return;
+        try {
+          const me = await this.api(c.site, t.access_token, "/users/settings");
+          const a = this.auth(c.key);
+          a[c.site] = { access: t.access_token, refresh: t.refresh_token || "", until: t.expires_in ? Date.now() + t.expires_in * 1000 : 0, name: (me && me.user && (me.user.username || me.user.name)) || "" };
+          this.save(a, c.key);
+          this.connecting = null;
+          animeSync.render();
+        } catch (_) { break; }
+        return;
+      }
+      if (this.connecting === c) { this.connecting = null; animeSync.render("The sign-in didn't go through, or ran out of time. Try connecting again."); }
+    },
+
+    disconnect(site) {
+      const a = this.auth();
+      delete a[site];
+      this.save(a);
+    },
+  };
+
+  // ---------------------------------------------------------------------------
+  // Import history: a Trakt or Simkl export, or a Letterboxd CSV, kept per viewer on this device.
+  // Like Trakt and Simkl in tracking, it only adds: opening a title marks what was imported as watched.
+  // ---------------------------------------------------------------------------
+
+  // RFC 4180 rows: quoted fields may hold commas, quotes ("") and line breaks
+  function csvRows(text) {
+    const rows = [];
+    let row = [], field = "", quoted = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (quoted) {
+        if (c === '"' && text[i + 1] === '"') { field += '"'; i++; }
+        else if (c === '"') quoted = false;
+        else field += c;
+      } else if (c === '"') quoted = true;
+      else if (c === ",") { row.push(field); field = ""; }
+      else if (c === "\n" || c === "\r") {
+        if (c === "\r" && text[i + 1] === "\n") i++;
+        row.push(field); field = "";
+        if (row.some((x) => x !== "")) rows.push(row);
+        row = [];
+      } else field += c;
+    }
+    row.push(field);
+    if (row.some((x) => x !== "")) rows.push(row);
+    return rows;
+  }
+
+  // What a file says was watched: { films: [imdb], shows: { imdb: ["season:episode"] }, lookup: [{ name, year }], skipped }
+  function parseHistory(text, fileName = "") {
+    const out = { films: [], shows: {}, lookup: [], skipped: 0 };
+    const imdb = (ids) => (ids && /^tt\d+$/.test(ids.imdb || "") ? ids.imdb : "");
+    const episode = (id, s, e) => {
+      s = Number(s); e = Number(e);
+      if (!id || !(s >= 0) || !(e > 0)) return false;
+      (out.shows[id] = out.shows[id] || []).push(`${s}:${e}`);
+      return true;
+    };
+    text = String(text).replace(/^﻿/, "").trim();
+    if (/^[[{]/.test(text)) {
+      const j = JSON.parse(text);
+      // Trakt: watched-movies, watched-shows or watched-history (*.json in its export); Simkl: { movies, shows, anime }
+      const list = Array.isArray(j) ? j : [...(j.movies || []), ...(j.shows || []), ...(j.anime || [])];
+      for (const x of list) {
+        if (!x || typeof x !== "object") { out.skipped++; continue; }
+        // (a watchlist or ratings file has the same titles but none of these: nothing in it is marked)
+        const watched = x.status ? x.status === "completed" || x.status === "watching" : !!(x.plays || x.watched_at || x.last_watched_at);
+        if (x.episode && x.show) {
+          if (!(x.watched_at && episode(imdb(x.show.ids), x.episode.season, x.episode.number))) out.skipped++;
+        } else if (x.movie) {
+          const id = imdb(x.movie.ids);
+          if (id && watched && (!x.status || x.status === "completed")) out.films.push(id); else out.skipped++;
+        } else if (x.show && Array.isArray(x.seasons)) {
+          const id = imdb(x.show.ids);
+          let n = 0;
+          for (const s of x.seasons) for (const e of s.episodes || []) if (e.plays !== 0 && e.watched !== false && episode(id, s.number, e.number)) n++;
+          if (!n) out.skipped++;
+        } else out.skipped++;
+      }
+      return out;
+    }
+    const [head = [], ...rows] = csvRows(text);
+    const col = (name) => head.findIndex((h) => h.trim().toLowerCase() === name);
+    const [name, year, uri, id, type] = ["name", "year", "letterboxd uri", "imdb", "type"].map(col);
+    if (id >= 0) {
+      // Simkl's CSV (and any list with an IMDb column): films only, as it has no episodes
+      for (const r of rows) {
+        // (a short row, like a trailing one with a space, has no such column: skipped, not a failed import)
+        const t = type >= 0 ? String(r[type] || "").toLowerCase() : "movie";
+        const imdb = String(r[id] || "").trim();
+        if (/^tt\d+$/.test(imdb) && /movie|film/.test(t)) out.films.push(imdb); else out.skipped++;
+      }
+    } else if (name >= 0 && year >= 0 && uri >= 0) {
+      // Letterboxd: watched.csv, diary.csv, ratings.csv. watchlist.csv has the same columns, so its name says.
+      if (/watchlist/i.test(fileName)) throw new Error("That's a watchlist, not what you've watched");
+      const seen = new Set();
+      for (const r of rows) {
+        const k = `${r[name]}|${r[year]}`;
+        if (!r[name] || seen.has(k)) continue;
+        seen.add(k);
+        out.lookup.push({ name: r[name], year: parseInt(r[year], 10) || 0 });
+      }
+    } else throw new Error("Hank doesn't know this file. Pick a Trakt or Simkl export, or a Letterboxd CSV.");
+    return out;
+  }
+
+  const importHistory = {
+    busy: "",
+    note: "",
+
+    key: () => `dxbi.imported:${viewers.current().id}`,
+    load(key = this.key()) {
+      try { return JSON.parse(localStorage.getItem(key) || "null") || { films: [], shows: {} }; } catch (_) { return { films: [], shows: {} }; }
+    },
+    save(h, key = this.key()) {
+      try { localStorage.setItem(key, JSON.stringify(h)); return true; } catch (_) { return false; }
+    },
+
+    // What was imported for this title, in the shape tracking.mark takes; null if nothing
+    seen(id) {
+      const h = this.load();
+      const film = h.films.includes(id);
+      const eps = h.shows[id];
+      return film || eps ? { film, episodes: new Set(eps || []) } : null;
+    },
+
+    summary() {
+      if (this.busy) return this.busy;
+      const h = this.load();
+      const eps = Object.values(h.shows).reduce((n, x) => n + x.length, 0);
+      const has = h.films.length || eps;
+      return this.note || (has
+        ? `${h.films.length} films and ${eps} episodes imported. Each shows as watched when you open it.`
+        : "From a Trakt or Simkl export, or Letterboxd's watched.csv or diary.csv");
+    },
+
+    // Letterboxd has no IMDb ids: find each film on Cinemeta by its name and year
+    async find(f) {
+      const norm = (s) => String(s || "").toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/&/g, "and").replace(/[^a-z0-9]+/g, "");
+      const r = await fetch(`https://v3-cinemeta.strem.io/catalog/movie/top/search=${encodeURIComponent(f.name)}.json`, { signal: AbortSignal.timeout(10000) });
+      const metas = ((r.ok && await r.json()) || {}).metas || [];
+      const named = metas.filter((m) => /^tt\d+$/.test(m.id || "") && norm(m.name) === norm(f.name));
+      const year = (m) => parseInt(m.releaseInfo || m.year, 10) || 0;
+      // (the two sometimes put a film a year apart)
+      const hit = named.find((m) => year(m) === f.year) || (f.year ? named.find((m) => Math.abs(year(m) - f.year) === 1) : named[0]);
+      return hit ? hit.id : "";
+    },
+
+    async files(list) {
+      const key = this.key();
+      const add = { films: [], shows: {}, skipped: 0, missed: 0 };
+      try {
+        for (const file of list) {
+          if (file.size > 20 * 1024 * 1024) throw new Error(`${file.name} is too big to import`);
+          let p;
+          try { p = parseHistory(await file.text(), file.name); } catch (err) { throw new Error(err instanceof SyntaxError ? `${file.name} isn't a whole export` : err.message); }
+          add.films.push(...p.films);
+          for (const [id, eps] of Object.entries(p.shows)) (add.shows[id] = add.shows[id] || []).push(...eps);
+          add.skipped += p.skipped;
+          let done = 0;
+          const queue = p.lookup.slice();
+          const one = async () => {
+            for (let f; (f = queue.shift());) {
+              const id = await this.find(f).catch(() => "");
+              if (id) add.films.push(id); else add.missed++;
+              this.busy = `Finding your Letterboxd films… ${++done} of ${p.lookup.length}`;
+              animeSync.render();
+            }
+          };
+          await Promise.all([one(), one(), one(), one()]);
+        }
+        const h = this.load(key);
+        const before = h.films.length + Object.values(h.shows).reduce((n, x) => n + x.length, 0);
+        h.films = [...new Set([...h.films, ...add.films])];
+        for (const [id, eps] of Object.entries(add.shows)) h.shows[id] = [...new Set([...(h.shows[id] || []), ...eps])];
+        const after = h.films.length + Object.values(h.shows).reduce((n, x) => n + x.length, 0);
+        if (!this.save(h, key)) throw new Error("There's no room left on this device to keep it");
+        tracking.pulled.clear(); // titles opened already look again
+        const left = add.skipped + add.missed;
+        this.note = `Added ${after - before} new.${left ? ` ${left} couldn't be matched${add.missed ? " on Cinemeta" : ""}.` : ""} Each shows as watched when you open it.`;
+      } catch (err) {
+        this.note = err.message || "That file couldn't be read";
+      }
+      this.busy = "";
+      animeSync.render();
+    },
+
+    clear() {
+      try { localStorage.removeItem(this.key()); } catch (_) { /* nothing kept */ }
+      this.note = "";
+      animeSync.render();
+    },
+  };
+
+  // ---------------------------------------------------------------------------
+  // Debrid accounts: optional keys for Real-Debrid, TorBox, AllDebrid and Premiumize. Kept on this
+  // device only (never synced, scrubbed from reports), and sent only to their own provider's API.
+  // ---------------------------------------------------------------------------
+
+  const DEBRID_ACCOUNTS = {
+    realdebrid: {
+      name: "Real-Debrid", page: "https://real-debrid.com/apitoken",
+      // (it sends no CORS headers: only the desktop app, whose page skips that check, can read its answers)
+      appOnly: true,
+      check: (key) => ({ url: "https://api.real-debrid.com/rest/1.0/user", init: { headers: { Authorization: `Bearer ${key}` } } }),
+      read: (j) => ({ ok: !!(j && j.username), name: j && j.username, until: j && j.expiration ? Date.parse(j.expiration) : 0 }),
+    },
+    torbox: {
+      name: "TorBox", page: "https://torbox.app/settings",
+      appOnly: true, // (as Real-Debrid: no CORS for other sites)
+      check: (key) => ({ url: "https://api.torbox.app/v1/api/user/me", init: { headers: { Authorization: `Bearer ${key}` } } }),
+      read: (j) => ({ ok: !!(j && j.success && j.data), name: j && j.data && j.data.email, until: j && j.data && j.data.premium_expires_at ? Date.parse(j.data.premium_expires_at) : 0 }),
+    },
+    alldebrid: {
+      name: "AllDebrid", page: "https://alldebrid.com/apikeys/",
+      check: (key) => ({ url: "https://api.alldebrid.com/v4/user?agent=hank", init: { headers: { Authorization: `Bearer ${key}` } } }),
+      read: (j) => {
+        const u = j && j.status === "success" && j.data && j.data.user;
+        return { ok: !!u, name: u && u.username, until: u && u.premiumUntil ? u.premiumUntil * 1000 : 0 };
+      },
+    },
+    premiumize: {
+      name: "Premiumize", page: "https://www.premiumize.me/account",
+      // (the key in the body, not the address, so it isn't in any log of addresses)
+      check: (key) => ({ url: "https://www.premiumize.me/api/account/info", init: { method: "POST", body: new URLSearchParams({ apikey: key }) } }),
+      read: (j) => ({ ok: !!(j && j.status === "success"), name: j && j.customer_id ? `Customer ${j.customer_id}` : "", until: j && j.premium_until ? j.premium_until * 1000 : 0 }),
+    },
+  };
+
+  const debridAccounts = {
+    KEY: "dxbi.debrid",
+    el: null,
+    busy: "",
+    notes: {},
+
+    all() {
+      try { return JSON.parse(localStorage.getItem(this.KEY) || "{}") || {}; } catch (_) { return {}; }
+    },
+    save(a) {
+      try { localStorage.setItem(this.KEY, JSON.stringify(a)); return true; } catch (_) { return false; }
+    },
+    // For other parts of Hank: the key for a provider, or "" (never shown, logged or sent elsewhere)
+    key(id) {
+      const acc = this.all()[id];
+      return (acc && acc.key) || "";
+    },
+    keys() {
+      return Object.values(this.all()).map((x) => x && x.key).filter(Boolean);
+    },
+    usable: (id) => !DEBRID_ACCOUNTS[id].appOnly || !!API || IN_APP,
+
+    // Asks the provider who the key belongs to. { ok, name, until } or throws when it didn't answer.
+    async check(id, key) {
+      const p = DEBRID_ACCOUNTS[id];
+      const { url, init } = p.check(key);
+      const r = await fetch(url, { ...init, signal: AbortSignal.timeout(15000) });
+      const j = await r.json().catch(() => null);
+      if (r.status >= 500) throw new Error(`${p.name} answered ${r.status}`);
+      return p.read(j);
+    },
+
+    async add(id, raw) {
+      const p = DEBRID_ACCOUNTS[id];
+      const key = String(raw || "").trim();
+      if (!p) return;
+      if (!/^[A-Za-z0-9_-]{8,128}$/.test(key)) { this.notes[id] = "That doesn't look like a key: copy it again from the page linked here."; return this.render(); }
+      this.busy = id;
+      this.render();
+      try {
+        const who = await this.check(id, key);
+        if (!who.ok) this.notes[id] = `${p.name} didn't accept that key.`;
+        else {
+          const a = this.all();
+          a[id] = { key, name: String(who.name || "").slice(0, 80), until: who.until || 0, checked: Date.now() };
+          this.notes[id] = this.save(a) ? "" : "There's no room left on this device to keep it.";
+        }
+      } catch (_) {
+        this.notes[id] = `${p.name} didn't answer. Try again in a moment.`;
+      }
+      this.busy = "";
+      this.render();
+    },
+
+    remove(id) {
+      const a = this.all();
+      delete a[id];
+      this.save(a);
+      this.notes[id] = "";
+      this.render();
+    },
+
+    // Keeps the names and premium dates fresh, once a day; a key the provider turned down is noted
+    async refresh() {
+      const a = this.all();
+      for (const id of Object.keys(a)) {
+        if (!DEBRID_ACCOUNTS[id] || !this.usable(id) || Date.now() - (a[id].checked || 0) < 24 * 3600 * 1000) continue;
+        try {
+          const who = await this.check(id, a[id].key);
+          const now = this.all();
+          if (!now[id] || now[id].key !== a[id].key) continue;
+          now[id] = who.ok ? { ...now[id], name: String(who.name || now[id].name || "").slice(0, 80), until: who.until || 0, checked: Date.now(), refused: false } : { ...now[id], refused: true, checked: Date.now() };
+          this.save(now);
+        } catch (_) { /* next time */ }
+      }
+    },
+
+    status(id, acc, now = Date.now()) {
+      const p = DEBRID_ACCOUNTS[id];
+      if (!this.usable(id)) return "Works in the Hank desktop app for now";
+      if (this.busy === id) return `Checking with ${p.name}…`;
+      if (!acc) return "Not added";
+      if (acc.refused) return `${p.name} no longer accepts this key: add it again`;
+      const who = acc.name ? ` · ${acc.name}` : "";
+      if (!acc.until) return `Added${who}`;
+      if (acc.until < now) return `Premium has ended${who}`;
+      const days = Math.ceil((acc.until - now) / 86400000);
+      return `Premium for ${days} more day${days === 1 ? "" : "s"}${who}`;
+    },
+
+    open() {
+      ensureExtrasStyle();
+      this.close();
+      const el = document.createElement("div");
+      el.className = "dxe-modal";
+      for (const type of ["keydown", "keyup", "keypress"]) el.addEventListener(type, (e) => {
+        e.stopPropagation();
+        if (e.type === "keydown" && e.key === "Escape") this.close();
+        if (e.type === "keydown" && e.key === "Enter" && e.target.matches("input[data-debrid]")) this.add(e.target.dataset.debrid, e.target.value);
+      });
+      el.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-act]");
+        if (e.target === el || b?.dataset.act === "close") return this.close();
+        if (!b) return;
+        if (b.dataset.act === "debrid-add") this.add(b.dataset.site, el.querySelector(`input[data-debrid="${b.dataset.site}"]`)?.value);
+        if (b.dataset.act === "debrid-remove") this.remove(b.dataset.site);
+      });
+      document.body.append(el);
+      this.el = el;
+      this.render();
+      this.refresh().then(() => this.render());
+    },
+
+    close() {
+      this.el?.remove();
+      this.el = null;
+    },
+
+    render() {
+      if (!this.el) return;
+      const a = this.all();
+      const row = (id) => {
+        const p = DEBRID_ACCOUNTS[id];
+        const acc = a[id];
+        const note = this.notes[id] ? `<p class="dxe-anime-error" role="alert">${esc(this.notes[id])}</p>` : "";
+        const field = !this.usable(id) || this.busy === id ? "" : acc && !acc.refused
+          ? `<button class="dxe-btn" data-act="debrid-remove" data-site="${id}">Remove</button>`
+          : `<input class="dxe-input" type="password" autocomplete="off" spellcheck="false" data-debrid="${id}" aria-label="${p.name} API key" placeholder="API key"><button class="dxe-btn is-primary" data-act="debrid-add" data-site="${id}">Add</button>`;
+        const link = this.usable(id) && !acc ? ` · <a class="dxe-debrid-link" href="${p.page}" target="_blank" rel="noopener">Get your key</a>` : "";
+        return `<div class="dxe-anime-row"><b>${p.name}<small>${esc(this.status(id, acc))}${link}</small></b>${field}</div>${note}`;
+      };
+      const sheet = this.el.querySelector(".dxe-sheet") || this.el.appendChild(Object.assign(document.createElement("div"), { className: "dxe-sheet" }));
+      sheet.setAttribute("role", "dialog");
+      sheet.setAttribute("aria-label", "Debrid accounts");
+      sheet.innerHTML = `
+        <div class="dxe-head"><b>Debrid accounts<small>Optional. Keys stay on this device: they aren't synced, and each goes only to its own service.</small></b><button class="dxe-btn" data-act="close">Close</button></div>
+        <div class="dxe-text">
+          ${Object.keys(DEBRID_ACCOUNTS).map(row).join("")}
+          <p class="dxe-anime-note">Your addons (Torrentio and others) keep their own debrid settings. These are for Hank's own debrid features, starting with caching progress.</p>
+        </div>`;
+    },
+  };
+
+  // ---------------------------------------------------------------------------
+  // Caching progress: an uncached debrid release ("[RD download]") on a service whose key is in Debrid
+  // accounts says "Caching 42%", "Add to my debrid" or "Cached: play" instead of playing the addon's
+  // green "being downloaded" clip. Picking one that isn't ready adds it to the account here.
+  // ---------------------------------------------------------------------------
+
+  const DEBRID_TAGS = { RD: "realdebrid", TB: "torbox", AD: "alldebrid", PM: "premiumize" };
+  const magnetOf = (hash) => `magnet:?xt=urn:btih:${hash}`;
+  const cachePct = (x) => Math.max(0, Math.min(99, Math.floor(Number(x) || 0)));
+
+  // Each service's torrent list, as [{ hash, progress (0-100), ready, failed }], and how to add one.
+  // (failed: dead, errored or stalled there, so it will never be ready)
+  // Every call goes to the service's own API with its own key, in a header or the body.
+  const DEBRID_CACHE = {
+    realdebrid: {
+      list: (key) => ({ url: "https://api.real-debrid.com/rest/1.0/torrents?limit=100", init: { headers: { Authorization: `Bearer ${key}` } } }),
+      // (select: its id while Real-Debrid waits for the files to be chosen, which it does before starting)
+      read: (j) => (Array.isArray(j) ? j : []).map((t) => ({
+        hash: t.hash, progress: t.status === "downloaded" ? 100 : cachePct(t.progress), ready: t.status === "downloaded",
+        failed: ["error", "magnet_error", "virus", "dead"].includes(t.status), select: t.status === "waiting_files_selection" ? t.id : "",
+      })),
+      async add(key, hash, send) {
+        const t = await send("https://api.real-debrid.com/rest/1.0/torrents/addMagnet", { method: "POST", headers: { Authorization: `Bearer ${key}` }, body: new URLSearchParams({ magnet: magnetOf(hash) }) });
+        if (!t || !t.id) throw new Error("Real-Debrid didn't take it");
+      },
+      select: (key, id, send) => send(`https://api.real-debrid.com/rest/1.0/torrents/selectFiles/${encodeURIComponent(id)}`, { method: "POST", headers: { Authorization: `Bearer ${key}` }, body: new URLSearchParams({ files: "all" }) }),
+    },
+    torbox: {
+      list: (key) => ({ url: "https://api.torbox.app/v1/api/torrents/mylist?bypass_cache=true", init: { headers: { Authorization: `Bearer ${key}` } } }),
+      read: (j) => ((j && Array.isArray(j.data)) ? j.data : []).map((t) => {
+        const ready = !!(t.download_finished || t.download_present);
+        return { hash: t.hash, progress: ready ? 100 : cachePct((t.progress || 0) * 100), ready, failed: !ready && /error|failed|stalled/i.test(t.download_state || "") };
+      }),
+      async add(key, hash, send) {
+        const body = new FormData();
+        body.append("magnet", magnetOf(hash));
+        const r = await send("https://api.torbox.app/v1/api/torrents/createtorrent", { method: "POST", headers: { Authorization: `Bearer ${key}` }, body });
+        if (!r || r.success === false) throw new Error("TorBox didn't take it");
+      },
+    },
+    alldebrid: {
+      // (v4.1: v4 answers "deprecated")
+      list: (key) => ({ url: "https://api.alldebrid.com/v4.1/magnet/status?agent=hank", init: { method: "POST", headers: { Authorization: `Bearer ${key}` } } }),
+      read: (j) => {
+        const m = j && j.data && j.data.magnets;
+        return (Array.isArray(m) ? m : m && typeof m === "object" ? Object.values(m) : []).map((t) => {
+          const ready = t.statusCode === 4;
+          // (codes 5 and up: upload failed, internal error, not downloaded in time, file too big…)
+          return { hash: t.hash, progress: ready ? 100 : t.size > 0 ? cachePct((t.downloaded / t.size) * 100) : 0, ready, failed: t.statusCode >= 5 };
+        });
+      },
+      async add(key, hash, send) {
+        const r = await send("https://api.alldebrid.com/v4/magnet/upload?agent=hank", { method: "POST", headers: { Authorization: `Bearer ${key}` }, body: new URLSearchParams({ "magnets[]": magnetOf(hash) }) });
+        if (!r || r.status !== "success") throw new Error("AllDebrid didn't take it");
+      },
+    },
+    premiumize: {
+      list: (key) => ({ url: "https://www.premiumize.me/api/transfer/list", init: { method: "POST", body: new URLSearchParams({ apikey: key }) } }),
+      // (its transfers carry the magnet, not the hash)
+      read: (j) => ((j && Array.isArray(j.transfers)) ? j.transfers : []).map((t) => {
+        const hash = (/btih:([a-f0-9]{40})/i.exec(t.src || "") || [])[1];
+        const ready = t.status === "finished" || t.status === "seeding";
+        return { hash, progress: ready ? 100 : cachePct((t.progress || 0) * 100), ready, failed: ["error", "deleted", "banned", "timeout"].includes(t.status) };
+      }),
+      async add(key, hash, send) {
+        const r = await send("https://www.premiumize.me/api/transfer/create", { method: "POST", body: new URLSearchParams({ apikey: key, src: magnetOf(hash) }) });
+        if (!r || r.status !== "success") throw new Error("Premiumize didn't take it");
+      },
+    },
+  };
+
+  const debridCache = {
+    rows: new Map(), // the list on screen: player address → { hash, site }
+    lists: new Map(), // site → { at, map: hash → { progress, ready } }
+    adding: new Set(), // "site|hash" asked for here, until the service lists it
+    mine: new Set(), // "site|hash" added here: only those get their files chosen
+    errors: new Map(), // "site|hash" → what went wrong
+    timer: null,
+    busy: false,
+    wired: false,
+    at: 0,
+
+    async send(url, init) {
+      const r = await fetch(url, { ...init, signal: AbortSignal.timeout(15000) });
+      const j = await r.json().catch(() => null);
+      if (!r.ok) throw Object.assign(new Error(`${new URL(url).host} answered ${r.status}`), { status: r.status });
+      return j;
+    },
+
+    // Which uncached debrid streams this page lists, on a service with a key here
+    async refresh() {
+      const md = await core().getState("meta_details").catch(() => null);
+      const rows = new Map();
+      for (const g of (md && Array.isArray(md.streams) ? md.streams : [])) {
+        const list = g && g.content && g.content.type === "Ready" && Array.isArray(g.content.content) ? g.content.content : [];
+        for (const st of list) {
+          const name = String((st && st.name) || "");
+          const d = describeStream(name, `${name}\n${st && (st.description || st.title) || ""}`);
+          const tag = d.pending && (/^\s*\[(RD|TB|AD|PM)\b/i.exec(name.split("\n")[0]) || [])[1];
+          const site = tag && DEBRID_TAGS[tag.toUpperCase()];
+          const hash = site && watchParty.streamHints(st).infoHash;
+          // (the addon's value goes into a magnet link added to the account: a torrent hash only)
+          if (/^[a-f0-9]{40}$/.test(hash || "") && st.deepLinks && st.deepLinks.player && debridAccounts.key(site) && debridAccounts.usable(site)) {
+            rows.set(webTorrents.norm(st.deepLinks.player), { hash, site });
+          }
+        }
+      }
+      this.rows = rows;
+    },
+
+    // The services' lists, at most every 5 s
+    async poll() {
+      const sites = new Set([...this.rows.values()].map((x) => x.site));
+      await Promise.all([...sites].map(async (site) => {
+        const had = this.lists.get(site);
+        if (had && Date.now() - had.at < 5000) return;
+        const { url, init } = DEBRID_CACHE[site].list(debridAccounts.key(site));
+        try {
+          const map = new Map();
+          for (const { hash, progress, ready, failed, select } of DEBRID_CACHE[site].read(await this.send(url, init))) {
+            if (!hash) continue;
+            const h = String(hash).toLowerCase();
+            map.set(h, { progress, ready, failed });
+            if (select && this.mine.has(`${site}|${h}`)) await DEBRID_CACHE[site].select(debridAccounts.key(site), select, (u, i) => this.send(u, i)).catch(() => { /* next time */ });
+          }
+          this.lists.set(site, { at: Date.now(), map });
+          for (const k of [...this.adding]) if (k.startsWith(`${site}|`) && map.has(k.slice(site.length + 1))) this.adding.delete(k);
+        } catch (err) {
+          this.lists.set(site, { at: Date.now(), map: (had && had.map) || new Map(), failed: true });
+        }
+      }));
+    },
+
+    // { state: "add" | "caching" | "ready" | "failed", label } for a row, or null when Hank leaves it alone.
+    // A failed one isn't added again: picking it does what the addon does.
+    stateOf(el) {
+      const r = this.rows.get(webTorrents.norm(el.getAttribute("href")));
+      if (!r) return null;
+      const k = `${r.site}|${r.hash}`;
+      const t = this.lists.get(r.site)?.map.get(r.hash);
+      if (t && t.ready) return { state: "ready", label: "Cached: play" };
+      if (t && t.failed) return { state: "failed", label: `Failed on ${DEBRID_ACCOUNTS[r.site].name}: try another` };
+      if (t) return { state: "caching", label: `Caching ${t.progress}%` };
+      if (this.adding.has(k)) return { state: "caching", label: "Adding…" };
+      if (this.errors.has(k)) return { state: "add", label: this.errors.get(k) };
+      return { state: "add", label: "Add to my debrid" };
+    },
+
+    mark() {
+      for (const el of dpage.streamItems()) {
+        const s = this.stateOf(el);
+        const top = el.querySelector(".dxv-top") || el;
+        if ((el.getAttribute("data-dx-cache") || "") === (s ? s.state : "") && (top.getAttribute("data-dx-cache-label") || "") === (s ? s.label : "")) continue;
+        if (s) {
+          el.setAttribute("data-dx-cache", s.state);
+          top.setAttribute("data-dx-cache-label", s.label);
+        } else {
+          el.removeAttribute("data-dx-cache");
+          top.removeAttribute("data-dx-cache-label");
+        }
+      }
+    },
+
+    async tick() {
+      if (this.busy) return;
+      this.busy = true;
+      this.at = Date.now();
+      try {
+        await this.refresh();
+        await this.poll();
+        this.mark();
+      } finally {
+        this.busy = false;
+      }
+    },
+
+    ensure() {
+      if (currentRoute() !== "detail" || !debridAccounts.keys().length) {
+        clearInterval(this.timer);
+        this.timer = null;
+        return;
+      }
+      if (!this.wired) {
+        this.wired = true;
+        document.addEventListener("click", (e) => this.onClick(e), true);
+      }
+      // (the services' lists change with no change to the page, so a timer asks again)
+      if (!this.timer) this.timer = setInterval(() => (currentRoute() === "detail" ? this.tick().catch(() => {}) : this.ensure()), 5000);
+      // Page updates come many a second while streams load: reading them all, as webTorrents does, at most every 1.5 s
+      if (Date.now() - this.at > 1500) this.tick().catch(() => { /* next sync */ });
+      else this.mark();
+    },
+
+    // A release not ready yet: added to the account instead of opening the green clip. A ready one plays.
+    onClick(e) {
+      const el = e.target.closest && e.target.closest(dpage.ITEM);
+      const s = el && this.stateOf(el);
+      if (!s || s.state === "ready" || s.state === "failed") return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (s.state === "add") this.add(this.rows.get(webTorrents.norm(el.getAttribute("href"))));
+    },
+
+    async add(r) {
+      const k = `${r.site}|${r.hash}`;
+      if (this.adding.has(k)) return;
+      this.adding.add(k);
+      this.errors.delete(k);
+      this.mark();
+      try {
+        await DEBRID_CACHE[r.site].add(debridAccounts.key(r.site), r.hash, (url, init) => this.send(url, init));
+        this.mine.add(k);
+        this.lists.delete(r.site); // ask for the list again now
+      } catch (err) {
+        this.adding.delete(k);
+        this.errors.set(k, err.status === 401 || err.status === 403 ? "Key refused: see Debrid accounts" : "Couldn't add it: try again");
+      }
+      await this.poll().catch(() => {});
+      this.mark();
+    },
+  };
+
+
   const statsPanel = {
     el: null,
 
@@ -12013,11 +13655,146 @@
       };
       const items = [];
       if (settings.watchStats) items.push(make("Your stats", ICONS.chart, () => statsPanel.open()));
+      items.push(make("Tracking", ICONS.anime, () => animeSync.open()));
+      items.push(make("Debrid accounts", ICONS.key, () => debridAccounts.open()));
       if (settings.whoIsWatching) items.push(make("Who's watching?", ICONS.people, () => whoIsWatching.open()));
       if (downloads.api) items.push(make("Downloads", DL_ICONS.down, () => downloads.open()));
       items.push(make("Customise Home", ICONS.sliders, () => homeLayout.open()));
       items.push(make("Report a problem", ICONS.bug, () => report.open()));
       template.before(...items);
+    },
+  };
+
+  // ---------------------------------------------------------------------------
+  // Sleep timer, and "Are you still watching?"
+  // ---------------------------------------------------------------------------
+  const SLEEP_STEPS = [0, 15, 30, 45, 60, "end"];
+  const STILL_AFTER = 90 * 60000;
+
+  const sleepTimer = {
+    mode: 0,          // minutes, "end" (of this episode or film), or 0 for off
+    until: 0,
+    hash: "",
+    timer: null,
+    lastInput: Date.now(),
+    checked: "",
+    el: null,
+
+    onInput: () => { sleepTimer.lastInput = Date.now(); },
+    video: () => (currentRoute() === "player" ? document.querySelector('#app [class*="player-container"] video') : null),
+
+    ensureButton(row) {
+      const existing = row && row.querySelector(":scope > .dx-sleep");
+      if (!row || !settings.sleepTimer) {
+        if (existing) existing.remove();
+        return;
+      }
+      if (existing) return;
+      const b = document.createElement("div");
+      b.className = "dx-seek dx-sleep";
+      b.setAttribute("role", "button");
+      b.innerHTML = ICONS.moon;
+      b.addEventListener("click", (e) => {
+        e.stopPropagation();
+        this.cycle();
+      });
+      row.insertBefore(b, row.querySelector(":scope > .dx-pip") || row.querySelector(":scope > .dx-external") || row.querySelector(":scope > .dx-player-title") || null);
+      this.render();
+    },
+
+    // each press: Off → 15 → 30 → 45 → 60 min → End of this one → Off
+    cycle() {
+      this.mode = SLEEP_STEPS[(SLEEP_STEPS.indexOf(this.mode) + 1) % SLEEP_STEPS.length];
+      this.until = typeof this.mode === "number" && this.mode ? Date.now() + this.mode * 60000 : 0;
+      this.hash = location.hash;
+      clearInterval(this.timer);
+      this.timer = this.mode ? setInterval(() => this.tick(), 1000) : null;
+      this.render();
+    },
+
+    cancel() {
+      this.mode = 0;
+      this.until = 0;
+      clearInterval(this.timer);
+      this.timer = null;
+      this.render();
+    },
+
+    render() {
+      const b = document.querySelector("#app .dx-sleep");
+      if (!b) return;
+      const left = this.mode === "end" ? "End" : this.mode ? `${Math.max(1, Math.ceil((this.until - Date.now()) / 60000))}m` : "";
+      if (left) b.dataset.left = left;
+      else delete b.dataset.left;
+      b.title = this.mode === "end" ? "Sleep timer: at the end of this one" : this.mode ? `Sleep timer: ${left.replace("m", " min")} left` : "Sleep timer";
+      b.classList.toggle("is-on", !!this.mode);
+    },
+
+    tick() {
+      // leaving the player ends it
+      if (currentRoute() !== "player") return this.cancel();
+      const v = this.video();
+      const due = this.mode === "end" ? location.hash !== this.hash || (v && v.ended) : Date.now() >= this.until;
+      if (!due) return this.render();
+      this.cancel();
+      this.ask("Sleep timer", "Paused. Sleep well.", "Keep watching");
+    },
+
+    // Called on every sync: a new stream after a long time with nobody touching anything waits for them
+    ensure() {
+      const v = this.video();
+      if (!v) {
+        this.el?.remove();
+        this.el = null;
+        return;
+      }
+      if (this.checked === location.hash || v.paused) return;
+      this.checked = location.hash;
+      // (not in a watch party: the pause would stop everyone's)
+      if (settings.stillWatching && !watchParty.party?.active && Date.now() - this.lastInput > STILL_AFTER) this.ask("Are you still watching?", "", "Continue watching");
+    },
+
+    ask(title, text, resume) {
+      const v = this.video();
+      if (!v) return;
+      v.pause();
+      this.el?.remove();
+      ensureExtrasStyle();
+      const box = document.createElement("div");
+      box.className = "dx-still";
+      box.setAttribute("role", "dialog");
+      box.setAttribute("aria-label", title);
+      box.innerHTML = `<h2>${esc(title)}</h2>${text ? `<p>${esc(text)}</p>` : ""}<div class="dx-still-btns"><button class="is-primary" data-resume>${esc(resume)}</button><button data-leave>Back to browsing</button></div>`;
+      box.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const b = e.target.closest("button");
+        if (!b) return;
+        box.remove();
+        this.el = null;
+        this.lastInput = Date.now();
+        if (b.hasAttribute("data-resume")) this.video()?.play().catch(() => { /* Stremio's own button still works */ });
+        else this.leave();
+      });
+      (v.closest('[class*="player-container"]') || document.body).append(box);
+      this.el = box;
+      box.querySelector("[data-resume]").focus();
+    },
+
+    // back once (to the title's page); still in a player (an earlier episode, or nothing to go back to): Home
+    leave() {
+      if (history.length > 1) history.back();
+      setTimeout(() => { if (currentRoute() === "player") location.hash = "#/"; }, 400);
+    },
+
+    start() {
+      for (const t of ["pointerdown", "keydown", "wheel", "touchstart"]) document.addEventListener(t, this.onInput, true);
+    },
+
+    stop() {
+      for (const t of ["pointerdown", "keydown", "wheel", "touchstart"]) document.removeEventListener(t, this.onInput, true);
+      this.cancel();
+      this.el?.remove();
+      this.el = null;
     },
   };
 
@@ -12092,8 +13869,34 @@
         if (this.video) for (const t of ["volumechange", "ratechange", "playing"]) this.video.removeEventListener(t, this.onEvent);
         this.video = video;
         this.applied = null;
+        this.fit = null;
         if (video) for (const t of ["volumechange", "ratechange", "playing"]) video.addEventListener(t, this.onEvent);
       }
+      // a quick stream can start playing before the listener above is attached
+      if (video && video.paused === false && this.applied !== location.hash) this.handle("playing");
+      // Stremio's Fit / Crop / Stretch fires no event, so notice it here. It keeps a choice per
+      // title; this keeps the viewer's last one. `fit` is null until this stream's one is applied.
+      const fit = video && video.style.objectFit;
+      if (this.fit && this.FITS.includes(fit) && fit !== this.fit && performance.now() >= this.quietUntil) {
+        this.fit = fit;
+        store.set(viewers.key("playback"), { ...store.get(viewers.key("playback"), {}), fit });
+      }
+    },
+
+    FITS: ["contain", "cover", "fill"],
+    fit: null,
+
+    // Step Stremio's own button round until it shows the saved fit, so its state and icon follow
+    applyFit(v, want, tries = 2) {
+      if (v !== this.video) return;
+      const btn = [...document.querySelectorAll('#app [class*="player-container"] [class*="control-bar-button"]')]
+        .find((b) => /^video-scale-/.test(stremioIconName(b) || ""));
+      if (v.style.objectFit === want || !tries || !btn || /disabled/.test(btn.className)) {
+        this.fit = v.style.objectFit || "contain";
+        return;
+      }
+      btn.click();
+      setTimeout(() => this.applyFit(v, want, tries - 1), 150);
     },
 
     onEvent: (e) => playback.handle(e.type),
@@ -12109,6 +13912,9 @@
         // Once per stream, as soon as it really plays (Stremio sets its own values while loading)
         this.applied = location.hash;
         const saved = store.get(viewers.key("playback"), null);
+        this.fit = null;
+        if (saved && this.FITS.includes(saved.fit)) this.applyFit(v, saved.fit);
+        else this.fit = v.style.objectFit || "contain";
         if (!saved) return;
         this.quietUntil = performance.now() + 1500;
         // mpv supports Stremio's 200% boost; real browser videos are limited to 100%.
@@ -12593,7 +14399,7 @@
         this.remove();
         return;
       }
-      if (!this.el || this.builtFor !== episodes.version) this.build(items.slice(0, 12));
+      if (!this.el || this.builtFor !== `${episodes.version}|${reminders.version}|${viewers.current().id}`) this.build(items.slice(0, 12));
       // after the billboard, before the first row
       const heroEl = host.querySelector(":scope > .dx-hero");
       if (heroEl) {
@@ -12624,6 +14430,7 @@
           <button class="dxe-air${out ? " is-out" : ""}" data-href="/detail/series/${encodeURIComponent(id)}">
             <span class="dxe-air-art" style="background-image:${layers || "none"}"></span>
             ${out ? '<span class="dxe-air-badge">NEW</span>' : ""}
+            ${reminders.has(id) ? `<span class="dxe-air-bell" role="img" aria-label="Reminder on" title="You'll be told when it's out">${ICONS.bell}</span>` : ""}
             <span class="dxe-air-text">
               <b>${esc(e.name || "")}</b>
               <span>S${ep.s} · E${ep.e}${title ? ` · ${esc(title)}` : ""}${more > 0 ? ` · +${more} more` : ""}</span>
@@ -12639,13 +14446,103 @@
         });
       }
       this.el = el;
-      this.builtFor = episodes.version;
+      this.builtFor = `${episodes.version}|${reminders.version}|${viewers.current().id}`;
     },
 
     remove() {
       if (this.el) this.el.remove();
       this.el = null;
       this.builtFor = -1;
+    },
+  };
+
+  // ---------------------------------------------------------------------------
+  // Remind me: a library show's new episodes, said the moment they're out, as a notification on
+  // desktop and web (in the app on a TV). Each viewer's own, on this device, checked while Hank is open.
+  // ---------------------------------------------------------------------------
+  const reminders = {
+    version: 0,
+    timer: null,
+    told: new Set(), // "show|season|episode" already said here, this session
+
+    key: (viewer = viewers.current().id) => `dxbi.reminders:${viewer}`,
+    load(viewer) {
+      try { const v = JSON.parse(localStorage.getItem(this.key(viewer)) || "{}"); return v && typeof v === "object" ? v : {}; } catch (_) { return {}; }
+    },
+    save(all) {
+      try { localStorage.setItem(this.key(), JSON.stringify(all)); } catch (_) { /* full: not kept */ }
+      this.version++;
+    },
+    has(id) {
+      return !!this.load()[id];
+    },
+
+    // On: from now, so an episode that came out before the press isn't said
+    toggle(id, name) {
+      const all = this.load();
+      if (all[id]) delete all[id];
+      else {
+        all[id] = { name: String(name || "").slice(0, 120), since: Date.now() };
+        // (a browser asks once, and only after a press; the desktop app and TVs don't ask)
+        if (!IN_TV && typeof Notification !== "undefined" && Notification.permission === "default") Promise.resolve(Notification.requestPermission()).catch(() => {});
+      }
+      this.save(all);
+    },
+
+    // Episodes out since each reminder last said one: the newest per show is said, at most a day late
+    due(all, index, now = Date.now()) {
+      const out = [];
+      for (const [id, r] of Object.entries(all)) {
+        const e = index.get(id);
+        const eps = ((e && (e.all || e.upcoming)) || []).filter((ep) => ep.t <= now && ep.t > (r.since || 0) && now - ep.t < 86400000);
+        if (!eps.length) continue;
+        const ep = eps.reduce((a, b) => (b.t > a.t ? b : a));
+        out.push({ id, name: (e && e.name) || r.name || "A show", ep, count: eps.length });
+      }
+      return out;
+    },
+
+    check() {
+      if (!this.timer) this.timer = setInterval(() => this.check(), 60000);
+      const all = this.load();
+      if (!Object.keys(all).length) return;
+      episodes.refresh(true); // (reminders keep working with the New episodes and Airing row settings off)
+      const due = this.due(all, episodes.index);
+      if (!due.length) return;
+      for (const d of due) {
+        all[d.id] = { ...all[d.id], since: d.ep.t };
+        const k = `${d.id}|${d.ep.s}|${d.ep.e}`;
+        if (this.told.has(k)) continue;
+        this.told.add(k);
+        this.notify(d);
+      }
+      this.save(all);
+    },
+
+    notify(d) {
+      const title = `${d.name}: new episode${d.count > 1 ? "s" : ""}`;
+      const body = `S${d.ep.s} · E${d.ep.e}${d.ep.n && !/^episode\s*\d+$/i.test(d.ep.n) ? ` · ${d.ep.n}` : ""} is out now${d.count > 1 ? ` (+${d.count - 1} more)` : ""}`;
+      const open = () => navigate(`/detail/series/${encodeURIComponent(d.id)}`);
+      if (IN_TV) {
+        if (window.__dxbiTv && window.__dxbiTv.toast) window.__dxbiTv.toast(`${title}. ${body}`);
+        return;
+      }
+      if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+        try {
+          const n = new Notification(title, { body, tag: `hank-${d.id}-${d.ep.s}-${d.ep.e}` });
+          n.onclick = () => { window.focus(); open(); n.close(); };
+          return;
+        } catch (_) { /* (a browser that only notifies from a service worker): said on the page instead */ }
+      }
+      ensureExtrasStyle();
+      document.querySelectorAll(".dxe-toast.dxe-remind").forEach((x) => x.remove());
+      const el = document.createElement("div");
+      el.className = "dxe-toast dxe-remind";
+      el.setAttribute("role", "status");
+      el.innerHTML = `<span><b>${esc(title)}</b> ${esc(body)}</span><button>Open</button>`;
+      el.querySelector("button").addEventListener("click", () => { el.remove(); open(); });
+      document.body.append(el);
+      setTimeout(() => el.remove(), 15000);
     },
   };
 
@@ -15691,6 +17588,7 @@
         if (Date.now() - failedAt > 5000) {
           clearInterval(this.watching);
           this.noted = "";
+          streamHealth.failed();
           if (this.spares.length) this.next();
         }
       }, 1000);
@@ -15814,6 +17712,33 @@
   // Library: sort by year or rating and filter by genre. Cards are reordered with CSS order on
   // Stremio's grid, so its own list is never moved around.
   // ---------------------------------------------------------------------------
+
+  // ---------------------------------------------------------------------------
+  // Discover: Surprise me opens a random title from what the filters show
+  // ---------------------------------------------------------------------------
+  const surprise = {
+    ensure() {
+      const inputs = currentRoute() === "discover" ? document.querySelector('#app [class*="discover-content"] [class*="selectable-inputs-container"]') : null;
+      if (!inputs || inputs.querySelector(".dxd-surprise")) return;
+      ensureExtrasStyle();
+      const b = document.createElement("button");
+      b.className = "dxl-opt dxd-surprise";
+      b.textContent = "Surprise me";
+      b.addEventListener("click", () => this.pick(inputs.parentElement));
+      // before Stremio's filter button, which grows to fill the row and would push this off it
+      const filters = inputs.querySelector('[class*="filter-container"]');
+      if (filters) filters.before(b);
+      else inputs.append(b);
+    },
+
+    // only the cards on screen, so Stremio's filters and dx.bi's hidden watched titles already apply
+    // shortcut: picks from the pages loaded so far (Stremio loads more on scroll), fine for a random pick
+    pick(page) {
+      const cards = [...page.querySelectorAll('[class*="meta-items-container"] [class*="meta-item-container"]')].filter((c) => c.offsetParent !== null);
+      const info = cards.length ? cardInfo(cards[Math.floor(Math.random() * cards.length)]) : null;
+      if (info) location.hash = info.href;
+    },
+  };
 
   const LIB_ORDERS = { new: "Newest", old: "Oldest", rated: "Top rated" };
 
@@ -15986,6 +17911,215 @@
     },
   };
 
+  // ---------------------------------------------------------------------------
+  // Library folders: each viewer's own folders of library titles (synced as folders:<viewer>), shown
+  // as a row under the library's filters, with every title in one marked watched or unwatched at once.
+  // ---------------------------------------------------------------------------
+
+  const FOLDERS_MAX = 50;
+  const FOLDER_ITEMS_MAX = 2000; // (all of them stay well under the sync service's 100 KB a value)
+
+  // A viewer's folders as saved, with anything malformed or over the limits left out
+  function cleanFolders(v) {
+    const list = Array.isArray(v && v.list) ? v.list : [];
+    return list
+      .filter((f) => f && typeof f.id === "string" && typeof f.name === "string" && Array.isArray(f.items))
+      .slice(0, FOLDERS_MAX)
+      .map((f) => ({ id: f.id.slice(0, 20), name: f.name.trim().slice(0, 40) || "Folder", items: [...new Set(f.items.filter((x) => typeof x === "string" && x.length <= 200))].slice(0, FOLDER_ITEMS_MAX) }));
+  }
+
+  const libraryFolders = {
+    pick: "", // the folder shown ("": all of the library)
+    editing: false, // picking which titles are in it
+    asking: "", // "new" or "rename" while the name field shows
+    confirming: "", // "watched", "unwatched" or "delete": waiting for the second press
+    confirmTimer: null,
+    busy: false,
+    note: "",
+    sig: "",
+    wired: false,
+
+    list() {
+      return cleanFolders(store.get(viewers.key("folders"), null));
+    },
+    save(list) {
+      store.set(viewers.key("folders"), { list: cleanFolders({ list }) });
+      this.sig = "";
+      scheduleSync();
+    },
+    current() {
+      return this.list().find((f) => f.id === this.pick) || null;
+    },
+
+    create(name) {
+      const list = this.list();
+      if (list.length >= FOLDERS_MAX) { this.note = `${FOLDERS_MAX} folders at most`; return; }
+      const id = `f${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+      this.save([...list, { id, name, items: [] }]);
+      this.pick = id;
+      this.editing = true; // a new folder starts with picking what goes in it
+    },
+    rename(name) {
+      this.save(this.list().map((f) => (f.id === this.pick ? { ...f, name } : f)));
+    },
+    remove() {
+      this.save(this.list().filter((f) => f.id !== this.pick));
+      this.pick = "";
+      this.editing = false;
+    },
+    toggle(itemId) {
+      this.save(this.list().map((f) => {
+        if (f.id !== this.pick) return f;
+        const has = f.items.includes(itemId);
+        if (!has && f.items.length >= FOLDER_ITEMS_MAX) { this.note = `${FOLDER_ITEMS_MAX} titles a folder at most`; return f; }
+        return { ...f, items: has ? f.items.filter((x) => x !== itemId) : [...f.items, itemId] };
+      }));
+    },
+
+    // Every title of the folder that's still in the library, through Stremio's own Mark as watched
+    async mark(watched) {
+      const f = this.current();
+      const { getState, dispatch } = core();
+      if (!f || !dispatch || this.busy) return;
+      this.busy = true;
+      try {
+        const state = getState && await getState("library").catch(() => null);
+        const inLibrary = new Set(((state && state.catalog) || []).map((x) => x._id));
+        const ids = f.items.filter((id) => inLibrary.has(id));
+        for (const id of ids) await dispatch({ action: "Ctx", args: { action: "LibraryItemMarkAsWatched", args: { id, is_watched: watched } } });
+        this.note = `${ids.length} title${ids.length === 1 ? "" : "s"} marked ${watched ? "watched" : "unwatched"}`;
+        libraryWatched.at = 0; // (its watched filter asks Stremio again)
+      } finally {
+        this.busy = false;
+        this.sig = "";
+        scheduleSync();
+      }
+    },
+
+    // Bulk changes and deleting take a second press within 4 s
+    confirm(what, run) {
+      if (this.confirming === what) {
+        clearTimeout(this.confirmTimer);
+        this.confirming = "";
+        run();
+        return;
+      }
+      this.confirming = what;
+      clearTimeout(this.confirmTimer);
+      this.confirmTimer = setTimeout(() => { this.confirming = ""; this.sig = ""; scheduleSync(); }, 4000);
+    },
+
+    onBar(e) {
+      const b = e.target.closest("[data-f]");
+      if (!b) return;
+      const act = b.dataset.f;
+      this.note = "";
+      if (act === "all") { this.pick = ""; this.editing = false; this.asking = ""; }
+      else if (act === "pick") { this.pick = b.dataset.id; this.editing = false; this.asking = ""; }
+      else if (act === "new" || act === "rename") this.asking = act;
+      else if (act === "cancel") this.asking = "";
+      else if (act === "save") this.saveName(b.closest(".dxl-folders").querySelector(".dxl-name"));
+      else if (act === "edit") this.editing = !this.editing;
+      else if (act === "watched" || act === "unwatched") this.confirm(act, () => this.mark(act === "watched"));
+      else if (act === "delete") this.confirm("delete", () => this.remove());
+      this.sig = "";
+      this.ensure(); // (now, not at the next page pass: the name field is there to type in at once)
+    },
+
+    saveName(input) {
+      const name = String((input && input.value) || "").trim().slice(0, 40);
+      if (!name) return;
+      if (this.asking === "new") this.create(name);
+      else this.rename(name);
+      this.asking = "";
+    },
+
+    // Picking which titles are in the folder: a press on a poster puts it in or takes it out
+    onCard: (e) => {
+      const self = libraryFolders;
+      if (!self.editing || currentRoute() !== "library") return;
+      const card = e.target.closest('#app [class*="library-container"] [class*="meta-items-container"] > [class*="meta-item-container"]');
+      const info = card && cardInfo(card);
+      if (!info) return;
+      e.preventDefault();
+      e.stopPropagation();
+      self.toggle(info.id);
+      scheduleSync();
+    },
+
+    render(bar) {
+      const list = this.list();
+      const f = this.current();
+      if (this.pick && !f) { this.pick = ""; this.editing = false; }
+      const sig = JSON.stringify([list, this.pick, this.editing, this.asking, this.confirming, this.busy, this.note]);
+      if (sig === this.sig && bar.firstChild) return;
+      this.sig = sig;
+      const btn = (act, label, on = false, extra = "") => `<button class="dxl-opt${on ? " is-on" : ""}" data-f="${act}"${extra}>${esc(label)}</button>`;
+      if (this.asking) {
+        const value = this.asking === "rename" && f ? f.name : "";
+        bar.innerHTML = `<input class="dxe-input dxl-name" maxlength="40" aria-label="Folder name" placeholder="Folder name" value="${esc(value)}">${btn("save", "Save")}${btn("cancel", "Cancel")}`;
+        const input = bar.querySelector(".dxl-name");
+        input.focus();
+        input.select(); // (a rename starts with the old name selected, so typing replaces it)
+        return;
+      }
+      const sure = (what, label) => (this.confirming === what ? "Press again to confirm" : label);
+      bar.innerHTML = [
+        btn("all", "All", !this.pick),
+        ...list.map((x) => btn("pick", `${x.name} (${x.items.length})`, x.id === this.pick, ` data-id="${esc(x.id)}"`)),
+        btn("new", "+ New folder"),
+        ...(f ? [
+          '<span class="dxl-sep" aria-hidden="true"></span>',
+          btn("edit", this.editing ? "Done" : "Add or remove titles", this.editing),
+          this.busy ? '<span class="dxl-note">Marking…</span>' : `${btn("watched", sure("watched", "Mark all watched"))}${btn("unwatched", sure("unwatched", "Mark all unwatched"))}`,
+          btn("rename", "Rename"),
+          btn("delete", sure("delete", "Delete folder")),
+        ] : []),
+        this.editing ? '<span class="dxl-note">Press a title to put it in this folder or take it out</span>' : "",
+        this.note ? `<span class="dxl-note" role="status">${esc(this.note)}</span>` : "",
+      ].join("");
+    },
+
+    ensure() {
+      const lib = currentRoute() === "library" ? document.querySelector('#app [class*="library-container"]') : null;
+      const inputs = lib && lib.querySelector('[class*="selectable-inputs-container"]');
+      if (!inputs) { this.editing = false; this.asking = ""; return; }
+      let bar = lib.querySelector(".dxl-folders");
+      if (!bar) {
+        ensureExtrasStyle();
+        bar = document.createElement("div");
+        bar.className = "dxl-folders";
+        bar.addEventListener("click", (e) => this.onBar(e));
+        for (const type of ["keydown", "keyup", "keypress"]) bar.addEventListener(type, (e) => {
+          if (!e.target.matches(".dxl-name")) return;
+          e.stopPropagation(); // (Stremio's own shortcuts stay out of the name field)
+          if (e.type !== "keydown") return;
+          if (e.key === "Enter") { this.saveName(e.target); this.sig = ""; this.ensure(); }
+          if (e.key === "Escape") { this.asking = ""; this.sig = ""; this.ensure(); }
+        });
+        (lib.querySelector(".dxl-tools") || inputs).after(bar);
+        this.sig = "";
+      }
+      if (!this.wired) {
+        this.wired = true;
+        document.addEventListener("click", this.onCard, true);
+      }
+      this.render(bar);
+      const f = this.current();
+      const inside = new Set(f ? f.items : []);
+      const cards = [...lib.querySelectorAll('[class*="meta-items-container"] > [class*="meta-item-container"]')];
+      for (const c of cards) {
+        const info = cardInfo(c);
+        const has = !!info && inside.has(info.id);
+        // picking: every title shows, with the ones in the folder ticked; otherwise only the folder's
+        c.classList.toggle("dxl-folder-off", !!f && !this.editing && !has);
+        c.classList.toggle("dxl-in-folder", !!f && this.editing && has);
+      }
+      lib.classList.toggle("dxl-picking", !!f && this.editing);
+    },
+  };
+
+
   // Watched titles in Discover, Search and Home rows: Stremio marks them itself; CSS does the rest
   function applyWatchedTitles() {
     const mode = settings.watchedTitles;
@@ -16043,7 +18177,9 @@
     if (currentRoute() === "board") airing.ensure();
     if (currentRoute() === "detail") filler.ensureDetail();
     playback.ensure();
+    sleepTimer.ensure();
     stats.ensure();
+    scrobble.ensure();
     upNext.ensure();
     if (settings.newEpisodes) episodes.refresh();
   }
@@ -16384,6 +18520,9 @@
     window.addEventListener("keydown", keys.onKey, true);
     window.addEventListener("keydown", streamInfo.onKey, true);
     volumeTip.start();
+    animeSync.start();
+    tracking.start();
+    sleepTimer.start();
     window.addEventListener("message", trailer.onMessage);
     window.addEventListener("beforeunload", onLeave);
     fixThemeLink();
@@ -17401,9 +19540,19 @@
     report,
     // the app's own player: seconds just spent watching (Watch stats)
     statsPlayed: (sec) => stats.played(sec),
+    // Scrobble hooks: on(fn) for trackers; emit(action, { type, metaId, videoId }, progress) from Hank's own players
+    scrobble: { on: (fn) => scrobble.on(fn), emit: (action, media, progress) => scrobble.emit(action, media, progress) },
     // dx.bi's phone app: what Home's own rows show, as data for its native screens (read only; the
     // page's rows above are built from the same things)
     phone: {
+      // Tracking (the phones' own screens): AniList, MyAnimeList, Trakt and Simkl. connect gives the
+      // link to open (for Trakt and Simkl, with a code to type there: in state)
+      tracking: {
+        state: () => animeSync.state(),
+        connect: (site) => animeSync.connectAny(site),
+        cancel: () => { animeSync.cancel(); return animeSync.state(); },
+        disconnect: (site) => { animeSync.disconnectAny(site); return animeSync.state(); },
+      },
       // Downloads (Downloads.kt): the stream to save for one film or episode in a quality ("best",
       // "2160", "1080", "720", "small"), picked straight from the addons as the computer does, in
       // the shape the player hand-off has. { stream } or { error }
@@ -18013,6 +20162,7 @@
     closeParty: () => watchParty.closePanel(),
     findStream: (media, stillWanted) => watchParty.findStream(media, stillWanted),
     quickPlayNext: () => quickPlay.next(),
+    streamFailed: () => streamHealth.failed(),
     saveYear: () => { stats.flush(); if (!stats.data) stats.load(); statsPanel.saveYear(); },
     lite,
     streamHints: (stream) => watchParty.streamHints(stream),
@@ -18051,6 +20201,9 @@
       cloudSync.stop();
       sub2.stop();
       volumeTip.stop();
+      animeSync.stop();
+      tracking.stop();
+      sleepTimer.stop();
       window.__dxbiMpv?.set("sub-font", "sans-serif");
       applyNativeSubtitleStyle("stremio");
       frame.ensure(null);
@@ -18058,7 +20211,7 @@
       document.body.classList.remove("dx-watched-dim", "dx-watched-hide");
       librarySort.reset(document.querySelector('#app [class*="library-container"]'));
       document.removeEventListener("click", librarySort.onStremioSort, true);
-      document.querySelectorAll(".dx-tune-btn, .dx-stats-btn, .dxl-tools").forEach((el) => el.remove());
+      document.querySelectorAll(".dx-tune-btn, .dx-stats-btn, .dxl-tools, .dxd-surprise").forEach((el) => el.remove());
       document.querySelectorAll("[data-dx-replaced]").forEach((el) => delete el.dataset.dxReplaced);
       keys.close();
       statsPanel.close();
@@ -18173,7 +20326,7 @@ vec4 hook() {
   // ---------------------------------------------------------------------------
   // Generated from dxbi.theme.css by tools/bundle-theme.mjs: edit the theme, then run it
   function bundledThemeCss() {
-    return /*@bundled-theme*/"/* dx.bi — Copyright (C) 2026 dx.bi. Free software under the GNU General Public License, version 3\n   or later (see LICENSE and NOTICE.md at github.com/notdxbi/dxbi-stremio). Versions up to 2.15.9: MIT. */\n\n@import url(\"https://fonts.googleapis.com/css2?family=Inter:wght@300..800&family=Bebas+Neue&display=swap\");\n\n/* Country flags drawn the same on every OS: Windows has no flag emoji and shows letters (\"GB\")\n   instead. A flag-only font (Twemoji Country Flags, 78 KB), downloaded only when a flag is on screen. */\n@font-face {\n    font-family: \"Twemoji Country Flags\";\n    unicode-range: U+1F1E6-1F1FF, U+1F3F4, U+E0062-E0063, U+E0065, U+E0067, U+E006C, U+E006E, U+E0073-E0074, U+E0077, U+E007F;\n    src: url(\"https://cdn.jsdelivr.net/npm/country-flag-emoji-polyfill@0.1.8/dist/TwemojiCountryFlags.woff2\") format(\"woff2\");\n    font-display: swap;\n}\n\n/* =====================================================================\n   1. TOKENS\n   ===================================================================== */\n\n:root {\n    /* Accent is overridable by the plugin (Settings → dx.bi) */\n    --dx-accent: #e50914;\n    --dx-accent-hover: color-mix(in srgb, var(--dx-accent) 85%, white);\n    --dx-accent-soft: color-mix(in srgb, var(--dx-accent) 18%, transparent);\n\n    --dx-bg: #0b0b0d;\n    --dx-bg-raised: #131317;\n    --dx-surface: #18181d;\n    --dx-surface-2: #212128;\n    --dx-surface-3: #2b2b33;\n    --dx-line: rgba(255, 255, 255, 0.08);\n    --dx-line-strong: rgba(255, 255, 255, 0.16);\n\n    --dx-text: #f4f4f5;\n    --dx-text-2: #c4c4cc;\n    --dx-text-3: #8a8a96;\n\n    --dx-radius-s: 4px;\n    --dx-radius: 8px;\n    --dx-radius-l: 14px;\n\n    --dx-gutter: clamp(1.25rem, 4vw, 4.5rem);\n    --dx-nav-h: 4.25rem;\n    --dx-cols: 7;\n\n    --dx-ease: cubic-bezier(0.22, 0.61, 0.36, 1);\n    --dx-ease-out: cubic-bezier(0.16, 1, 0.3, 1);\n    --dx-shadow-1: 0 2px 10px rgba(0, 0, 0, 0.35);\n    --dx-shadow-2: 0 18px 50px rgba(0, 0, 0, 0.6);\n\n    /* Stremio's own variables — recolours every stock component at once */\n    --primary-background-color: var(--dx-bg);\n    --secondary-background-color: var(--dx-bg);\n    --primary-foreground-color: var(--dx-text);\n    --secondary-foreground-color: var(--dx-bg);\n    --primary-accent-color: var(--dx-accent);\n    --secondary-accent-color: var(--dx-accent);\n    --tertiary-accent-color: #f5c518;\n    --overlay-color: rgba(255, 255, 255, 0.07);\n    --modal-background-color: var(--dx-surface);\n    --outer-glow: 0 0 0 transparent;\n    --border-radius: var(--dx-radius);\n    --horizontal-nav-bar-size: var(--dx-nav-h);\n    --color-placeholder: rgba(255, 255, 255, 0.05);\n    --color-placeholder-background: rgba(255, 255, 255, 0.04);\n}\n\n/* Stremio's newer colour variables (its colour themes write them on :root at run time, after this\n   sheet: html:root outranks them). Its purple showed on the Interface zoom slider, radio buttons,\n   the avatar ring and selected filters. */\nhtml:root {\n    --accent-color: var(--dx-accent);\n    --accent-background-color: var(--dx-accent);\n    --background-color-primary: var(--dx-bg);\n    --background-color-secondary: var(--dx-surface-2);\n    --modal-background-color: var(--dx-surface);\n    --overlay-background-color: rgba(0, 0, 0, 0.65);\n    --drop-shadow-color: rgba(0, 0, 0, 0.6);\n}\n\n@media (max-width: 2200px) { :root { --dx-cols: 7; --dx-wide-cols: 4.6; } }\n@media (max-width: 1800px) { :root { --dx-cols: 6; --dx-wide-cols: 4.2; } }\n@media (max-width: 1400px) { :root { --dx-cols: 5; --dx-wide-cols: 3.6; } }\n@media (max-width: 1050px) { :root { --dx-cols: 4; --dx-wide-cols: 2.6; } }\n@media (min-width: 2201px) { :root { --dx-cols: 8; --dx-wide-cols: 5.4; } }\n\n/* =====================================================================\n   2. BASE\n   ===================================================================== */\n\nhtml,\nhtml body {\n    background: var(--dx-bg) !important;\n    font-family: \"Twemoji Country Flags\", \"Inter\", \"PlusJakartaSans\", system-ui, sans-serif !important;\n    -webkit-font-smoothing: antialiased;\n    text-rendering: optimizeLegibility;\n}\n\n#app,\n#app * {\n    font-family: \"Twemoji Country Flags\", \"Inter\", \"PlusJakartaSans\", system-ui, sans-serif;\n}\n\n::selection {\n    background: var(--dx-accent);\n    color: #fff;\n}\n\n/* Thin, but a thumb you can see and drag (at 14% white the stream list's scrollbar was all but\n   invisible: \"no bar to drag when choosing servers\") */\n* {\n    scrollbar-width: thin;\n    scrollbar-color: rgba(255, 255, 255, 0.32) transparent;\n}\n\n::-webkit-scrollbar {\n    width: 8px;\n    height: 8px;\n}\n\n::-webkit-scrollbar-thumb {\n    background: rgba(255, 255, 255, 0.32);\n    border-radius: 8px;\n}\n\n::-webkit-scrollbar-track {\n    background: transparent;\n}\n\n/* Smooth page entry */\n#app .animation-fade-in {\n    animation: dx-rise 0.5s var(--dx-ease-out) both !important;\n}\n\n@keyframes dx-rise {\n    from { opacity: 0; transform: translateY(10px); }\n    to { opacity: 1; transform: none; }\n}\n\n@keyframes dx-fade {\n    from { opacity: 0; }\n    to { opacity: 1; }\n}\n\n/* =====================================================================\n   3. TOP NAVIGATION (main pages)\n   ===================================================================== */\n\n#app [class*=\"main-nav-bars-container\"] > nav[class*=\"horizontal-nav-bar\"] {\n    z-index: 5;\n    height: var(--dx-nav-h);\n    padding: 0 var(--dx-gutter);\n    gap: 1.25rem;\n    justify-content: flex-start;\n    background: var(--dx-bg);\n    transition: background-color 0.35s var(--dx-ease), box-shadow 0.35s var(--dx-ease);\n}\n\n/* Board: header floats over the billboard and turns solid on scroll */\nbody[data-dx-route=\"board\"] #app [class*=\"main-nav-bars-container\"] > nav[class*=\"horizontal-nav-bar\"] {\n    background: linear-gradient(180deg, rgba(0, 0, 0, 0.72) 0%, rgba(0, 0, 0, 0.25) 70%, transparent 100%);\n}\n\nbody.dx-scrolled #app [class*=\"main-nav-bars-container\"] > nav[class*=\"horizontal-nav-bar\"],\nbody #app [class*=\"main-nav-bars-container\"] > nav[class*=\"horizontal-nav-bar\"][data-dx-scrolled] {\n    background-color: rgba(11, 11, 13, 0.97);\n    box-shadow: 0 1px 0 var(--dx-line), 0 10px 30px rgba(0, 0, 0, 0.35);\n}\n\n/* Wordmark */\n#app nav[class*=\"horizontal-nav-bar\"] [class*=\"logo-container\"] {\n    flex: none;\n    margin-right: auto;\n    width: 6.5rem;\n    height: var(--dx-nav-h);\n    justify-content: flex-start;\n    order: 0;\n}\n\n#app nav[class*=\"horizontal-nav-bar\"] [class*=\"logo-container\"] img {\n    display: none !important;\n}\n\n#app nav[class*=\"horizontal-nav-bar\"] [class*=\"logo-container\"]::before {\n    content: \"HANK\";\n    font-family: \"Bebas Neue\", \"Inter\", sans-serif;\n    font-size: 2.35rem;\n    line-height: 1;\n    letter-spacing: 0.05em;\n    color: var(--dx-accent);\n    text-shadow: 0 2px 14px rgba(0, 0, 0, 0.45);\n    transform: translateY(2px);\n}\n\n/* Tabs: the stock vertical bar becomes a row of text links beside the logo */\n#app [class*=\"main-nav-bars-container\"] > nav[class*=\"vertical-nav-bar\"] {\n    top: 0;\n    bottom: auto;\n    left: calc(var(--dx-gutter) + 6.5rem + 1.5rem);\n    z-index: 6;\n    width: auto;\n    height: var(--dx-nav-h);\n    padding: 0;\n    flex-direction: row;\n    align-items: center;\n    gap: 1.75rem;\n    background: transparent;\n    overflow: visible;\n}\n\n#app nav[class*=\"vertical-nav-bar\"] a[class*=\"nav-tab-button\"] {\n    position: relative;\n    width: auto;\n    height: auto;\n    min-height: 0;\n    padding: 0.4rem 0;\n    flex-direction: row;\n    border-radius: 0;\n    background: transparent !important;\n    overflow: visible;\n}\n\n#app nav[class*=\"vertical-nav-bar\"] a[class*=\"nav-tab-button\"] svg {\n    display: none;\n}\n\n#app nav[class*=\"vertical-nav-bar\"] a[class*=\"nav-tab-button\"] [class*=\"label\"] {\n    display: block;\n    max-height: none;\n    padding: 0;\n    margin: 0;\n    font-size: 0.92rem;\n    font-weight: 500;\n    letter-spacing: 0.01em;\n    text-transform: capitalize;\n    color: var(--dx-nav-label, var(--dx-text-2));\n    opacity: 1;\n    overflow: visible;\n    white-space: nowrap;\n    transition: color 0.25s var(--dx-ease);\n}\n\n/* Hover effects below set a variable on the hovered element itself, never \"hovered [class*=x]\":\n   that shape makes the browser restyle the whole page on every hover change. */\n#app nav[class*=\"vertical-nav-bar\"] a[class*=\"nav-tab-button\"]:hover,\n#app nav[class*=\"vertical-nav-bar\"] a[class*=\"nav-tab-button\"]:focus-visible {\n    --dx-nav-label: var(--dx-text);\n}\n\n#app nav[class*=\"vertical-nav-bar\"] a[class*=\"nav-tab-button\"].selected [class*=\"label\"] {\n    color: #fff;\n    font-weight: 700;\n}\n\n#app nav[class*=\"vertical-nav-bar\"] a[class*=\"nav-tab-button\"]::after {\n    content: \"\";\n    position: absolute;\n    left: 0;\n    right: 0;\n    bottom: -0.15rem;\n    height: 2px;\n    border-radius: 2px;\n    background: var(--dx-accent);\n    transform: scaleX(0);\n    transform-origin: left;\n    transition: transform 0.35s var(--dx-ease-out);\n}\n\n#app nav[class*=\"vertical-nav-bar\"] a[class*=\"nav-tab-button\"].selected::after {\n    transform: scaleX(1);\n}\n\n/* \"Board\" reads as \"Home\" */\n#app nav[class*=\"vertical-nav-bar\"] a[href=\"#/\"] [class*=\"label\"] {\n    font-size: 0 !important;\n}\n\n#app nav[class*=\"vertical-nav-bar\"] a[href=\"#/\"] [class*=\"label\"]::after {\n    content: \"Home\";\n    font-size: 0.92rem;\n}\n\n/* Search: compact field on the right */\n#app [class*=\"main-nav-bars-container\"] nav[class*=\"horizontal-nav-bar\"] [class*=\"search-bar-container\"] {\n    flex: none;\n    order: 1;\n    width: 15rem;\n    height: 2.4rem;\n    padding: 0 0.35rem 0 0.9rem;\n    border-radius: var(--dx-radius);\n    background: rgba(255, 255, 255, 0.06);\n    border: 1px solid var(--dx-line);\n    transition: width 0.4s var(--dx-ease-out), background-color 0.25s, border-color 0.25s;\n}\n\n#app [class*=\"main-nav-bars-container\"] nav[class*=\"horizontal-nav-bar\"] [class*=\"search-bar-container\"]:hover,\n#app [class*=\"main-nav-bars-container\"] nav[class*=\"horizontal-nav-bar\"] [class*=\"search-bar-container\"]:focus-visible {\n    background: rgba(255, 255, 255, 0.09);\n}\n\n#app [class*=\"main-nav-bars-container\"] nav[class*=\"horizontal-nav-bar\"] [class*=\"search-bar-container\"]:focus-within,\n#app [class*=\"main-nav-bars-container\"] nav[class*=\"horizontal-nav-bar\"] [class*=\"search-bar-container\"].active {\n    width: 22rem;\n    background: rgba(0, 0, 0, 0.85);\n    border-color: rgba(255, 255, 255, 0.55);\n}\n\n#app nav[class*=\"horizontal-nav-bar\"] [class*=\"search-bar-container\"] [class*=\"search-input\"],\n#app nav[class*=\"horizontal-nav-bar\"] [class*=\"search-bar-container\"] input {\n    font-size: 0.9rem;\n    color: var(--dx-text);\n}\n\n#app nav[class*=\"horizontal-nav-bar\"] [class*=\"search-bar-container\"] [class*=\"placeholder-label\"] {\n    font-size: 0.9rem;\n    color: var(--dx-text-3);\n    opacity: 1;\n}\n\n#app nav[class*=\"horizontal-nav-bar\"] [class*=\"search-bar-container\"] [class*=\"submit-button-container\"] {\n    width: 2rem;\n    height: 2rem;\n    padding: 0;\n    border-radius: var(--dx-radius-s);\n}\n\n#app nav[class*=\"horizontal-nav-bar\"] [class*=\"search-bar-container\"] svg {\n    width: 1.1rem;\n    height: 1.1rem;\n    color: var(--dx-text-2);\n    opacity: 1;\n}\n\n/* Right-hand buttons */\n#app nav[class*=\"horizontal-nav-bar\"] [class*=\"buttons-container\"] {\n    flex: none;\n    order: 2;\n    gap: 0.35rem;\n}\n\n#app nav[class*=\"horizontal-nav-bar\"] [class*=\"buttons-container\"] > [class*=\"button-container\"] {\n    height: 2.5rem;\n    min-width: 2.5rem;\n    border-radius: var(--dx-radius);\n    background: transparent;\n    transition: background-color 0.2s;\n}\n\n#app nav[class*=\"horizontal-nav-bar\"] [class*=\"buttons-container\"] > [class*=\"button-container\"]:hover,\n#app nav[class*=\"horizontal-nav-bar\"] [class*=\"buttons-container\"] > [class*=\"button-container\"]:focus-visible {\n    background: rgba(255, 255, 255, 0.08);\n}\n\n#app nav[class*=\"horizontal-nav-bar\"] [class*=\"buttons-container\"] svg {\n    width: 1.3rem;\n    height: 1.3rem;\n    color: var(--dx-text);\n    opacity: 0.9;\n}\n\n#app nav[class*=\"horizontal-nav-bar\"] [class*=\"avatar\"] {\n    width: 2rem;\n    height: 2rem;\n    border: 0 !important;\n    border-radius: var(--dx-radius-s) !important;\n}\n\n#app nav[class*=\"horizontal-nav-bar\"] [class*=\"avatar\"] img {\n    border-radius: var(--dx-radius-s) !important;\n}\n\n/* Content starts under the header; full width (no sidebar) */\n#app [class*=\"main-nav-bars-container\"] > [class*=\"nav-content-container\"] {\n    top: var(--dx-nav-h);\n    left: 0;\n}\n\nbody[data-dx-route=\"board\"] #app [class*=\"board-container\"] [class*=\"nav-content-container\"] {\n    top: 0;\n}\n\n/* Narrower windows */\n@media (max-width: 1450px) {\n    #app [class*=\"main-nav-bars-container\"] > nav[class*=\"vertical-nav-bar\"] {\n        gap: 1.25rem;\n    }\n\n    #app [class*=\"main-nav-bars-container\"] nav[class*=\"horizontal-nav-bar\"] [class*=\"search-bar-container\"] {\n        width: 2.6rem;\n        padding: 0 0.25rem;\n        background: transparent;\n        border-color: transparent;\n    }\n\n    #app [class*=\"main-nav-bars-container\"] nav[class*=\"horizontal-nav-bar\"] [class*=\"search-bar-container\"] [class*=\"search-input\"] {\n        opacity: var(--dx-search-open, 0);\n    }\n\n    #app [class*=\"main-nav-bars-container\"] nav[class*=\"horizontal-nav-bar\"] [class*=\"search-bar-container\"]:focus-within,\n    #app [class*=\"main-nav-bars-container\"] nav[class*=\"horizontal-nav-bar\"] [class*=\"search-bar-container\"].active {\n        position: relative;\n        z-index: 7;\n        width: 18rem;\n        padding: 0 0.35rem 0 0.9rem;\n        --dx-search-open: 1;\n    }\n}\n\n@media (max-width: 1000px) {\n    #app nav[class*=\"vertical-nav-bar\"] a[class*=\"nav-tab-button\"] [class*=\"label\"] {\n        display: none;\n    }\n\n    #app nav[class*=\"vertical-nav-bar\"] a[class*=\"nav-tab-button\"] svg {\n        display: block;\n        width: 1.35rem;\n        height: 1.35rem;\n        color: var(--dx-text-2);\n    }\n\n    #app nav[class*=\"vertical-nav-bar\"] a[class*=\"nav-tab-button\"].selected svg {\n        color: #fff;\n    }\n}\n\n/* =====================================================================\n   4. BOARD — rows become carousels\n   ===================================================================== */\n\n#app [class*=\"board-content-\"]:not([class*=\"board-content-container\"]) {\n    padding: 0 0 4rem 0 !important;\n    overflow-x: hidden;\n    scroll-behavior: smooth;\n}\n\n/* No billboard (plugin off): keep rows clear of the floating header */\n#app [class*=\"board-content-\"]:not([class*=\"board-content-container\"]):not(:has(> .dx-hero)) {\n    padding-top: calc(var(--dx-nav-h) + 1rem) !important;\n}\n\n#app [class*=\"board-content-\"]:not([class*=\"board-content-container\"]) [class*=\"board-row\"],\n#app [class*=\"search-content\"] [class*=\"search-row\"] {\n    position: relative;\n    margin: 0 0 1.4rem 0 !important;\n}\n\n/* Rows that only show an addon error are noise — hide them */\n#app [class*=\"board-content-\"]:not([class*=\"board-content-container\"]) [class*=\"board-row\"]:has(> [class*=\"message-container\"]),\n#app [class*=\"search-content\"] [class*=\"search-row\"]:has(> [class*=\"message-container\"]) {\n    display: none !important;\n}\n\n#app [class*=\"meta-row\"] > [class*=\"header-container\"] {\n    padding: 0 var(--dx-gutter) !important;\n    margin: 0 0 0.1rem 0;\n    height: 2.5rem;\n}\n\n#app [class*=\"meta-row\"] > [class*=\"header-container\"] [class*=\"title-container\"] {\n    font-size: clamp(1.05rem, 1.25vw, 1.45rem) !important;\n    font-weight: 700 !important;\n    letter-spacing: -0.005em;\n    color: var(--dx-text);\n    max-height: none;\n}\n\n#app [class*=\"meta-row\"] > [class*=\"header-container\"] [class*=\"title-container\"] [class*=\"title\"] {\n    font-size: inherit !important;\n    font-weight: inherit !important;\n}\n\n#app [class*=\"meta-row\"] [class*=\"see-all-container\"] {\n    height: 2rem;\n    padding: 0 0.4rem 0 0.75rem;\n    border-radius: var(--dx-radius-s);\n    opacity: var(--dx-row-hot, 0);\n    transform: translateX(calc(6px * (var(--dx-row-hot, 0) - 1)));\n    transition: opacity 0.3s, transform 0.3s var(--dx-ease-out), background-color 0.2s;\n}\n\n#app [class*=\"meta-row\"]:hover,\n#app [class*=\"meta-row\"]:focus-visible {\n    --dx-row-hot: 1;\n}\n\n/* (set on See All alone: on the whole row it would restyle every title in it at each key press) */\n#app [class*=\"meta-row\"]:focus-within [class*=\"see-all-container\"] {\n    --dx-row-hot: 1;\n}\n\n#app [class*=\"meta-row\"] [class*=\"see-all-container\"]:hover,\n#app [class*=\"meta-row\"] [class*=\"see-all-container\"]:focus-visible {\n    background: rgba(255, 255, 255, 0.07);\n}\n\n#app [class*=\"meta-row\"] [class*=\"see-all-container\"] [class*=\"label\"] {\n    font-size: 0.82rem;\n    font-weight: 600;\n    color: var(--dx-text-2);\n}\n\n#app [class*=\"meta-row\"] [class*=\"see-all-container\"] svg {\n    height: 1rem;\n    color: var(--dx-text-2);\n}\n\n/* Rows fade softly into the screen edges: titles that slide aside for a hover card (or peek in\n   from a scrolled row) glide out of view instead of being sliced off at the edge */\n#app [class*=\"board-content-\"]:not([class*=\"board-content-container\"]) [class*=\"meta-row\"] > [class*=\"meta-items-container\"],\n#app [class*=\"search-content\"] [class*=\"meta-row\"] > [class*=\"meta-items-container\"] {\n    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 calc(var(--dx-gutter) - 0.6rem), #000 calc(100% - var(--dx-gutter) + 0.6rem), transparent 100%);\n    mask-image: linear-gradient(90deg, transparent 0, #000 calc(var(--dx-gutter) - 0.6rem), #000 calc(100% - var(--dx-gutter) + 0.6rem), transparent 100%);\n}\n\n/* The track */\n#app [class*=\"board-content-\"]:not([class*=\"board-content-container\"]) [class*=\"meta-row\"] > [class*=\"meta-items-container\"],\n#app [class*=\"search-content\"] [class*=\"meta-row\"] > [class*=\"meta-items-container\"] {\n    display: flex !important;\n    flex-wrap: nowrap;\n    overflow-x: auto !important;\n    overflow-y: hidden !important;\n    scroll-behavior: smooth;\n    scroll-snap-type: x proximity;\n    scroll-padding-inline: var(--dx-gutter);\n    scrollbar-width: none;\n    padding: 0.9rem calc(var(--dx-gutter) - 0.35rem) 1.1rem;\n    margin: -0.65rem 0 -0.35rem;\n    overscroll-behavior-x: contain;\n}\n\n#app [class*=\"board-content-\"]:not([class*=\"board-content-container\"]) [class*=\"meta-row\"] > [class*=\"meta-items-container\"]::-webkit-scrollbar,\n#app [class*=\"search-content\"] [class*=\"meta-row\"] > [class*=\"meta-items-container\"]::-webkit-scrollbar {\n    display: none;\n}\n\n/* Show every item (stock hides some by screen width) */\n#app [class*=\"board-content-\"]:not([class*=\"board-content-container\"]) [class*=\"meta-row\"] > [class*=\"meta-items-container\"] > *,\n#app [class*=\"search-content\"] [class*=\"meta-row\"] > [class*=\"meta-items-container\"] > * {\n    display: block !important;\n    flex: 0 0 calc(100% / var(--dx-cols)) !important;\n    max-width: none !important;\n    padding: 0 0.35rem !important;\n    scroll-snap-align: start;\n}\n\n#app [class*=\"board-content-\"]:not([class*=\"board-content-container\"]) [class*=\"meta-row\"] > [class*=\"meta-items-container\"] > *:empty,\n#app [class*=\"search-content\"] [class*=\"meta-row\"] > [class*=\"meta-items-container\"] > *:empty {\n    display: none !important;\n}\n\n/* Landscape rows (and Continue Watching, made landscape by the plugin) */\n#app [class*=\"board-content-\"]:not([class*=\"board-content-container\"]) [class*=\"board-row-landscape\"] > [class*=\"meta-items-container\"] > *,\n#app [class*=\"board-content-\"]:not([class*=\"board-content-container\"]) [class*=\"continue-watching-row\"][data-dx-wide-row] > [class*=\"meta-items-container\"] > * {\n    flex-basis: calc(100% / var(--dx-wide-cols, 4)) !important;\n}\n\n/* =====================================================================\n   5. POSTER CARDS (everywhere)\n   ===================================================================== */\n\n#app [class*=\"meta-item-container\"] {\n    padding: 0.5rem 0.35rem;\n    transition: transform 0.35s var(--dx-ease-out);\n}\n\n#app [class*=\"meta-item-container\"] [class*=\"poster-container\"] {\n    border-radius: var(--dx-radius) !important;\n    background: var(--dx-surface);\n    box-shadow: none !important;\n    overflow: hidden;\n    transform: translate3d(0, calc(-4px * var(--dx-card-focus, 0)), 0) scale(calc(1 + 0.035 * var(--dx-card-focus, 0)));\n    transition: transform 0.35s var(--dx-ease-out), box-shadow 0.35s var(--dx-ease-out) !important;\n}\n\n#app [class*=\"meta-item-container\"] [class*=\"poster-container\"]::after {\n    content: \"\";\n    position: absolute;\n    inset: 0;\n    border-radius: inherit;\n    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);\n    pointer-events: none;\n    z-index: 5;\n    transition: box-shadow 0.3s;\n}\n\n#app [class*=\"meta-item-container\"]:is(.hovered, .active, .selected) [class*=\"poster-container\"] {\n    box-shadow: var(--dx-shadow-2) !important;\n    transform: translateY(-4px) scale(1.035);\n}\n\n/* Titles on anime artwork (plugin): the name over a soft shade at the bottom of the card */\n.dx-anime-title {\n    position: absolute;\n    z-index: 4;\n    left: 0;\n    right: 0;\n    bottom: 0;\n    padding: 2.2rem 0.6rem 0.55rem;\n    background: linear-gradient(to top, rgba(0, 0, 0, 0.88), rgba(0, 0, 0, 0.55) 55%, transparent);\n    color: #fff;\n    font-size: 0.92rem;\n    font-weight: 700;\n    line-height: 1.2;\n    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);\n    display: -webkit-box;\n    -webkit-line-clamp: 2;\n    -webkit-box-orient: vertical;\n    overflow: hidden;\n    pointer-events: none;\n}\n\n/* Discover selects its first title by itself (to fill its side panel): no lift or ring for that one\n   until a title is picked (the plugin sets the flag) */\nbody:not(.dx-discover-picked) #app [class*=\"discover-content\"] [class*=\"meta-item-container\"].selected:not(.hovered):not(.active) [class*=\"poster-container\"] {\n    box-shadow: none !important;\n    transform: none;\n}\n\nbody:not(.dx-discover-picked) #app [class*=\"discover-content\"] [class*=\"meta-item-container\"].selected:not(.hovered):not(.active) [class*=\"poster-container\"]::after {\n    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);\n}\n\n/* keyboard highlight: the poster lifts like it does under the mouse, and the hover card shows\n   what's selected: no outline or ring around the card */\n#app [class*=\"meta-item-link\"]:focus-visible {\n    --dx-card-focus: 1;\n    outline: none !important;\n}\n\n#app [class*=\"meta-item-container\"]:active:not(.active) {\n    --dx-card-press: 1;\n}\n\n#app [class*=\"meta-item-container\"] [class*=\"poster-container\"] {\n    scale: calc(1 - 0.03 * var(--dx-card-press, 0));\n}\n\n#app [class*=\"meta-item-container\"]:is(.hovered, .active, .selected) [class*=\"poster-container\"]::after {\n    box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.85);\n}\n\n#app [class*=\"meta-item-container\"] [class*=\"poster-image-layer\"] {\n    transition: transform 0.6s var(--dx-ease-out) !important;\n}\n\n#app [class*=\"meta-item-container\"].hovered [class*=\"poster-image-layer\"] {\n    transform: scale(1.04) !important;\n}\n\n#app [class*=\"meta-item-container\"] [class*=\"poster-image\"] {\n    object-fit: cover;\n}\n\n\n/* Library: no ring, lift or zoom under the mouse (a grid of posters reads calmer); the poster\n   just brightens a little */\n#app [class*=\"library-content\"] [class*=\"meta-item-container\"]:is(.hovered, .active, .selected) [class*=\"poster-container\"] {\n    box-shadow: none !important;\n    transform: none;\n}\n\n#app [class*=\"library-content\"] [class*=\"meta-item-container\"]:is(.hovered, .active, .selected) [class*=\"poster-container\"]::after {\n    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);\n}\n\n#app [class*=\"library-content\"] [class*=\"meta-item-container\"] [class*=\"poster-image-layer\"] {\n    transition: filter 0.25s var(--dx-ease) !important;\n}\n\n#app [class*=\"library-content\"] [class*=\"meta-item-container\"].hovered [class*=\"poster-image-layer\"] {\n    transform: none !important;\n    filter: brightness(1.12);\n}\n\n/* Titles under cards: quiet, single line */\n#app [class*=\"meta-item-container\"] [class*=\"title-bar-container\"] {\n    height: auto;\n    min-height: 0;\n    padding: 0.55rem 0.15rem 0 0.15rem;\n    justify-content: flex-start;\n}\n\n#app [class*=\"meta-item-container\"] [class*=\"title-bar-container\"] [class*=\"title-label\"] {\n    padding: 0;\n    font-size: 0.85rem;\n    font-weight: 500;\n    color: var(--dx-text-2);\n    text-align: left;\n    white-space: nowrap;\n    text-overflow: ellipsis;\n    max-height: 1.3em;\n    transition: color 0.2s;\n}\n\n#app [class*=\"meta-item-container\"].hovered [class*=\"title-bar-container\"] [class*=\"title-label\"] {\n    color: var(--dx-text);\n}\n\n/* Rows on Home/Search: artwork only, like the real thing (titles live in the preview card) */\n#app [class*=\"board-content-\"]:not([class*=\"board-content-container\"]) [class*=\"meta-row\"] [class*=\"meta-item-container\"] [class*=\"title-bar-container\"],\n#app [class*=\"search-content\"] [class*=\"meta-row\"] [class*=\"meta-item-container\"] [class*=\"title-bar-container\"] {\n    display: none;\n}\n\n/* Progress */\n#app [class*=\"meta-item-container\"] [class*=\"progress-bar-layer\"] {\n    left: 0.6rem;\n    right: 0.6rem;\n    bottom: 0.6rem;\n    height: 3px;\n    border-radius: 3px;\n    overflow: hidden;\n}\n\n#app [class*=\"progress-bar-layer\"] [class*=\"progress-bar-background\"] {\n    background: rgba(255, 255, 255, 0.28) !important;\n    opacity: 1 !important;\n}\n\n#app [class*=\"progress-bar-layer\"] [class*=\"progress-bar\"]:not([class*=\"background\"]),\n#app [class*=\"progress-bar-container\"] [class*=\"progress-bar\"]:not([class*=\"background\"]) {\n    background: var(--dx-accent) !important;\n}\n\n/* Play overlay on Continue Watching */\n#app [class*=\"meta-item-container\"] [class*=\"play-icon-layer\"] {\n    opacity: 0;\n    transition: opacity 0.25s;\n}\n\n#app [class*=\"meta-item-container\"].hovered [class*=\"play-icon-layer\"] {\n    opacity: 1;\n}\n\n#app [class*=\"meta-item-container\"] [class*=\"play-icon-background\"] {\n    background: rgba(0, 0, 0, 0.55) !important;\n    border: 2px solid rgba(255, 255, 255, 0.9);\n    opacity: 1 !important;\n    backdrop-filter: blur(6px);\n}\n\n#app [class*=\"meta-item-container\"].hovered [class*=\"play-icon-background\"] {\n    background: var(--dx-accent) !important;\n    border-color: var(--dx-accent);\n}\n\n#app [class*=\"meta-item-container\"] [class*=\"play-icon-outer\"] {\n    display: none;\n}\n\n/* Watched tick */\n#app [class*=\"meta-item-container\"] [class*=\"watched-icon-layer\"] {\n    background: rgba(0, 0, 0, 0.7);\n    border-radius: 50%;\n    backdrop-filter: blur(4px);\n}\n\n#app [class*=\"meta-item-container\"] [class*=\"watched-icon\"] {\n    color: #fff;\n}\n\n/* \"New episodes\" stack */\n#app [class*=\"meta-item-container\"] [class*=\"new-videos\"] [class*=\"layer\"]:last-child {\n    background: var(--dx-accent) !important;\n    border-radius: var(--dx-radius-s);\n}\n\n#app [class*=\"meta-item-container\"] [class*=\"new-videos\"] [class*=\"layer\"]:not(:last-child) {\n    background: color-mix(in srgb, var(--dx-accent) 55%, black) !important;\n}\n\n#app [class*=\"meta-item-container\"] [class*=\"new-videos\"] [class*=\"label\"],\n#app [class*=\"meta-item-container\"] [class*=\"new-videos\"] svg {\n    color: #fff !important;\n}\n\n/* Dismiss on Continue Watching: a slim glass tab that opens out into \"Remove\" when pointed at.\n   It takes the corner from the \"+N new episodes\" badge while the card is hovered. */\n#app [class*=\"meta-item-container\"] [class*=\"dismiss-icon-layer\"] {\n    z-index: 7 !important;\n    top: 0.6rem;\n    left: auto;\n    right: 0.6rem;\n    width: auto !important;\n    height: 1.55rem !important;\n    min-width: 1.55rem;\n    padding: 0 0.42rem;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    border-radius: 0.4rem;\n    background: rgba(12, 12, 14, 0.62);\n    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), 0 4px 14px rgba(0, 0, 0, 0.35);\n    backdrop-filter: blur(8px);\n    opacity: 0;\n    transform: translateY(-2px);\n    transition: opacity 0.18s ease, transform 0.18s ease, background-color 0.15s ease, box-shadow 0.15s ease;\n}\n\n#app [class*=\"meta-item-container\"].hovered [class*=\"dismiss-icon-layer\"],\n#app [class*=\"meta-item-container\"] [class*=\"dismiss-icon-layer\"]:focus-visible {\n    opacity: 1;\n    transform: none;\n}\n\n#app [class*=\"meta-item-container\"] [class*=\"dismiss-icon-backdrop\"] {\n    display: none !important;\n}\n\n#app [class*=\"meta-item-container\"] [class*=\"dismiss-icon-layer\"] svg {\n    position: static !important;\n    flex: none;\n    width: 0.62rem !important;\n    height: 0.62rem !important;\n    color: #fff !important;\n    fill: currentColor !important;\n    opacity: 1;\n}\n\n#app [class*=\"meta-item-container\"] [class*=\"dismiss-icon-layer\"]::before {\n    content: \"Remove\";\n    max-width: 0;\n    overflow: hidden;\n    white-space: nowrap;\n    color: #fff;\n    font: 600 0.72rem/1 Inter, system-ui, sans-serif;\n    letter-spacing: 0.02em;\n    transition: max-width 0.22s ease, margin 0.22s ease;\n}\n\n#app [class*=\"meta-item-container\"] [class*=\"dismiss-icon-layer\"]:hover,\n#app [class*=\"meta-item-container\"] [class*=\"dismiss-icon-layer\"]:focus-visible {\n    background: var(--dx-accent);\n    box-shadow: 0 4px 16px color-mix(in srgb, var(--dx-accent) 45%, transparent);\n}\n\n#app [class*=\"meta-item-container\"] [class*=\"dismiss-icon-layer\"]:hover::before,\n#app [class*=\"meta-item-container\"] [class*=\"dismiss-icon-layer\"]:focus-visible::before {\n    max-width: 4.5rem;\n    margin-right: 0.4rem;\n}\n\n/* the \"+N\" badge steps aside while the remove tab is showing */\n#app [class*=\"meta-item-container\"] [class*=\"new-videos\"] {\n    transition: opacity 0.18s ease;\n}\n\n#app [class*=\"continue-watching-row\"] [class*=\"meta-item-container\"].hovered [class*=\"new-videos\"] {\n    opacity: 0;\n}\n\n/* Card menu dots */\n#app [class*=\"meta-item-container\"] [class*=\"menu-label-container\"] {\n    border-radius: var(--dx-radius-s);\n}\n\n/* Placeholders while loading */\n#app [class*=\"meta-row-placeholder-container\"] [class*=\"poster-container\"],\n#app [class*=\"meta-item-placeholder\"] [class*=\"poster-container\"],\n#app [class*=\"placeholder\"] [class*=\"poster-container\"] {\n    border-radius: var(--dx-radius) !important;\n    /* static on purpose: rows from broken addons stay placeholders forever, and an endless\n       animation on dozens of them would cost CPU the whole time Home is open */\n    background: var(--dx-surface) !important;\n    animation: none !important;\n}\n\n#app [class*=\"meta-row-placeholder-container\"] [class*=\"title-bar-container\"],\n#app [class*=\"meta-row-placeholder-container\"] [class*=\"title-label\"] {\n    display: none;\n}\n\n#app [class*=\"meta-row-placeholder-container\"] [class*=\"header-container\"] [class*=\"title-container\"] {\n    width: 14rem;\n    height: 1.1rem;\n    border-radius: var(--dx-radius-s);\n    background: var(--dx-surface);\n    color: transparent !important;\n}\n\n\n/* =====================================================================\n   6. BILLBOARD (built by the plugin)\n   ===================================================================== */\n\n.dx-hero {\n    position: relative;\n    width: 100%;\n    height: min(82vh, 56.25vw);\n    min-height: 26rem;\n    margin-bottom: -6vw;\n    overflow: hidden;\n    background: var(--dx-bg);\n    isolation: isolate;\n    animation: dx-fade 0.8s var(--dx-ease) both;\n}\n\n.dx-hero-slide {\n    position: absolute;\n    inset: 0;\n    pointer-events: none;\n}\n\n.dx-hero-slide.is-active {\n    pointer-events: auto;\n}\n\n/* Only the pictures cross-fade; the text is handled separately so it never looks washed out */\n.dx-hero-backdrop {\n    position: absolute;\n    inset: 0;\n    opacity: 0;\n    background-size: cover;\n    background-position: center 20%;\n    transform: scale(1.06);\n    transform-origin: 70% 40%;\n    transition: opacity 1.2s cubic-bezier(0.4, 0, 0.2, 1);\n    will-change: transform, opacity;\n}\n\n.dx-hero-slide.is-active .dx-hero-backdrop {\n    opacity: 1;\n}\n\n/* The slow zoom keeps running on the outgoing picture until it has faded (class managed by the plugin) */\n.dx-hero-backdrop.kb {\n    animation: dx-kenburns 16s linear both;\n}\n\n@keyframes dx-kenburns {\n    from { transform: scale(1.06) translate3d(0, 0, 0); }\n    to { transform: scale(1.14) translate3d(-1.2%, -1%, 0); }\n}\n\n.dx-hero-shade {\n    position: absolute;\n    inset: 0;\n    z-index: 1;\n    pointer-events: none;\n    background:\n        linear-gradient(90deg, rgba(11, 11, 13, 0.92) 0%, rgba(11, 11, 13, 0.6) 28%, rgba(11, 11, 13, 0.08) 58%, transparent 75%),\n        linear-gradient(0deg, var(--dx-bg) 0%, rgba(11, 11, 13, 0.75) 14%, rgba(11, 11, 13, 0) 42%),\n        linear-gradient(180deg, rgba(0, 0, 0, 0.45) 0%, transparent 18%);\n}\n\n.dx-hero-content {\n    position: absolute;\n    z-index: 2;\n    left: var(--dx-gutter);\n    bottom: calc(6vw + 4.5rem);\n    /* never higher than just under the top bar: on short screens (phones on their side, small\n       windows) the logo gives way first, so nothing slides up under the bar or off the screen */\n    top: calc(var(--dx-nav-h) + 0.75rem);\n    width: min(36rem, 42vw);\n    display: flex;\n    flex-direction: column;\n    justify-content: flex-end;\n    align-items: flex-start;\n    gap: min(1rem, 1.8vh);\n}\n\n.dx-hero-content > * {\n    flex-shrink: 0;\n}\n\n.dx-hero-content > .dx-hero-logo {\n    flex: 0 1 auto;\n    min-height: 2.75rem;\n}\n\n/* Shorter screens: a two-line description, then none, so the logo keeps a sensible size */\n@media (max-height: 680px) {\n    .dx-hero-desc {\n        -webkit-line-clamp: 2;\n    }\n}\n\n@media (max-height: 540px) {\n    .dx-hero-desc {\n        display: none !important;\n    }\n}\n\n/* Old text fades out first, then the new text fades in — never both at once, never moving,\n   so it stays crisp the whole time */\n.dx-hero-slide .dx-hero-content {\n    opacity: 0;\n    visibility: hidden;\n    transition: opacity 0.3s ease, visibility 0s linear 0.3s;\n}\n\n.dx-hero-slide.is-active .dx-hero-content {\n    opacity: 1;\n    visibility: visible;\n    transition: opacity 0.6s ease 0.45s, visibility 0s linear 0.45s;\n}\n\n/* First appearance on load: no waiting */\n.dx-hero.is-first .dx-hero-slide.is-active .dx-hero-content {\n    transition-delay: 0s;\n}\n\n.dx-hero-kicker {\n    display: inline-flex;\n    align-items: center;\n    gap: 0.5rem;\n    font-size: 0.78rem;\n    font-weight: 700;\n    letter-spacing: 0.22em;\n    text-transform: uppercase;\n    color: var(--dx-text-2);\n}\n\n.dx-hero-kicker b {\n    font-family: \"Bebas Neue\", sans-serif;\n    font-size: 1.25rem;\n    font-weight: 400;\n    letter-spacing: 0.06em;\n    color: var(--dx-accent);\n}\n\n.dx-hero-logo {\n    display: block;\n    max-width: min(30rem, 100%);\n    max-height: 11rem;\n    object-fit: contain;\n    object-position: left bottom;\n    filter: drop-shadow(0 6px 24px rgba(0, 0, 0, 0.55));\n}\n\n.dx-hero-title {\n    font-size: clamp(2.2rem, 4vw, 4rem);\n    font-weight: 800;\n    line-height: 1.02;\n    letter-spacing: -0.02em;\n    color: #fff;\n    text-shadow: 0 4px 24px rgba(0, 0, 0, 0.5);\n}\n\n.dx-hero-meta {\n    display: flex;\n    flex-wrap: wrap;\n    align-items: center;\n    gap: 0.35rem 0.85rem;\n    font-size: 0.95rem;\n    font-weight: 500;\n    color: var(--dx-text-2);\n}\n\n.dx-hero-desc {\n    font-size: clamp(0.95rem, 1.05vw, 1.15rem);\n    line-height: 1.5;\n    color: rgba(255, 255, 255, 0.88);\n    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.55);\n    display: -webkit-box;\n    -webkit-line-clamp: 3;\n    -webkit-box-orient: vertical;\n    overflow: hidden;\n}\n\n.dx-hero-actions {\n    display: flex;\n    gap: 0.75rem;\n    margin-top: 0.35rem;\n}\n\n.dx-btn {\n    display: inline-flex;\n    align-items: center;\n    justify-content: center;\n    gap: 0.6rem;\n    height: 2.9rem;\n    padding: 0 1.6rem 0 1.3rem;\n    border-radius: var(--dx-radius);\n    font-size: 1.02rem;\n    font-weight: 700;\n    cursor: pointer;\n    white-space: nowrap;\n    transition: background-color 0.2s, transform 0.2s var(--dx-ease-out), box-shadow 0.2s;\n}\n\n.dx-btn:active {\n    transform: scale(0.97);\n}\n\n.dx-btn svg {\n    width: 1.35rem;\n    height: 1.35rem;\n    flex: none;\n}\n\n.dx-btn-primary {\n    background: #fff;\n    color: #000;\n}\n\n.dx-btn-primary svg {\n    fill: #000;\n}\n\n.dx-btn-primary:hover {\n    background: rgba(255, 255, 255, 0.82);\n}\n\n.dx-btn-secondary {\n    background: rgba(109, 109, 118, 0.55);\n    color: #fff;\n    backdrop-filter: blur(8px);\n}\n\n.dx-btn-secondary svg {\n    fill: none;\n    stroke: #fff;\n}\n\n.dx-btn-secondary:hover {\n    background: rgba(109, 109, 118, 0.38);\n}\n\n/* Keyboard: the selected button comes forward in white, like a TV menu (dimming it the way the\n   mouse hover does read as \"off\" when nothing points at it) */\n.dx-btn:focus-visible {\n    background: #fff;\n    color: #000;\n    transform: scale(1.06);\n    box-shadow: 0 8px 26px rgba(0, 0, 0, 0.45);\n}\n\n.dx-btn:focus-visible svg {\n    fill: #000;\n}\n\n.dx-btn-secondary:focus-visible svg {\n    fill: none;\n    stroke: #000;\n}\n\n.dx-hero-dots {\n    position: absolute;\n    z-index: 3;\n    right: var(--dx-gutter);\n    bottom: calc(6vw + 4.75rem);\n    display: flex;\n    gap: 0.4rem;\n}\n\n.dx-hero-dot {\n    position: relative;\n    width: 1.6rem;\n    height: 3px;\n    border-radius: 3px;\n    background: rgba(255, 255, 255, 0.25);\n    cursor: pointer;\n    overflow: hidden;\n    transition: width 0.4s var(--dx-ease-out), background-color 0.2s;\n}\n\n.dx-hero-dot:hover,\n.dx-hero-dot:focus-visible {\n    background: rgba(255, 255, 255, 0.45);\n}\n\n.dx-hero-dot.is-active {\n    width: 3.2rem;\n}\n\n.dx-hero-dot.is-active::after {\n    content: \"\";\n    position: absolute;\n    inset: 0;\n    background: #fff;\n    transform-origin: left;\n    animation: dx-progress var(--dx-hero-interval, 9s) linear both;\n}\n\n.dx-hero.is-static .dx-hero-dot.is-active::after {\n    animation: none;\n}\n\n@keyframes dx-progress {\n    from { transform: scaleX(0); }\n    to { transform: scaleX(1); }\n}\n\n/* LITE MODE (slower TV boxes): the billboard holds still. Its slow zoom repainted the whole screen\n   every frame — about 20 fps of work on a Fire TV Stick even with nothing pressed — which left less\n   for the remote. The active dot fills at once instead of counting down. */\nhtml[data-dx-lite] .dx-hero-backdrop.kb {\n    animation: none;\n}\n\n/* …and doesn't keep each full-screen backdrop on a GPU layer of its own: a Fire TV Stick's graphics\n   driver crashed (Hank closed) moving from Home to Settings with ~300 MB of memory left */\nhtml[data-dx-lite] .dx-hero-backdrop {\n    will-change: auto;\n}\n\nhtml[data-dx-lite] .dx-hero-dot.is-active::after {\n    animation: none;\n    transform: none;\n}\n\n/* Rows that follow the billboard sit above its fade */\n#app [class*=\"board-content-\"]:not([class*=\"board-content-container\"]) > .dx-hero ~ * {\n    position: relative;\n    z-index: 2;\n}\n\n/* Shared rating / meta pills */\n.dx-imdb {\n    display: inline-flex;\n    align-items: center;\n    gap: 0.35rem;\n    font-weight: 700;\n    color: #fff;\n}\n\n.dx-imdb i {\n    font-style: normal;\n    font-size: 0.68em;\n    font-weight: 900;\n    letter-spacing: -0.01em;\n    line-height: 1;\n    padding: 0.18em 0.32em;\n    border-radius: 3px;\n    background: #f5c518;\n    color: #000;\n}\n\n.dx-match {\n    font-weight: 700;\n    color: #46d369;\n}\n\n.dx-pill {\n    display: inline-flex;\n    align-items: center;\n    height: 1.35rem;\n    padding: 0 0.45rem;\n    border: 1px solid rgba(255, 255, 255, 0.4);\n    border-radius: 3px;\n    font-size: 0.75rem;\n    font-weight: 600;\n    color: var(--dx-text-2);\n}\n\n.dx-sep {\n    width: 4px;\n    height: 4px;\n    border-radius: 50%;\n    background: var(--dx-text-3);\n}\n\n/* =====================================================================\n   7. CAROUSEL ARROWS + PREVIEW CARD + RATING BADGES (plugin parts)\n   ===================================================================== */\n\n.dx-arrow {\n    position: absolute;\n    z-index: 4;\n    bottom: 0.75rem;\n    width: calc(var(--dx-gutter) - 0.35rem);\n    min-width: 2.75rem;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    color: #fff;\n    cursor: pointer;\n    opacity: 0;\n    transition: opacity 0.25s, background-color 0.25s;\n}\n\n.dx-arrow svg {\n    width: 2rem;\n    height: 2rem;\n    transform: scale(var(--dx-arrow-scale, 1));\n    transition: transform 0.25s var(--dx-ease-out);\n}\n\n.dx-arrow-prev {\n    left: 0;\n    background: linear-gradient(90deg, rgba(11, 11, 13, 0.92), rgba(11, 11, 13, 0.4));\n}\n\n.dx-arrow-next {\n    right: 0;\n    background: linear-gradient(270deg, rgba(11, 11, 13, 0.92), rgba(11, 11, 13, 0.4));\n}\n\n[class*=\"meta-row\"]:hover > .dx-arrow:not(.is-hidden) {\n    opacity: 1;\n}\n\n.dx-arrow:hover,\n.dx-arrow:focus-visible {\n    --dx-arrow-scale: 1.25;\n}\n\n.dx-arrow.is-hidden {\n    pointer-events: none;\n}\n\n/* Row page indicator */\n.dx-row-pages {\n    position: absolute;\n    top: 0.95rem;\n    right: var(--dx-gutter);\n    display: flex;\n    gap: 3px;\n    opacity: 0;\n    transition: opacity 0.3s;\n}\n\n[class*=\"meta-row\"]:hover > .dx-row-pages,\n[class*=\"meta-row\"]:focus-visible > .dx-row-pages {\n    opacity: 1;\n}\n\n.dx-row-pages span {\n    width: 0.8rem;\n    height: 2px;\n    background: rgba(255, 255, 255, 0.25);\n}\n\n.dx-row-pages span.is-active {\n    background: rgba(255, 255, 255, 0.85);\n}\n\n/* Header pushes \"See all\" left of the page dots */\n#app [class*=\"meta-row\"]:has(> .dx-row-pages) > [class*=\"header-container\"] {\n    padding-right: calc(var(--dx-gutter) + 6rem) !important;\n}\n\n/* IMDb badge on posters */\n.dx-badge {\n    position: absolute;\n    z-index: 4;\n    top: 0.45rem;\n    left: 0.45rem;\n    display: inline-flex;\n    align-items: center;\n    gap: 0.3rem;\n    height: 1.35rem;\n    padding: 0 0.4rem 0 0.25rem;\n    border-radius: 4px;\n    background: rgba(0, 0, 0, 0.72);\n    backdrop-filter: blur(6px);\n    font-size: 0.72rem;\n    font-weight: 700;\n    color: #fff;\n    pointer-events: none;\n    animation: dx-fade 0.4s both;\n}\n\n.dx-badge i {\n    font-style: normal;\n    font-size: 0.6rem;\n    font-weight: 900;\n    padding: 0.12rem 0.22rem;\n    border-radius: 2px;\n    background: #f5c518;\n    color: #000;\n    line-height: 1;\n}\n\n/* Anime scores (Kitsu / AniList) get their own colour so they never read as IMDb */\n.dx-badge.is-anime i {\n    background: #3db4f2;\n    color: #fff;\n}\n\n/* Continue Watching as wide cards */\n.dx-wide-art {\n    position: absolute;\n    inset: 0;\n    z-index: 1;\n    background-size: cover;\n    background-position: center;\n    pointer-events: none;\n}\n\n.dx-wide-art::after {\n    content: \"\";\n    position: absolute;\n    inset: 0;\n    background: linear-gradient(0deg, rgba(0, 0, 0, 0.75) 0%, rgba(0, 0, 0, 0.1) 45%, transparent 70%);\n}\n\n.dx-wide-logo {\n    position: absolute;\n    z-index: 2;\n    left: 0.85rem;\n    bottom: 1.15rem;\n    max-width: 55%;\n    max-height: 32%;\n    object-fit: contain;\n    object-position: left bottom;\n    filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.7));\n}\n\n.dx-wide-name {\n    position: absolute;\n    z-index: 2;\n    left: 0.85rem;\n    right: 0.85rem;\n    bottom: 1.1rem;\n    font-size: 1rem;\n    font-weight: 700;\n    color: #fff;\n    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7);\n    white-space: nowrap;\n    overflow: hidden;\n    text-overflow: ellipsis;\n}\n\n#app [class*=\"continue-watching-row\"][data-dx-wide-row] [class*=\"poster-container\"] {\n    padding-top: 56.25% !important;\n}\n\n#app [class*=\"continue-watching-row\"][data-dx-wide-row] [class*=\"poster-image-layer\"] {\n    opacity: 0;\n}\n\n#app [class*=\"continue-watching-row\"][data-dx-wide-row] [class*=\"progress-bar-layer\"],\n#app [class*=\"continue-watching-row\"][data-dx-wide-row] [class*=\"play-icon-layer\"],\n#app [class*=\"continue-watching-row\"][data-dx-wide-row] [class*=\"new-videos\"],\n#app [class*=\"continue-watching-row\"][data-dx-wide-row] [class*=\"watched-icon-layer\"] {\n    z-index: 3;\n}\n\n/* Hover preview — unfolds out of the card like Netflix's mini-modal. The outer box carries the\n   shadow (it follows the clipped shape), the inner layer is revealed from the card's outline. */\n/* The title under an open hover card: hidden once the card has grown over it, back at once as it closes */\n#app [data-dx-covered] [class*=\"poster-container\"] {\n    opacity: 0;\n    transition: opacity 0.15s 0.2s;\n}\n\n.dx-preview {\n    position: fixed;\n    z-index: 900;\n    opacity: 0;\n    visibility: hidden;\n    pointer-events: none;\n    will-change: transform, opacity;\n    transition:\n        transform 0.2s ease,\n        opacity 0.2s ease,\n        visibility 0s linear 0.2s;\n}\n\n.dx-preview.is-open {\n    opacity: 1;\n    visibility: visible;\n    pointer-events: auto;\n    transition: opacity 0.1s ease, visibility 0s;\n}\n\n.dx-preview.is-closing {\n    visibility: visible;\n    opacity: 0;\n    transform: scale(0.97) !important;\n    transition: transform 0.2s ease, opacity 0.2s ease;\n}\n\n.dx-preview-inner {\n    position: relative;\n    min-height: inherit;\n    display: flex;\n    flex-direction: column;\n    border-radius: 8px;\n    background: #181818;\n    overflow: hidden;\n    transition: clip-path 0.48s cubic-bezier(0.2, 0.85, 0.25, 1);\n    will-change: clip-path;\n}\n\n/* fine hairline so the panel's edge reads crisp against the page */\n.dx-preview-inner::after {\n    content: \"\";\n    position: absolute;\n    inset: 0;\n    z-index: 6;\n    border-radius: inherit;\n    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);\n    pointer-events: none;\n}\n\n/* Aura: the title's own colours glowing softly around the panel once it has opened,\n   with a deep shadow underneath for lift */\n.dx-preview-aura {\n    position: absolute;\n    z-index: -1;\n    inset: -14px -18px -22px;\n    border-radius: 22px;\n    background: #181818 center / cover no-repeat;\n    filter: blur(30px) saturate(1.5) brightness(0.9);\n    opacity: 0;\n    transform: scale(0.92);\n    transition: opacity 0.55s ease 0.16s, transform 0.6s cubic-bezier(0.2, 0.85, 0.25, 1) 0.1s;\n    pointer-events: none;\n    will-change: opacity, transform;\n}\n\n.dx-preview::before {\n    content: \"\";\n    position: absolute;\n    z-index: -2;\n    inset: 10% 6% -4%;\n    border-radius: 18px;\n    background: rgba(0, 0, 0, 0.85);\n    filter: blur(28px);\n    opacity: 0;\n    transition: opacity 0.4s ease 0.12s;\n    pointer-events: none;\n}\n\n.dx-preview.is-open .dx-preview-aura {\n    opacity: 0.55;\n    transform: none;\n}\n\n.dx-preview.is-open::before {\n    opacity: 1;\n}\n\n.dx-preview.is-closing .dx-preview-aura,\n.dx-preview.is-closing::before {\n    transition-delay: 0s;\n}\n\n/* the card's own artwork, fading into the panel as it unfolds */\n.dx-preview-ghost {\n    position: absolute;\n    z-index: 5;\n    /* the same corners as the poster it grows out of */\n    border-radius: var(--dx-radius);\n    background: #222 center / cover no-repeat;\n    pointer-events: none;\n    opacity: 1;\n    /* fades only once the panel's artwork is showing around it: no see-through moment */\n    transition: opacity 0.3s ease 0.16s;\n    will-change: opacity;\n}\n\n.dx-preview.is-open .dx-preview-ghost {\n    opacity: 0;\n}\n\n/* details settle in just after the panel has opened */\n.dx-preview .dx-preview-body {\n    opacity: 0;\n    transform: translateY(8px);\n    transition: opacity 0.3s ease 0.16s, transform 0.4s cubic-bezier(0.2, 0.85, 0.25, 1) 0.14s;\n}\n\n.dx-preview.is-open .dx-preview-body {\n    opacity: 1;\n    transform: none;\n}\n\n.dx-preview-media {\n    position: relative;\n    aspect-ratio: 16 / 9;\n    background: #2a2a2a center / cover no-repeat;\n    cursor: pointer;\n}\n\n/* its own rounded top as well: the zooming artwork and the trailer are layers of their own, and\n   the panel's rounded clip alone can let their corners show square while the card unfolds */\n.dx-preview-media {\n    overflow: hidden;\n    border-radius: var(--dx-radius) var(--dx-radius) 0 0;\n}\n\n.dx-preview-media::before {\n    content: \"\";\n    position: absolute;\n    inset: 0;\n    background: inherit;\n    transform-origin: 60% 40%;\n}\n\n.dx-preview.is-open .dx-preview-media::before {\n    animation: dx-preview-zoom 6s ease-out both;\n}\n\n@keyframes dx-preview-zoom {\n    from { transform: scale(1); }\n    to { transform: scale(1.08); }\n}\n\n.dx-preview-media::after {\n    content: \"\";\n    position: absolute;\n    inset: 0;\n    background: linear-gradient(0deg, #181818 0%, rgba(24, 24, 24, 0.35) 22%, transparent 45%);\n}\n\n.dx-preview-media img {\n    position: absolute;\n    z-index: 1;\n    left: 0.9rem;\n    bottom: 0.7rem;\n    max-width: 58%;\n    max-height: 40%;\n    object-fit: contain;\n    object-position: left bottom;\n    filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.8));\n}\n\n.dx-preview-name {\n    position: absolute;\n    z-index: 1;\n    left: 0.9rem;\n    right: 0.9rem;\n    bottom: 0.7rem;\n    font-size: 1.2rem;\n    font-weight: 800;\n    line-height: 1.15;\n    color: #fff;\n    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);\n}\n\n.dx-preview-media.has-logo .dx-preview-name {\n    display: none;\n}\n\n\n.dx-preview-body {\n    flex: 1;\n    padding: 0.85rem 1rem 1.1rem;\n    display: flex;\n    flex-direction: column;\n    gap: 0.75rem;\n}\n\n.dx-preview-actions {\n    display: flex;\n    align-items: center;\n    gap: 0.5rem;\n}\n\n.dx-round {\n    position: relative;\n    width: 2.5rem;\n    height: 2.5rem;\n    flex: none;\n    display: inline-flex;\n    align-items: center;\n    justify-content: center;\n    border-radius: 50%;\n    border: 2px solid rgba(255, 255, 255, 0.5);\n    background: rgba(42, 42, 42, 0.6);\n    color: #fff;\n    cursor: pointer;\n    transition: border-color 0.15s, background-color 0.15s;\n}\n\n.dx-round:hover,\n.dx-round:focus-visible {\n    border-color: #fff;\n    background: rgba(255, 255, 255, 0.1);\n}\n\n.dx-round svg {\n    width: 1.2rem;\n    height: 1.2rem;\n}\n\n.dx-round.is-primary {\n    background: #fff;\n    border-color: #fff;\n    color: #000;\n}\n\n.dx-round.is-primary:hover,\n.dx-round.is-primary:focus-visible {\n    background: rgba(255, 255, 255, 0.8);\n}\n\n.dx-round.is-primary svg {\n    margin-left: 2px;\n}\n\n.dx-round.is-end {\n    margin-left: auto;\n}\n\n/* Remove from Continue Watching: quieter than the others until pointed at */\n.dx-round.dx-remove {\n    border-color: rgba(255, 255, 255, 0.28);\n    color: rgba(255, 255, 255, 0.8);\n}\n\n.dx-round.dx-remove:hover,\n.dx-round.dx-remove:focus-visible {\n    border-color: var(--dx-accent);\n    background: color-mix(in srgb, var(--dx-accent) 22%, transparent);\n    color: #fff;\n}\n\n.dx-round.dx-remove + .dx-round {\n    margin-left: 0.5rem;\n}\n\n/* the last button's tooltip opens leftwards so the card's edge never cuts it off */\n.dx-preview-actions .dx-round:last-child[data-tip]::after {\n    left: auto;\n    right: 0;\n    transform: translate(0, 4px);\n}\n\n.dx-preview-actions .dx-round:last-child[data-tip]:hover::after,\n.dx-preview-actions .dx-round:last-child[data-tip]:focus-visible::after {\n    transform: none;\n}\n\n.dx-round.is-pop {\n    animation: dx-pop-btn 0.35s var(--dx-ease-out);\n}\n\n@keyframes dx-pop-btn {\n    40% { transform: scale(1.2); }\n}\n\n/* Small tooltip above the round buttons */\n.dx-round[data-tip]::after {\n    content: attr(data-tip);\n    position: absolute;\n    bottom: calc(100% + 0.6rem);\n    left: 50%;\n    transform: translate(-50%, 4px);\n    padding: 0.35rem 0.6rem;\n    border-radius: 4px;\n    background: #e6e6e6;\n    color: #111;\n    font-size: 0.78rem;\n    font-weight: 700;\n    white-space: nowrap;\n    opacity: 0;\n    pointer-events: none;\n    transition: opacity 0.15s, transform 0.15s;\n}\n\n.dx-round[data-tip]:hover::after,\n.dx-round[data-tip]:focus-visible::after {\n    opacity: 1;\n    transform: translate(-50%, 0);\n}\n\n.dx-round.is-end[data-tip]::after {\n    left: auto;\n    right: 0;\n    transform: translate(0, 4px);\n}\n\n.dx-round.is-end[data-tip]:hover::after,\n.dx-round.is-end[data-tip]:focus-visible::after {\n    transform: none;\n}\n\n.dx-preview-facts {\n    display: flex;\n    flex-wrap: wrap;\n    align-items: center;\n    gap: 0.3rem 0.55rem;\n    font-size: 0.88rem;\n    font-weight: 500;\n    color: #bcbcbc;\n}\n\n.dx-preview-facts .dx-match {\n    color: #46d369;\n    font-weight: 700;\n}\n\n.dx-hd {\n    padding: 0 0.3rem;\n    border: 1px solid rgba(255, 255, 255, 0.4);\n    border-radius: 3px;\n    font-size: 0.68rem;\n    font-weight: 700;\n    line-height: 1.3;\n    color: rgba(255, 255, 255, 0.85);\n}\n\n.dx-preview-genres {\n    display: flex;\n    flex-wrap: wrap;\n    align-items: center;\n    gap: 0.25rem 0.45rem;\n    font-size: 0.88rem;\n    color: #fff;\n}\n\n.dx-preview-genres span + span::before {\n    content: \"•\";\n    margin-right: 0.45rem;\n    color: #646464;\n}\n\n/* ---------- Intro (pre-rendered film, see plugin) ---------- */\n.dx-splash {\n    position: fixed;\n    inset: 0;\n    z-index: 100000;\n    background: #000;\n    cursor: pointer;\n    transition: opacity 0.6s ease, visibility 0.6s;\n}\n\n.dx-splash.is-done {\n    opacity: 0;\n    visibility: hidden;\n}\n\n.dx-splash-video {\n    position: absolute;\n    inset: 0;\n    width: 100%;\n    height: 100%;\n    object-fit: cover;\n    background: #000;\n}\n\n/* Fallback when video can't play: opacity/transform only, so it stays on the compositor */\n.dx-splash-mark {\n    position: absolute;\n    left: 50%;\n    top: 50%;\n    font-family: \"Bebas Neue\", \"Inter\", sans-serif;\n    font-size: clamp(5rem, 16vw, 18rem);\n    line-height: 1;\n    color: var(--dx-accent);\n    transform: translate(-50%, -50%);\n    animation: dx-intro-fallback 1.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;\n    will-change: transform, opacity;\n}\n\n@keyframes dx-intro-fallback {\n    0% { opacity: 0; transform: translate(-50%, -50%) scale(0.92); }\n    30% { opacity: 1; transform: translate(-50%, -50%) scale(1); }\n    75% { opacity: 1; transform: translate(-50%, -50%) scale(1.04); }\n    100% { opacity: 0; transform: translate(-50%, -50%) scale(1.2); }\n}\n\n/* =====================================================================\n   8. DETAIL PAGE\n   ===================================================================== */\n\n#app [class*=\"metadetails-container\"] > [class*=\"background-image-layer\"] {\n    opacity: 1;\n}\n\n#app [class*=\"metadetails-container\"] > [class*=\"background-image-layer\"] img {\n    opacity: 1 !important;\n    filter: none !important;\n    object-fit: cover;\n    object-position: center 20%;\n    animation: dx-fade 0.9s var(--dx-ease) both;\n}\n\n#app [class*=\"metadetails-container\"] > [class*=\"background-image-layer\"]::after {\n    content: \"\";\n    position: absolute;\n    inset: 0;\n    background:\n        linear-gradient(90deg, rgba(11, 11, 13, 0.94) 0%, rgba(11, 11, 13, 0.7) 32%, rgba(11, 11, 13, 0.12) 60%, rgba(11, 11, 13, 0.35) 100%),\n        linear-gradient(0deg, rgba(11, 11, 13, 0.9) 0%, transparent 38%),\n        linear-gradient(180deg, rgba(0, 0, 0, 0.5) 0%, transparent 18%);\n}\n\n#app [class*=\"metadetails-container\"] > nav[class*=\"horizontal-nav-bar\"] {\n    height: var(--dx-nav-h);\n    padding: 0 var(--dx-gutter) 0 calc(var(--dx-gutter) - 0.6rem);\n    background: transparent;\n}\n\n#app [class*=\"metadetails-container\"] > nav [class*=\"back-button-container\"],\n#app [class*=\"player-container\"] nav [class*=\"back-button-container\"] {\n    height: 2.5rem;\n    width: 2.5rem;\n    margin: 0;\n    border-radius: 50%;\n    background: rgba(0, 0, 0, 0.45);\n    backdrop-filter: blur(8px);\n    transition: background-color 0.2s, transform 0.2s;\n}\n\n#app [class*=\"metadetails-container\"] > nav [class*=\"back-button-container\"]:hover,\n#app [class*=\"player-container\"] nav [class*=\"back-button-container\"]:hover,\n#app [class*=\"metadetails-container\"] > nav [class*=\"back-button-container\"]:focus-visible,\n#app [class*=\"player-container\"] nav [class*=\"back-button-container\"]:focus-visible {\n    background: rgba(255, 255, 255, 0.16);\n    transform: translateX(-2px);\n}\n\n#app [class*=\"metadetails-content\"] {\n    padding-left: var(--dx-gutter);\n}\n\n#app [class*=\"metadetails-content\"] > [class*=\"meta-preview-container\"] {\n    padding-top: 1rem;\n    padding-bottom: 8vh;\n    justify-content: flex-end;\n}\n\n#app [class*=\"metadetails-content\"] > [class*=\"meta-preview-container\"] > [class*=\"meta-info-container\"] {\n    flex: 0 1 auto;\n}\n\n#app [class*=\"metadetails-content\"] > [class*=\"meta-preview-container\"] > [class*=\"action-buttons-container\"] {\n    margin-top: 1.75rem;\n}\n\n/* Meta preview (detail + discover side panel) */\n#app [class*=\"meta-preview-container\"] [class*=\"meta-info-container\"] {\n    padding-right: 1rem;\n}\n\n#app [class*=\"meta-preview-container\"] [class*=\"logo\"] {\n    filter: drop-shadow(0 6px 24px rgba(0, 0, 0, 0.6));\n    animation: dx-rise 0.6s var(--dx-ease-out) both;\n}\n\n#app [class*=\"meta-preview-container\"] [class*=\"logo-placeholder\"] {\n    font-size: clamp(2rem, 3.4vw, 3.4rem);\n    font-weight: 800;\n    letter-spacing: -0.02em;\n    line-height: 1.05;\n}\n\n#app [class*=\"meta-preview-container\"] [class*=\"runtime-release-info-container\"] {\n    gap: 1.1rem;\n    flex-wrap: wrap;\n}\n\n#app [class*=\"meta-preview-container\"] [class*=\"runtime-label\"],\n#app [class*=\"meta-preview-container\"] [class*=\"release-info-label\"] {\n    font-size: 1rem;\n    font-weight: 600;\n    color: var(--dx-text-2);\n    margin: 0;\n}\n\n#app [class*=\"meta-preview-container\"] [class*=\"imdb-button-container\"] {\n    height: 1.9rem;\n    padding: 0 0.6rem;\n    gap: 0.45rem;\n    border-radius: var(--dx-radius-s);\n    background: rgba(245, 197, 24, 0.12);\n    border: 1px solid rgba(245, 197, 24, 0.35);\n    transition: background-color 0.2s;\n}\n\n#app [class*=\"meta-preview-container\"] [class*=\"imdb-button-container\"]:hover,\n#app [class*=\"meta-preview-container\"] [class*=\"imdb-button-container\"]:focus-visible {\n    background: rgba(245, 197, 24, 0.22);\n}\n\n#app [class*=\"meta-preview-container\"] [class*=\"imdb-button-container\"] [class*=\"label\"] {\n    font-weight: 800;\n    color: #fff;\n}\n\n#app [class*=\"meta-preview-container\"] [class*=\"imdb-button-container\"] svg {\n    color: #f5c518;\n}\n\n#app [class*=\"meta-preview-container\"] [class*=\"meta-links-container\"] [class*=\"label-container\"] {\n    font-size: 0.72rem;\n    font-weight: 700;\n    letter-spacing: 0.14em;\n    text-transform: uppercase;\n    color: var(--dx-text-3);\n    opacity: 1;\n}\n\n#app [class*=\"meta-preview-container\"] [class*=\"link-container\"] {\n    display: inline-flex !important;\n    align-items: center;\n    justify-content: center;\n    height: 2rem;\n    /* optical centring: the font reserves descender space below, so nudge capitals down */\n    padding: 0.15em 0.85rem 0 !important;\n    line-height: 1 !important;\n    vertical-align: middle;\n    border-radius: 999px;\n    background: rgba(255, 255, 255, 0.07);\n    border: 1px solid var(--dx-line);\n    font-size: 0.85rem;\n    font-weight: 500;\n    color: var(--dx-text);\n    transition: background-color 0.2s, border-color 0.2s;\n}\n\n#app [class*=\"meta-preview-container\"] [class*=\"link-container\"]:hover,\n#app [class*=\"meta-preview-container\"] [class*=\"link-container\"]:focus-visible {\n    background: rgba(255, 255, 255, 0.14);\n    border-color: var(--dx-line-strong);\n}\n\n#app [class*=\"meta-preview-container\"] [class*=\"description-container\"] {\n    font-size: 1.02rem;\n    line-height: 1.6;\n    color: rgba(255, 255, 255, 0.86);\n    max-width: 48rem;\n}\n\n#app [class*=\"meta-preview-container\"] [class*=\"description-container\"] [class*=\"label-container\"] {\n    display: none;\n}\n\n/* Action buttons: first (Play/Trailer) is a solid button, the rest are round */\n#app [class*=\"meta-preview-container\"] [class*=\"action-buttons-container\"] {\n    gap: 0.6rem;\n    align-items: center;\n}\n\n#app [class*=\"meta-preview-container\"] [class*=\"action-button-container\"],\n#app [class*=\"meta-preview-container\"] [class*=\"group-container\"] {\n    height: 3rem;\n    min-width: 3rem;\n    border-radius: 999px;\n    background: rgba(42, 42, 48, 0.65);\n    border: 1.5px solid rgba(255, 255, 255, 0.28);\n    backdrop-filter: blur(10px);\n    transition: background-color 0.2s, border-color 0.2s, transform 0.2s var(--dx-ease-out);\n}\n\n#app [class*=\"meta-preview-container\"] [class*=\"action-button-container\"]:hover,\n#app [class*=\"meta-preview-container\"] [class*=\"action-button-container\"]:focus-visible {\n    border-color: #fff;\n    background: rgba(255, 255, 255, 0.12);\n    transform: translateY(-1px);\n}\n\n#app [class*=\"meta-preview-container\"] [class*=\"group-container\"] [class*=\"icon-container\"] {\n    border-radius: 999px;\n    transition: background-color 0.2s;\n}\n\n#app [class*=\"meta-preview-container\"] [class*=\"group-container\"] [class*=\"icon-container\"]:hover,\n#app [class*=\"meta-preview-container\"] [class*=\"group-container\"] [class*=\"icon-container\"]:focus-visible {\n    background: rgba(255, 255, 255, 0.12);\n}\n\n#app [class*=\"meta-preview-container\"] [class*=\"action-button-container\"][class*=\"wide\"] {\n    padding: 0 1.5rem 0 1.15rem;\n    border-radius: var(--dx-radius);\n    background: #fff;\n    border-color: #fff;\n    color: #000;\n}\n\n#app [class*=\"meta-preview-container\"] [class*=\"action-button-container\"][class*=\"wide\"] * {\n    color: #000 !important;\n}\n\n#app [class*=\"meta-preview-container\"] [class*=\"action-button-container\"][class*=\"wide\"] [class*=\"label\"] {\n    font-weight: 700;\n    font-size: 1rem;\n}\n\n#app [class*=\"meta-preview-container\"] [class*=\"action-button-container\"][class*=\"wide\"]:hover,\n#app [class*=\"meta-preview-container\"] [class*=\"action-button-container\"][class*=\"wide\"]:focus-visible {\n    background: rgba(255, 255, 255, 0.84);\n}\n\n/* Episodes / streams panel */\n#app [class*=\"metadetails-content\"] [class*=\"videos-list-container\"],\n#app [class*=\"metadetails-content\"] [class*=\"streams-list-container\"] {\n    flex: 0 0 clamp(28rem, 31vw, 42rem) !important;\n    width: clamp(28rem, 31vw, 42rem);\n    margin: 0.75rem var(--dx-gutter) 1.5rem 0;\n    border-radius: var(--dx-radius-l);\n    background: rgba(19, 19, 23, 0.82);\n    border: 1px solid var(--dx-line);\n    backdrop-filter: blur(24px) saturate(140%);\n    box-shadow: var(--dx-shadow-2);\n    animation: dx-slide-in 0.5s var(--dx-ease-out) both;\n}\n\n@keyframes dx-slide-in {\n    from { opacity: 0; transform: translateX(24px); }\n    to { opacity: 1; transform: none; }\n}\n\n#app [class*=\"seasons-bar-container\"] {\n    padding: 0.5rem 0.75rem;\n    border-bottom: 1px solid var(--dx-line);\n}\n\n#app [class*=\"seasons-bar-container\"] [class*=\"button-container\"] {\n    border-radius: var(--dx-radius);\n}\n\n#app [class*=\"seasons-bar-container\"] [class*=\"button-container\"]:hover,\n#app [class*=\"seasons-bar-container\"] [class*=\"button-container\"]:focus-visible {\n    background: rgba(255, 255, 255, 0.07);\n}\n\n#app [class*=\"seasons-popup-label-container\"] [class*=\"button-container\"] {\n    background: rgba(255, 255, 255, 0.07);\n    border: 1px solid var(--dx-line);\n    font-weight: 700;\n}\n\n#app [class*=\"videos-list-container\"] [class*=\"search-bar-container\"] {\n    margin: 0.75rem;\n    border-radius: var(--dx-radius);\n    background: rgba(255, 255, 255, 0.05);\n    border: 1px solid var(--dx-line);\n}\n\n#app [class*=\"video-container\"] {\n    margin: 0 0.5rem;\n    border-radius: var(--dx-radius);\n    transition: background-color 0.2s;\n}\n\n#app [class*=\"video-container\"]:hover,\n#app [class*=\"video-container\"]:focus-visible {\n    background: rgba(255, 255, 255, 0.06);\n}\n\n#app [class*=\"video-container\"][class*=\"selected\"] {\n    background: rgba(255, 255, 255, 0.09);\n    box-shadow: inset 3px 0 0 var(--dx-accent);\n}\n\n#app [class*=\"video-container\"] [class*=\"thumbnail-container\"] {\n    border-radius: var(--dx-radius-s);\n    overflow: hidden;\n}\n\n#app [class*=\"video-container\"] [class*=\"title-container\"] {\n    font-weight: 600;\n    color: var(--dx-text);\n}\n\n#app [class*=\"video-container\"] [class*=\"released-container\"] {\n    color: var(--dx-text-3);\n}\n\n#app [class*=\"video-container\"] [class*=\"upcoming-watched-container\"] > * {\n    border-radius: var(--dx-radius-s);\n}\n\n#app [class*=\"video-container\"] [class*=\"watched-container\"] {\n    background: rgba(70, 211, 105, 0.15);\n    color: #46d369;\n}\n\n#app [class*=\"streams-list-container\"] [class*=\"select-choices-wrapper\"] {\n    padding: 0.5rem 0.75rem;\n    border-bottom: 1px solid var(--dx-line);\n}\n\n#app [class*=\"streams-list-container\"] [class*=\"stream-container\"] {\n    margin: 0.2rem 0.5rem;\n    border-radius: var(--dx-radius);\n    transition: background-color 0.2s, transform 0.2s var(--dx-ease-out);\n}\n\n#app [class*=\"streams-list-container\"] [class*=\"stream-container\"]:hover,\n#app [class*=\"streams-list-container\"] [class*=\"stream-container\"]:focus-visible {\n    background: rgba(255, 255, 255, 0.07);\n    transform: translateX(3px);\n}\n\n/* A stream's right-click menu lives inside its card: lift that card above the ones after it,\n   otherwise they paint over the menu */\n#app [class*=\"streams-list-container\"] [class*=\"stream-container\"]:has([class*=\"menu-container\"]) {\n    position: relative;\n    z-index: 40;\n    transform: none;\n}\n\n#app [class*=\"streams-list-container\"] [class*=\"stream-container\"] [class*=\"menu-container\"] {\n    z-index: 41;\n}\n\n#app [class*=\"streams-list-container\"] [class*=\"streams-container\"] > [class*=\"stream-container\"] {\n    align-self: stretch;\n    width: auto !important;\n    padding: 0.8rem 1rem;\n}\n\n#app [class*=\"streams-list-container\"] [class*=\"stream-container\"] [class*=\"info-container\"] {\n    width: 8.5rem;\n}\n\n#app [class*=\"streams-list-container\"] [class*=\"stream-container\"] [class*=\"description-container\"] {\n    max-width: none !important;\n    flex: 1 1 0 !important;\n    white-space: pre-wrap !important;\n    overflow-wrap: anywhere;\n    max-height: none !important;\n    font-size: 0.85rem;\n    line-height: 1.45;\n}\n\n#app [class*=\"streams-list-container\"] [class*=\"addon-name\"] {\n    font-weight: 700;\n    color: var(--dx-text);\n}\n\n#app [class*=\"streams-list-container\"] [class*=\"description-container\"] {\n    color: var(--dx-text-2);\n}\n\n/* =====================================================================\n   9. DISCOVER / LIBRARY / SEARCH / CALENDAR\n   ===================================================================== */\n\n#app [class*=\"discover-content\"],\n#app [class*=\"library-content\"],\n#app [class*=\"search-content\"] {\n    padding-top: 0.75rem;\n}\n\n#app [class*=\"search-content\"] {\n    padding-left: 0 !important;\n    padding-right: 0 !important;\n}\n\n#app [class*=\"discover-content\"] [class*=\"catalog-container\"] {\n    padding-left: calc(var(--dx-gutter) - 0.35rem);\n}\n\n#app [class*=\"library-content\"] {\n    padding-left: calc(var(--dx-gutter) - 0.35rem);\n    padding-right: calc(var(--dx-gutter) - 0.35rem);\n}\n\n#app [class*=\"selectable-inputs-container\"] {\n    gap: 0.6rem;\n    padding: 0 0.35rem 0.75rem;\n}\n\n/* Dropdowns / filters / chips */\n#app [class*=\"multiselect-menu\"] > [class*=\"button-container\"],\n#app [class*=\"select-input\"] > [class*=\"button-container\"],\n#app [class*=\"filter-button\"],\n#app [class*=\"selectable-inputs\"] [class*=\"button-container\"] {\n    height: 2.5rem;\n    border-radius: var(--dx-radius);\n    background: var(--dx-surface);\n    border: 1px solid var(--dx-line);\n    transition: background-color 0.2s, border-color 0.2s;\n}\n\n#app [class*=\"multiselect-menu\"] > [class*=\"button-container\"]:hover,\n#app [class*=\"filter-button\"]:hover,\n#app [class*=\"multiselect-menu\"] > [class*=\"button-container\"]:focus-visible,\n#app [class*=\"filter-button\"]:focus-visible {\n    background: var(--dx-surface-2);\n    border-color: var(--dx-line-strong);\n}\n\n#app [class*=\"multiselect-menu\"] [class*=\"text\"] {\n    font-size: 0.9rem;\n    font-weight: 600;\n}\n\n#app [class*=\"chips\"] [class*=\"chip\"] {\n    height: 2.2rem;\n    padding: 0 1rem;\n    border-radius: 999px;\n    background: var(--dx-surface);\n    border: 1px solid var(--dx-line);\n    font-size: 0.85rem;\n    font-weight: 600;\n    color: var(--dx-text-2);\n    transition: background-color 0.2s, color 0.2s, border-color 0.2s;\n}\n\n#app [class*=\"chips\"] [class*=\"chip\"]:hover,\n#app [class*=\"chips\"] [class*=\"chip\"]:focus-visible {\n    color: var(--dx-text);\n    border-color: var(--dx-line-strong);\n}\n\n#app [class*=\"chips\"] [class*=\"chip\"][class*=\"active\"] {\n    background: #fff;\n    border-color: #fff;\n    color: #000;\n}\n\n/* Grids */\n#app [class*=\"discover-content\"] [class*=\"meta-items-container\"],\n#app [class*=\"library-content\"] [class*=\"meta-items-container\"] {\n    grid-template-columns: repeat(auto-fill, minmax(clamp(9.5rem, 11vw, 13rem), 1fr)) !important;\n    gap: 0.35rem 0;\n    padding-bottom: 3rem;\n}\n\n/* Discover side preview */\n#app [class*=\"discover-content\"] > [class*=\"meta-preview-container\"] {\n    margin: 0 var(--dx-gutter) 1.25rem 0.75rem;\n    border-radius: var(--dx-radius-l);\n    background: var(--dx-bg-raised);\n    border: 1px solid var(--dx-line);\n    overflow: hidden;\n    box-shadow: var(--dx-shadow-2);\n}\n\n#app [class*=\"discover-content\"] > [class*=\"meta-preview-container\"] [class*=\"background-image-layer\"] img {\n    opacity: 0.55;\n    filter: none;\n}\n\n#app [class*=\"discover-content\"] > [class*=\"meta-preview-container\"] [class*=\"background-image-layer\"]::after {\n    content: \"\";\n    position: absolute;\n    inset: 0;\n    background: linear-gradient(0deg, var(--dx-bg-raised) 20%, rgba(19, 19, 23, 0.55) 60%, rgba(19, 19, 23, 0.3) 100%);\n}\n\n/* Empty / message states */\n#app [class*=\"message-container\"],\n#app [class*=\"placeholder-label\"] {\n    color: var(--dx-text-3);\n}\n\n/* Calendar */\n#app [class*=\"calendar\"] [class*=\"selector\"] {\n    gap: 1rem;\n}\n\n#app [class*=\"calendar\"] [class*=\"selector\"] [class*=\"button-container\"] {\n    border-radius: var(--dx-radius);\n    background: var(--dx-surface);\n    border: 1px solid var(--dx-line);\n}\n\n#app [class*=\"calendar\"] [class*=\"cell\"] {\n    border-radius: var(--dx-radius);\n    background: var(--dx-bg-raised);\n    border: 1px solid var(--dx-line);\n    transition: background-color 0.2s, border-color 0.2s;\n}\n\n#app [class*=\"calendar\"] [class*=\"cell\"]:hover,\n#app [class*=\"calendar\"] [class*=\"cell\"]:focus-visible {\n    background: var(--dx-surface);\n    border-color: var(--dx-line-strong);\n}\n\n#app [class*=\"calendar\"] [class*=\"cell\"][class*=\"today\"] {\n    border-color: var(--dx-accent);\n    box-shadow: inset 0 0 0 1px var(--dx-accent);\n}\n\n#app [class*=\"calendar\"] [class*=\"cell\"][class*=\"today\"] [class*=\"day\"] {\n    color: #fff;\n    font-weight: 800;\n}\n\n#app [class*=\"calendar\"] [class*=\"list-\"] [class*=\"item-\"] {\n    border-radius: var(--dx-radius);\n}\n\n#app [class*=\"calendar\"] [class*=\"episode-\"] {\n    border-radius: var(--dx-radius);\n    transition: background-color 0.2s;\n}\n\n#app [class*=\"calendar\"] [class*=\"episode-\"]:hover,\n#app [class*=\"calendar\"] [class*=\"episode-\"]:focus-visible {\n    background: rgba(255, 255, 255, 0.06);\n}\n\n#app [class*=\"calendar\"] [class*=\"artwork-container\"] {\n    border-radius: var(--dx-radius-s);\n    overflow: hidden;\n}\n\n/* =====================================================================\n   10. ADDONS + SETTINGS\n   ===================================================================== */\n\n#app [class*=\"addons-content\"] {\n    padding: 0.75rem calc(var(--dx-gutter) - 0.35rem) 0;\n}\n\n#app [class*=\"addons-content\"] [class*=\"add-button-container\"] {\n    height: 2.5rem;\n    padding: 0 1.1rem;\n    border-radius: var(--dx-radius);\n    background: var(--dx-accent);\n    transition: background-color 0.2s;\n}\n\n#app [class*=\"addons-content\"] [class*=\"add-button-container\"]:hover,\n#app [class*=\"addons-content\"] [class*=\"add-button-container\"]:focus-visible {\n    background: var(--dx-accent-hover);\n}\n\n#app [class*=\"addons-content\"] [class*=\"add-button-container\"] * {\n    color: #fff !important;\n    font-weight: 700;\n}\n\n#app [class*=\"addons-content\"] label[class*=\"search-bar-container\"] {\n    height: 2.5rem;\n    border-radius: var(--dx-radius);\n    background: var(--dx-surface);\n    border: 1px solid var(--dx-line);\n}\n\n#app [class*=\"addons-list-container\"] {\n    gap: 0.75rem;\n    padding-bottom: 2rem;\n}\n\n#app [class*=\"addons-list-container\"] [class*=\"addon-container\"] {\n    margin: 0 0 0.75rem 0;\n    padding: 1.1rem 1.25rem;\n    border-radius: var(--dx-radius-l);\n    background: var(--dx-bg-raised);\n    border: 1px solid var(--dx-line);\n    transition: background-color 0.25s, border-color 0.25s, transform 0.25s var(--dx-ease-out);\n}\n\n#app [class*=\"addons-list-container\"] [class*=\"addon-container\"]:hover,\n#app [class*=\"addons-list-container\"] [class*=\"addon-container\"]:focus-visible {\n    background: var(--dx-surface);\n    border-color: var(--dx-line-strong);\n}\n\n#app [class*=\"addon-container\"] [class*=\"logo-container\"] {\n    border-radius: var(--dx-radius);\n    background: var(--dx-surface-2);\n    overflow: hidden;\n}\n\n#app [class*=\"addon-container\"] [class*=\"name-container\"] {\n    font-weight: 700;\n}\n\n#app [class*=\"addon-container\"] [class*=\"version-container\"],\n#app [class*=\"addon-container\"] [class*=\"types-container\"] {\n    color: var(--dx-text-3);\n}\n\n#app [class*=\"addon-container\"] [class*=\"description-container\"] {\n    color: var(--dx-text-2);\n}\n\n/* Install / uninstall / configure / share */\n#app [class*=\"install-button-container\"],\n#app [class*=\"configure-button-container\"] {\n    border-radius: var(--dx-radius) !important;\n    background: var(--dx-accent) !important;\n    border: 0 !important;\n    transition: background-color 0.2s, opacity 0.2s;\n}\n\n#app [class*=\"install-button-container\"]:hover,\n#app [class*=\"configure-button-container\"]:hover,\n#app [class*=\"install-button-container\"]:focus-visible,\n#app [class*=\"configure-button-container\"]:focus-visible {\n    background: var(--dx-accent-hover) !important;\n}\n\n#app [class*=\"install-button-container\"] *,\n#app [class*=\"configure-button-container\"] * {\n    color: #fff !important;\n}\n\n#app [class*=\"uninstall-button-container\"],\n#app [class*=\"share-button-container\"] {\n    border-radius: var(--dx-radius) !important;\n    background: var(--dx-surface-2) !important;\n    border: 1px solid var(--dx-line) !important;\n    outline: none !important;\n}\n\n#app [class*=\"uninstall-button-container\"]:hover,\n#app [class*=\"share-button-container\"]:hover,\n#app [class*=\"uninstall-button-container\"]:focus-visible,\n#app [class*=\"share-button-container\"]:focus-visible {\n    background: var(--dx-surface-3) !important;\n}\n\n#app [class*=\"uninstall-button-container\"] *,\n#app [class*=\"share-button-container\"] * {\n    color: var(--dx-text) !important;\n}\n\n/* Settings */\n#app [class*=\"settings-content\"] {\n    padding: 0.75rem var(--dx-gutter) 0;\n    gap: 2rem;\n}\n\n#app [class*=\"settings-content\"] > [class*=\"menu-\"] {\n    padding: 0.5rem;\n    border-radius: var(--dx-radius-l);\n    background: var(--dx-bg-raised);\n    border: 1px solid var(--dx-line);\n    height: fit-content;\n    max-height: 100%;\n}\n\n#app [class*=\"settings-content\"] > [class*=\"menu-\"] > [class*=\"button\"],\n#app [class*=\"settings-content\"] > [class*=\"menu-\"] > div > [class*=\"button\"] {\n    height: 2.75rem;\n    margin: 0.1rem 0;\n    padding: 0 1rem;\n    border-radius: var(--dx-radius);\n    font-weight: 600;\n    color: var(--dx-text-2);\n    opacity: 1;\n    transition: background-color 0.2s, color 0.2s;\n}\n\n#app [class*=\"settings-content\"] > [class*=\"menu-\"] [class*=\"button\"]:hover,\n#app [class*=\"settings-content\"] > [class*=\"menu-\"] [class*=\"button\"]:focus-visible {\n    background: rgba(255, 255, 255, 0.06);\n    color: var(--dx-text);\n}\n\n#app [class*=\"settings-content\"] > [class*=\"menu-\"] [class*=\"button\"][class*=\"selected\"] {\n    background: rgba(255, 255, 255, 0.1);\n    color: #fff;\n    box-shadow: inset 3px 0 0 var(--dx-accent);\n}\n\n#app [class*=\"settings-content\"] [class*=\"section-\"] {\n    border-bottom: 1px solid var(--dx-line);\n}\n\n#app [class*=\"settings-content\"] [class*=\"heading-\"] {\n    font-weight: 700;\n}\n\n/* Sections use the room there is (Stremio caps them at ~490px, which left half the page empty),\n   and every control sits on the right edge: toggles used to float in the middle of a centred box,\n   out of line with the dropdowns and buttons above and below them */\n#app [class*=\"settings-content\"] [class*=\"sections-container\"] > [class*=\"section-\"] {\n    max-width: 46rem;\n}\n\n#app [class*=\"settings-content\"] [class*=\"option-\"] > [class*=\"content-\"] {\n    justify-content: flex-end;\n}\n\n/* Each section's title, set like the rest of dx.bi's headings (it was a thin, light weight) */\n#app [class*=\"settings-content\"] [class*=\"sections-container\"] > [class*=\"section-\"] > [class*=\"label-\"] {\n    font-size: 1.6rem;\n    font-weight: 700;\n    letter-spacing: -0.01em;\n    color: var(--dx-text);\n}\n\n/* The app's notes under its own options */\n#app [class*=\"settings-content\"] .dxbi-note {\n    margin: -0.2rem 0 1rem;\n    font-size: 0.85rem;\n    line-height: 1.55;\n    color: var(--dx-text-3);\n}\n\n#app [class*=\"settings-content\"] .dxbi-note b {\n    color: var(--dx-text-2);\n    font-weight: 600;\n}\n\n/* App, build and server versions under the menu: small print, not menu-sized text */\n#app [class*=\"settings-content\"] > [class*=\"menu-\"] [class*=\"version-label\"] {\n    padding: 0.15rem 1rem;\n    font-size: 0.75rem;\n    line-height: 1.4;\n    color: var(--dx-text-3);\n}\n\n#app [class*=\"settings-content\"] > [class*=\"menu-\"] [class*=\"spacing\"] {\n    margin-top: 0.5rem;\n    border-top: 1px solid var(--dx-line);\n}\n\n#app [class*=\"settings-content\"] [class*=\"option-\"] [class*=\"content-\"] [class*=\"button-container\"],\n#app [class*=\"settings-content\"] [class*=\"multiselect-menu\"] > [class*=\"button-container\"] {\n    border-radius: var(--dx-radius);\n}\n\n#app [class*=\"settings-content\"] [class*=\"user-info-content\"] [class*=\"avatar\"],\n#app [class*=\"settings-content\"] [class*=\"user-info-content\"] img {\n    border-radius: var(--dx-radius) !important;\n}\n\n/* Toggles and checkboxes */\n#app [class*=\"toggle-container\"] [class*=\"toggle\"] {\n    background: var(--dx-surface-3);\n}\n\n#app [class*=\"toggle-container\"].checked [class*=\"toggle\"],\n#app .checked > [class*=\"toggle\"] {\n    background: var(--dx-accent) !important;\n}\n\n#app [class*=\"checkbox-container\"].checked [class*=\"checkbox\"],\n#app [class*=\"checkbox\"].checked {\n    background: var(--dx-accent) !important;\n    border-color: var(--dx-accent) !important;\n}\n\n/* Keyboard: a selected switch or choice glows softly and grows a touch (they have no hover look\n   to borrow) */\n#app [class*=\"toggle-container\"]:focus-visible,\n#app [class*=\"radio-container\"]:focus-visible,\n#app [class*=\"checkbox-container\"]:focus-visible {\n    filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.5));\n    transform: scale(1.08);\n    transition: transform 0.2s var(--dx-ease-out), filter 0.2s;\n}\n\n/* Text inputs */\n#app input[class*=\"text-input\"],\n#app [class*=\"text-input\"] input {\n    border-radius: var(--dx-radius);\n}\n\n/* =====================================================================\n   11. POPUPS, MENUS, MODALS, TOASTS, TOOLTIPS\n   ===================================================================== */\n\n#app [class*=\"menu-container\"][class*=\"menu-direction\"]:not([class*=\"context-menu\"]),\n#app [class*=\"nav-menu-container\"] {\n    border-radius: var(--dx-radius-l) !important;\n    background: rgba(22, 22, 27, 0.97) !important;\n    border: 1px solid var(--dx-line-strong) !important;\n    box-shadow: var(--dx-shadow-2) !important;\n    backdrop-filter: blur(20px);\n    overflow: hidden;\n}\n\n/* Animate the menu's content, never the container: other plugins hide containers with inline opacity */\n#app [class*=\"menu-container\"][class*=\"menu-direction\"] > * {\n    animation: dx-pop 0.18s var(--dx-ease-out) both;\n}\n\n@keyframes dx-pop {\n    from { opacity: 0; transform: translateY(-4px) scale(0.98); }\n    to { opacity: 1; transform: none; }\n}\n\n#app [class*=\"nav-menu-container\"] [class*=\"nav-menu-option-container\"],\n#app [class*=\"menu-container\"] [class*=\"option-container\"] {\n    border-radius: var(--dx-radius);\n    transition: background-color 0.15s;\n}\n\n#app [class*=\"nav-menu-container\"] [class*=\"nav-menu-option-container\"]:hover,\n#app [class*=\"menu-container\"] [class*=\"option-container\"]:hover,\n#app [class*=\"nav-menu-container\"] [class*=\"nav-menu-option-container\"]:focus-visible,\n#app [class*=\"menu-container\"] [class*=\"option-container\"]:focus-visible {\n    background: rgba(255, 255, 255, 0.08) !important;\n}\n\n#app [class*=\"menu-container\"] [class*=\"option-container\"][class*=\"selected\"] {\n    background: rgba(255, 255, 255, 0.1) !important;\n}\n\n#app [class*=\"nav-menu-container\"] [class*=\"nav-menu-section\"] {\n    border-color: var(--dx-line) !important;\n}\n\n#app [class*=\"modal-container\"] {\n    background: rgba(0, 0, 0, 0.7);\n    backdrop-filter: blur(6px);\n    animation: dx-fade 0.2s both;\n}\n\n#app [class*=\"modal-dialog-container\"] {\n    border-radius: var(--dx-radius-l) !important;\n    background: var(--dx-surface) !important;\n    border: 1px solid var(--dx-line) !important;\n    box-shadow: var(--dx-shadow-2) !important;\n}\n\n/* The content sits inside the dialog: one card only, not a second inset one */\n#app [class*=\"modal-dialog-container\"] [class*=\"modal-dialog-content\"] {\n    border-radius: 0 !important;\n    background: transparent !important;\n    border: 0 !important;\n    box-shadow: none !important;\n}\n\n#app [class*=\"modal-dialog-container\"] {\n    animation: dx-pop 0.25s var(--dx-ease-out) both;\n}\n\n#app [class*=\"modal-dialog-container\"] [class*=\"action-button\"],\n#app [class*=\"modal-dialog-container\"] [class*=\"button-container\"][class*=\"action\"] {\n    border-radius: var(--dx-radius) !important;\n}\n\n#app [class*=\"toasts-container\"] [class*=\"toast-item-container\"] {\n    border-radius: var(--dx-radius) !important;\n    background: var(--dx-surface-2) !important;\n    border: 1px solid var(--dx-line) !important;\n    border-left: 3px solid var(--dx-accent) !important;\n    box-shadow: var(--dx-shadow-2) !important;\n    animation: dx-slide-in 0.35s var(--dx-ease-out) both;\n}\n\n#app [class*=\"toasts-container\"] [class*=\"toast-item-container\"][class*=\"success\"] {\n    border-left-color: #46d369 !important;\n}\n\n#app [class*=\"toasts-container\"] [class*=\"toast-item-container\"][class*=\"error\"] {\n    border-left-color: #ff5a5f !important;\n}\n\n#app [class*=\"tooltip-container\"] {\n    border-radius: var(--dx-radius-s) !important;\n    background: #fff !important;\n    color: #000 !important;\n    font-weight: 600;\n    font-size: 0.8rem;\n}\n\n/* =====================================================================\n   12. PLAYER — Netflix-style controls and panels\n   ===================================================================== */\n\n/* Top bar: just a large back arrow (title moves to the bottom when the plugin is on) */\n#app [class*=\"player-container\"] [class*=\"nav-bar-layer\"] {\n    background: linear-gradient(180deg, rgba(0, 0, 0, 0.7) 0%, transparent 100%) !important;\n    height: 7rem;\n}\n\n#app [class*=\"player-container\"] [class*=\"player-nav\"] {\n    padding: 1.5rem var(--dx-gutter) 0 calc(var(--dx-gutter) - 0.75rem) !important;\n    align-items: center;\n}\n\n#app [class*=\"player-container\"] [class*=\"player-nav\"] [class*=\"player-button\"] {\n    width: 3.25rem;\n    height: 3.25rem;\n    border-radius: 50%;\n    background: transparent !important;\n    transition: transform 0.2s var(--dx-ease-out);\n}\n\n#app [class*=\"player-container\"] [class*=\"player-nav\"] [class*=\"player-button\"]:hover,\n#app [class*=\"player-container\"] [class*=\"player-nav\"] [class*=\"player-button\"]:focus-visible {\n    transform: scale(1.15);\n}\n\n/* Some Windows installs drew the back arrow unsized: a black chevron across the whole video that\n   sent every click back to the streams list. Keep top-bar icons small and click-through always. */\n#app [class*=\"player-container\"] [class*=\"nav-bar-layer\"] svg {\n    max-width: 3rem !important;\n    max-height: 3rem !important;\n    pointer-events: none !important;\n}\n\n#app [class*=\"player-container\"] [class*=\"player-nav\"] [class*=\"player-button\"] svg {\n    width: 2.1rem;\n    height: 2.1rem;\n    color: #fff;\n}\n\n#app [class*=\"player-container\"] [class*=\"player-title\"] {\n    font-size: 1.15rem;\n    font-weight: 600;\n    color: var(--dx-text-2);\n}\n\nbody[data-dx-ptitle] #app [class*=\"player-container\"] [class*=\"player-title-container\"],\nbody[data-dx-ptitle] #app [class*=\"player-container\"] [class*=\"nav-bar-layer\"] > [class^=\"title-\"] {\n    visibility: hidden;\n}\n\n/* Bottom bar */\n#app [class*=\"player-container\"] [class*=\"control-bar-layer\"] {\n    padding: 5rem var(--dx-gutter) 1.4rem !important;\n    background: linear-gradient(0deg, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.5) 45%, transparent 100%) !important;\n}\n\n#app [class*=\"player-container\"] [class*=\"control-bar-layer\"] [class*=\"seek-bar-container\"] {\n    height: 2.25rem;\n    gap: 1rem;\n}\n\n#app [class*=\"player-container\"] [class*=\"seek-bar-container\"] [class*=\"label\"] {\n    font-size: 0.95rem;\n    font-weight: 600;\n    font-variant-numeric: tabular-nums;\n    color: var(--dx-text);\n    opacity: 1;\n}\n\n#app [class*=\"player-container\"] [class*=\"seek-bar-container\"] > [class*=\"button-container\"] {\n    background: transparent !important;\n    padding: 0 0.25rem;\n}\n\n#app [class*=\"slider-container\"] [class*=\"track\"] {\n    border-radius: 999px;\n    background: rgba(255, 255, 255, 0.25) !important;\n}\n\n#app [class*=\"slider-container\"] [class*=\"track-before\"] {\n    background: rgba(255, 255, 255, 0.45) !important;\n}\n\n#app [class*=\"slider-container\"] [class*=\"track-after\"] {\n    background: var(--dx-accent) !important;\n}\n\n#app [class*=\"slider-container\"] [class*=\"thumb\"] {\n    background: var(--dx-accent) !important;\n    box-shadow: none !important;\n    transition: transform 0.15s var(--dx-ease-out);\n    transform-origin: center;\n}\n\n#app [class*=\"player-container\"] [class*=\"seek-bar-container\"] [class*=\"slider-container\"] {\n    --track-size: calc(4px + 3px * var(--dx-seek-hot, 0));\n    --thumb-size: 16px;\n}\n\n#app [class*=\"player-container\"] [class*=\"seek-bar-container\"]:hover,\n#app [class*=\"player-container\"] [class*=\"seek-bar-container\"]:focus-visible {\n    --dx-seek-hot: 1;\n}\n\n/* Stremio centres the knob with translateX(-50%) — keep that, only add the scale */\n#app [class*=\"player-container\"] [class*=\"seek-bar-container\"] [class*=\"thumb\"] {\n    transform: translateX(-50%) scale(calc(1.15 * var(--dx-seek-hot, 0)));\n}\n\nhtml[class*=\"active-slider-within\"] #app [class*=\"player-container\"] [class*=\"seek-bar-container\"] [class*=\"thumb\"] {\n    transform: translateX(-50%) scale(1.15);\n}\n\n/* Button row */\n#app [class*=\"player-container\"] [class*=\"control-bar-buttons-container\"] {\n    position: relative;\n    gap: 0.35rem;\n    margin-top: 0.35rem;\n    border-radius: 0 !important;\n    background: transparent !important;\n    transform: none !important;\n}\n\n#app [class*=\"player-container\"] [class*=\"control-bar-buttons-container\"] > * {\n    order: 3;\n}\n\n#app [class*=\"player-container\"] [class*=\"control-bar-buttons-container\"] > [class*=\"control-bar-button-\"]:first-child {\n    order: 0;\n}\n\n#app [class*=\"player-container\"] [class*=\"control-bar-buttons-container\"] > .dx-seek-back {\n    order: 1;\n}\n\n#app [class*=\"player-container\"] [class*=\"control-bar-buttons-container\"] > .dx-seek-fwd {\n    order: 2;\n}\n\n#app [class*=\"player-container\"] [class*=\"control-bar-buttons-menu-container\"] {\n    gap: 0.35rem;\n    border-radius: 0 !important;\n    background: transparent !important;\n}\n\n/* Narrow windows: Stremio folds these buttons into a pop-up behind \"⋯\", which needs its panel */\n@media only screen and (max-width: 640px) {\n    #app [class*=\"player-container\"] [class*=\"control-bar-buttons-menu-container\"] {\n        background: rgb(22, 22, 27) !important;\n        border-radius: 12px !important;\n    }\n}\n\n#app [class*=\"player-container\"] [class*=\"control-bar-button-\"],\n#app [class*=\"player-container\"] [class*=\"control-bar-buttons-menu-button\"],\n#app [class*=\"player-container\"] .dxp-player-btn,\n.dx-seek {\n    width: 3.5rem !important;\n    height: 3.5rem !important;\n    border-radius: 50% !important;\n    background: transparent !important;\n    transform: none !important;\n}\n\n#app [class*=\"player-container\"] [class*=\"control-bar-button-\"] svg,\n#app [class*=\"player-container\"] [class*=\"control-bar-buttons-menu-button\"] svg,\n#app [class*=\"player-container\"] .dxp-player-btn svg,\n.dx-seek svg {\n    width: 2.15rem !important;\n    height: 2.15rem !important;\n    color: #fff;\n    opacity: 1 !important;\n    transform: scale(var(--dx-btn-scale, 1));\n    transition: transform 0.18s var(--dx-ease-out);\n}\n\n#app [class*=\"player-container\"] [class*=\"control-bar-button-\"]:hover:not(.disabled),\n#app [class*=\"player-container\"] [class*=\"control-bar-buttons-menu-button\"]:hover,\n.dx-seek:hover,\n#app [class*=\"player-container\"] [class*=\"control-bar-button-\"]:focus-visible,\n#app [class*=\"player-container\"] [class*=\"control-bar-buttons-menu-button\"]:focus-visible,\n#app [class*=\"player-container\"] .dxp-player-btn:hover,\n#app [class*=\"player-container\"] .dxp-player-btn:focus-visible,\n.dx-seek:focus-visible {\n    --dx-btn-scale: 1.22;\n}\n\n#app [class*=\"player-container\"] [class*=\"control-bar-button-\"].disabled svg {\n    opacity: 0.3 !important;\n}\n\n#app [class*=\"player-container\"] [class*=\"control-bar-button-\"].active svg,\n#app [class*=\"player-container\"] [class*=\"control-bar-button-\"][class*=\"active\"] svg {\n    color: #fff;\n    filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.5));\n}\n\n.dx-seek {\n    position: relative;\n    display: inline-flex;\n    align-items: center;\n    justify-content: center;\n    color: #fff;\n    cursor: pointer;\n}\n\n/* Volume: slider slides out when you point at the speaker */\n#app [class*=\"player-container\"] [class*=\"control-bar-buttons-container\"] > [class*=\"volume-slider\"] {\n    flex: 0 0 0 !important;\n    width: 0;\n    margin: 0 !important;\n    opacity: 0;\n    --track-size: 4px;\n    --thumb-size: 14px;\n    transition: flex-basis 0.3s var(--dx-ease-out), opacity 0.2s, margin 0.3s;\n}\n\n#app [class*=\"player-container\"] [class*=\"control-bar-button-\"]:hover + [class*=\"volume-slider\"],\n#app [class*=\"player-container\"] [class*=\"control-bar-buttons-container\"] > [class*=\"volume-slider\"]:hover,\nhtml[class*=\"active-slider-within\"] #app [class*=\"player-container\"] [class*=\"control-bar-buttons-container\"] > [class*=\"volume-slider\"],\n#app [class*=\"player-container\"] [class*=\"control-bar-button-\"]:focus-visible + [class*=\"volume-slider\"],\n#app [class*=\"player-container\"] [class*=\"control-bar-buttons-container\"] > [class*=\"volume-slider\"]:focus-visible {\n    flex-basis: 8rem !important;\n    margin: 0 0.75rem 0 0.25rem !important;\n    opacity: 1;\n}\n\n/* Title in the bar (plugin): in the free space between the left and right buttons. It shortens\n   with \"…\" as the space shrinks (episode name first) and steps aside when there's no room left. */\n#app [class*=\"player-container\"] [class*=\"control-bar-buttons-container\"] > [class*=\"spacing\"] {\n    min-width: 0;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    overflow: hidden;\n    container-type: inline-size;\n}\n\n.dx-player-title {\n    display: flex;\n    align-items: baseline;\n    justify-content: center;\n    gap: 0.6rem;\n    min-width: 0;\n    max-width: 100%;\n    padding: 0 1rem;\n    box-sizing: border-box;\n    white-space: nowrap;\n    pointer-events: none;\n}\n\n.dx-player-title b {\n    flex: 0 1 auto;\n    min-width: 0;\n    font-size: 1.2rem;\n    font-weight: 700;\n    color: #fff;\n    overflow: hidden;\n    text-overflow: ellipsis;\n}\n\n.dx-player-title span {\n    flex: 0 1000 auto;\n    min-width: 0;\n    font-size: 1.05rem;\n    font-weight: 500;\n    color: var(--dx-text-2);\n    overflow: hidden;\n    text-overflow: ellipsis;\n}\n\n@container (max-width: 180px) {\n    .dx-player-title {\n        display: none;\n    }\n}\n\n/* Play / pause / seek feedback in the centre */\n.dx-player-flash {\n    position: absolute;\n    z-index: 5;\n    left: 50%;\n    top: 50%;\n    width: 6rem;\n    height: 6rem;\n    margin: -3rem 0 0 -3rem;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    border-radius: 50%;\n    background: rgba(0, 0, 0, 0.45);\n    color: #fff;\n    pointer-events: none;\n    opacity: 0;\n}\n\n.dx-player-flash svg {\n    width: 2.8rem;\n    height: 2.8rem;\n}\n\n.dx-player-flash b {\n    position: absolute;\n    bottom: -2rem;\n    font-size: 1rem;\n    font-weight: 700;\n    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7);\n}\n\n.dx-player-flash.is-on {\n    animation: dx-flash 0.65s var(--dx-ease-out) both;\n}\n\n@keyframes dx-flash {\n    0% { opacity: 0; transform: scale(0.6); }\n    25% { opacity: 1; transform: scale(1); }\n    100% { opacity: 0; transform: scale(1.35); }\n}\n\n/* ---------- Panels (subtitles, audio, speed, info, more) ---------- */\n\n#app [class*=\"player-container\"] [class*=\"menu-layer\"] {\n    bottom: 7.5rem !important;\n    right: var(--dx-gutter) !important;\n    border-radius: 6px !important;\n    background: rgba(38, 38, 38, 0.97) !important;\n    border: 0 !important;\n    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6) !important;\n    backdrop-filter: none !important;\n    overflow: hidden;\n    /* Must stay a transition: Stremio unmounts menus on transitionend */\n    transition: opacity 0.18s ease, transform 0.24s var(--dx-ease-out) !important;\n}\n\n#app [class*=\"player-container\"] [class*=\"menu-layer\"].fade-enter {\n    transform: translateY(10px);\n}\n\n#app [class*=\"player-container\"] [class*=\"menu-layer\"].fade-enter.fade-active {\n    transform: none;\n}\n\n#app [class*=\"player-container\"] [class*=\"menu-layer\"].fade-exit.fade-active {\n    transform: translateY(6px);\n}\n\n@keyframes dx-panel {\n    from { opacity: 0; transform: translateY(8px); }\n    to { opacity: 1; transform: none; }\n}\n\n/* Headings */\n#app [class*=\"player-container\"] [class*=\"menu-layer\"] [class*=\"languages-header\"],\n#app [class*=\"player-container\"] [class*=\"menu-layer\"] [class*=\"variants-header\"],\n#app [class*=\"player-container\"] [class*=\"menu-layer\"] [class*=\"settings-header\"],\n#app [class*=\"player-container\"] [class*=\"menu-layer\"] > [class^=\"title-\"],\n#app [class*=\"player-container\"] [class*=\"menu-layer\"] [class*=\"speed-title\"] {\n    padding: 1.35rem 1.5rem 0.75rem !important;\n    font-size: 1.3rem !important;\n    font-weight: 700 !important;\n    color: #fff !important;\n    opacity: 1 !important;\n    text-align: left !important;\n}\n\n/* Subtitles: three columns separated by hairlines */\n#app [class*=\"subtitles-menu-container\"] {\n    min-width: 0;\n}\n\n#app [class*=\"subtitles-menu-container\"] [class*=\"languages-container\"] {\n    width: 15rem;\n}\n\n#app [class*=\"subtitles-menu-container\"] [class*=\"variants-container\"] {\n    width: 17rem;\n}\n\n#app [class*=\"subtitles-menu-container\"] [class*=\"subtitles-settings-container\"] {\n    width: 15rem;\n    padding: 0 !important;\n}\n\n/* Short, Netflix-style column titles */\n#app [class*=\"player-container\"] [class*=\"menu-layer\"][class*=\"subtitles-menu-container\"] [class*=\"languages-header\"],\n#app [class*=\"player-container\"] [class*=\"menu-layer\"][class*=\"subtitles-menu-container\"] [class*=\"variants-header\"],\n#app [class*=\"player-container\"] [class*=\"menu-layer\"][class*=\"subtitles-menu-container\"] [class*=\"settings-header\"],\n#app [class*=\"player-container\"] [class*=\"menu-layer\"][class*=\"audio-menu-container\"] [class*=\"languages-header\"] {\n    font-size: 0 !important;\n}\n\n#app [class*=\"player-container\"] [class*=\"menu-layer\"][class*=\"subtitles-menu-container\"] [class*=\"languages-header\"]::after,\n#app [class*=\"player-container\"] [class*=\"menu-layer\"][class*=\"subtitles-menu-container\"] [class*=\"variants-header\"]::after,\n#app [class*=\"player-container\"] [class*=\"menu-layer\"][class*=\"subtitles-menu-container\"] [class*=\"settings-header\"]::after,\n#app [class*=\"player-container\"] [class*=\"menu-layer\"][class*=\"audio-menu-container\"] [class*=\"languages-header\"]::after {\n    font-size: 1.3rem;\n    font-weight: 700;\n}\n\n#app [class*=\"player-container\"] [class*=\"menu-layer\"][class*=\"subtitles-menu-container\"] [class*=\"languages-header\"]::after { content: \"Subtitles\"; }\n#app [class*=\"player-container\"] [class*=\"menu-layer\"][class*=\"subtitles-menu-container\"] [class*=\"variants-header\"]::after { content: \"Source\"; }\n#app [class*=\"player-container\"] [class*=\"menu-layer\"][class*=\"subtitles-menu-container\"] [class*=\"settings-header\"]::after { content: \"Adjust\"; }\n#app [class*=\"player-container\"] [class*=\"menu-layer\"][class*=\"audio-menu-container\"] [class*=\"languages-header\"]::after { content: \"Audio\"; }\n\n#app [class*=\"player-container\"] [class*=\"menu-layer\"] [class*=\"languages-header\"],\n#app [class*=\"player-container\"] [class*=\"menu-layer\"] [class*=\"variants-header\"],\n#app [class*=\"player-container\"] [class*=\"menu-layer\"] [class*=\"settings-header\"] {\n    white-space: nowrap;\n    overflow: hidden;\n    text-overflow: ellipsis;\n}\n\n#app [class*=\"subtitles-settings-container\"] [class*=\"stepper\"] {\n    width: 100%;\n    padding: 0 !important;\n}\n\n#app [class*=\"subtitles-settings-container\"] [class*=\"stepper\"] [class*=\"content\"] {\n    width: 100%;\n    justify-content: space-between;\n}\n\n#app [class*=\"subtitles-settings-container\"] [class*=\"stepper\"] [class*=\"value\"] {\n    white-space: nowrap;\n}\n\n#app [class*=\"subtitles-menu-container\"] > * {\n    border-right: 1px solid rgba(255, 255, 255, 0.08);\n}\n\n#app [class*=\"subtitles-menu-container\"] > *:last-child {\n    border-right: 0;\n}\n\n/* Option rows with a tick on the selected one */\n#app [class*=\"player-container\"] [class*=\"language-option\"],\n#app [class*=\"player-container\"] [class*=\"variant-option\"],\n#app [class*=\"player-container\"] [class*=\"menu-layer\"] [class*=\"option-container\"] {\n    position: relative;\n    min-height: 3rem;\n    margin: 0 !important;\n    padding: 0.55rem 1.5rem 0.55rem 3rem !important;\n    border-radius: 0 !important;\n    background: transparent !important;\n    box-shadow: none !important;\n    transition: background-color 0.15s;\n}\n\n#app [class*=\"player-container\"] [class*=\"language-option\"]:hover,\n#app [class*=\"player-container\"] [class*=\"variant-option\"]:hover,\n#app [class*=\"player-container\"] [class*=\"menu-layer\"] [class*=\"option-container\"]:hover,\n#app [class*=\"player-container\"] [class*=\"language-option\"]:focus-visible,\n#app [class*=\"player-container\"] [class*=\"variant-option\"]:focus-visible,\n#app [class*=\"player-container\"] [class*=\"menu-layer\"] [class*=\"option-container\"]:focus-visible {\n    background: rgba(255, 255, 255, 0.06) !important;\n}\n\n#app [class*=\"player-container\"] [class*=\"language-label\"],\n#app [class*=\"player-container\"] [class*=\"variant-label\"],\n#app [class*=\"player-container\"] [class*=\"menu-layer\"] [class*=\"option-container\"] [class*=\"label\"] {\n    font-size: 1.08rem !important;\n    font-weight: 500 !important;\n    color: var(--dx-text-2) !important;\n}\n\n#app [class*=\"player-container\"] [class*=\"variant-origin\"] {\n    font-size: 0.82rem;\n    color: var(--dx-text-3) !important;\n}\n\n#app [class*=\"player-container\"] [class*=\"language-option\"].selected [class*=\"language-label\"],\n#app [class*=\"player-container\"] [class*=\"variant-option\"].selected [class*=\"variant-label\"],\n#app [class*=\"player-container\"] [class*=\"menu-layer\"] [class*=\"option-container\"].selected [class*=\"label\"] {\n    color: #fff !important;\n    font-weight: 700 !important;\n}\n\n#app [class*=\"player-container\"] [class*=\"language-option\"].selected::before,\n#app [class*=\"player-container\"] [class*=\"variant-option\"].selected::before {\n    content: \"\";\n    position: absolute;\n    left: 1.2rem;\n    top: 50%;\n    width: 1.1rem;\n    height: 1.1rem;\n    margin-top: -0.55rem;\n    background: #fff;\n    -webkit-mask: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 12.5l5 5L20 6.5' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E\") center / contain no-repeat;\n    mask: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 12.5l5 5L20 6.5' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E\") center / contain no-repeat;\n}\n\n/* Stock \"selected\" dot is replaced by the tick */\n#app [class*=\"player-container\"] [class*=\"language-option\"] > [class*=\"icon\"],\n#app [class*=\"player-container\"] [class*=\"variant-option\"] > [class*=\"icon\"] {\n    display: none !important;\n}\n\n#app [class*=\"player-container\"] [class*=\"languages-list\"],\n#app [class*=\"player-container\"] [class*=\"variants-list\"] {\n    padding-bottom: 0.75rem;\n}\n\n/* Delay / size / position steppers */\n#app [class*=\"subtitles-settings-container\"] [class*=\"settings-list\"] {\n    padding: 0 1.5rem 1.25rem;\n    gap: 0.9rem;\n}\n\n#app [class*=\"player-container\"] [class*=\"stepper\"] [class*=\"header\"] {\n    font-size: 0.85rem;\n    font-weight: 600;\n    color: var(--dx-text-3);\n    text-transform: uppercase;\n    letter-spacing: 0.08em;\n}\n\n#app [class*=\"player-container\"] [class*=\"stepper\"] [class*=\"content\"] {\n    height: 2.75rem;\n    border-radius: var(--dx-radius);\n    background: rgba(255, 255, 255, 0.07);\n}\n\n#app [class*=\"player-container\"] [class*=\"stepper\"] [class*=\"button\"] {\n    width: 2.75rem;\n    height: 2.75rem;\n    border-radius: var(--dx-radius);\n    background: transparent !important;\n}\n\n#app [class*=\"player-container\"] [class*=\"stepper\"] [class*=\"button\"]:hover,\n#app [class*=\"player-container\"] [class*=\"stepper\"] [class*=\"button\"]:focus-visible {\n    background: rgba(255, 255, 255, 0.1) !important;\n}\n\n#app [class*=\"player-container\"] [class*=\"stepper\"] [class*=\"value\"] {\n    font-size: 1rem;\n    font-weight: 700;\n    font-variant-numeric: tabular-nums;\n}\n\n/* Playback speed: one line, dots, current speed highlighted */\n#app [class*=\"speed-menu-container\"] {\n    width: 36rem;\n}\n\n#app [class*=\"speed-menu-container\"] [class*=\"top-container\"] {\n    display: none !important;\n}\n\n#app [class*=\"speed-menu-container\"] [class*=\"options-container\"] {\n    position: relative;\n    display: flex !important;\n    justify-content: space-between;\n    padding: 1.25rem 1.5rem 1.6rem !important;\n    gap: 0 !important;\n}\n\n#app [class*=\"speed-menu-container\"] [class*=\"options-container\"]::before {\n    content: \"\";\n    position: absolute;\n    left: 2.75rem;\n    right: 2.75rem;\n    top: 2.05rem;\n    height: 2px;\n    background: rgba(255, 255, 255, 0.3);\n}\n\n#app [class*=\"speed-menu-container\"] [class*=\"speed-button\"] {\n    position: relative;\n    flex: 1 1 0;\n    display: flex;\n    flex-direction: column;\n    align-items: center;\n    gap: 0.9rem;\n    height: auto !important;\n    padding: 0 !important;\n    background: transparent !important;\n    border-radius: 0 !important;\n    font-size: 1rem;\n    font-weight: 500;\n    color: var(--dx-text-2);\n}\n\n#app [class*=\"speed-menu-container\"] [class*=\"speed-button\"]::before {\n    content: \"\";\n    order: -1;\n    width: 0.9rem;\n    height: 0.9rem;\n    margin: 0.35rem 0;\n    border-radius: 50%;\n    background: rgba(255, 255, 255, 0.55);\n    transition: transform 0.2s var(--dx-ease-out), background-color 0.2s;\n}\n\n#app [class*=\"speed-menu-container\"] [class*=\"speed-button\"]:hover::before,\n#app [class*=\"speed-menu-container\"] [class*=\"speed-button\"]:focus-visible::before {\n    transform: scale(1.3);\n    background: #fff;\n}\n\n#app [class*=\"speed-menu-container\"] [class*=\"speed-button\"][class*=\"active\"] {\n    color: #fff;\n    font-weight: 700;\n}\n\n#app [class*=\"speed-menu-container\"] [class*=\"speed-button\"][class*=\"active\"]::before {\n    transform: scale(1.75);\n    background: #fff;\n    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.25);\n}\n\n/* Stream info */\n#app [class*=\"statistics-menu-container\"] {\n    min-width: 24rem;\n    padding-bottom: 1rem;\n}\n\n#app [class*=\"statistics-menu-container\"] [class*=\"stats\"] {\n    padding: 0 1.5rem;\n    gap: 1.5rem;\n}\n\n#app [class*=\"statistics-menu-container\"] [class*=\"stat-\"] [class*=\"label\"],\n#app [class*=\"statistics-menu-container\"] [class*=\"detail\"] [class*=\"label\"] {\n    font-size: 0.78rem;\n    font-weight: 700;\n    letter-spacing: 0.08em;\n    text-transform: uppercase;\n    color: var(--dx-text-3);\n}\n\n#app [class*=\"statistics-menu-container\"] [class*=\"value\"] {\n    font-size: 1.15rem;\n    font-weight: 700;\n    color: #fff;\n}\n\n#app [class*=\"statistics-menu-container\"] [class*=\"detail\"] {\n    padding: 1rem 1.5rem 0;\n}\n\n#app [class*=\"statistics-menu-container\"] [class*=\"copyable-value\"] {\n    border-radius: var(--dx-radius);\n    background: rgba(255, 255, 255, 0.07) !important;\n}\n\n/* \"More\" options */\n#app [class*=\"options-menu-container\"] {\n    min-width: 17rem;\n    padding: 0.5rem 0;\n}\n\n#app [class*=\"options-menu-container\"] [class*=\"option-container\"] {\n    padding-left: 1.25rem !important;\n    gap: 0.9rem;\n}\n\n#app [class*=\"options-menu-container\"] [class*=\"option-container\"] svg {\n    width: 1.3rem;\n    height: 1.3rem;\n    color: var(--dx-text-2);\n}\n\n/* Episodes side drawer + its handle */\n#app [class*=\"player-container\"] [class*=\"side-drawer-button-layer\"] {\n    width: 2.5rem !important;\n    height: 6rem !important;\n    padding: 0 !important;\n    border-radius: 6px 0 0 6px !important;\n    background: rgba(38, 38, 38, 0.85) !important;\n    border: 0 !important;\n    box-shadow: none !important;\n    backdrop-filter: none !important;\n    transition: background-color 0.2s, width 0.2s;\n}\n\n#app [class*=\"player-container\"] [class*=\"side-drawer-button-layer\"]:hover,\n#app [class*=\"player-container\"] [class*=\"side-drawer-button-layer\"]:focus-visible {\n    width: 3rem !important;\n    background: rgba(60, 60, 60, 0.95) !important;\n}\n\n#app [class*=\"player-container\"] [class*=\"side-drawer-layer\"] {\n    background: rgba(24, 24, 24, 0.97) !important;\n    border-left: 1px solid rgba(255, 255, 255, 0.06) !important;\n    border-radius: 0 !important;\n    box-shadow: -20px 0 60px rgba(0, 0, 0, 0.5) !important;\n    backdrop-filter: none !important;\n}\n\n/* Buffering: a spinner instead of Stremio's title logo (the layer only exists while buffering) */\n#app [class*=\"player-container\"] [class*=\"buffering-layer\"] img,\n#app [class*=\"player-container\"] [class*=\"buffering-layer\"] [class*=\"image\"] {\n    display: none !important;\n}\n\n#app [class*=\"player-container\"] [class*=\"buffering-layer\"] {\n    display: flex !important;\n    align-items: center;\n    justify-content: center;\n    pointer-events: none;\n}\n\n#app [class*=\"player-container\"] [class*=\"buffering-layer\"]::before {\n    content: \"\";\n    width: 4.2rem;\n    height: 4.2rem;\n    border-radius: 50%;\n    border: 3px solid rgba(255, 255, 255, 0.14);\n    border-top-color: var(--dx-accent);\n    filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.6));\n    animation: dx-spin 0.85s linear infinite;\n}\n\n@keyframes dx-spin {\n    to { transform: rotate(360deg); }\n}\n\n/* Up next */\n#app [class*=\"next-video-popup-container\"] {\n    right: var(--dx-gutter) !important;\n    bottom: 8rem !important;\n    border-radius: 6px !important;\n    background: rgba(38, 38, 38, 0.97) !important;\n    border: 0;\n    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);\n    overflow: hidden;\n    animation: dx-panel 0.3s var(--dx-ease-out) both;\n}\n\n#app [class*=\"next-video-popup-container\"] [class*=\"play-button\"] {\n    background: #fff !important;\n    border-radius: var(--dx-radius) !important;\n}\n\n#app [class*=\"next-video-popup-container\"] [class*=\"play-button\"] * {\n    color: #000 !important;\n}\n\n/* =====================================================================\n   13. STREMIO ENHANCED'S OWN UI (themes/plugins list, alerts)\n   ===================================================================== */\n\n#enhanced [class*=\"option-\"] {\n    border-radius: var(--dx-radius);\n}\n\n#enhanced .install-button-container-yfcq5,\n#enhanced .uninstall-button-container-oV4Yo,\n#enhanced [id$=\".theme.css\"],\n#enhanced [id=\"Default\"] {\n    border-radius: var(--dx-radius) !important;\n}\n\n.toast-container,\n#enhanced-alert-container,\n[class*=\"enhanced-alert\"] {\n    border-radius: var(--dx-radius-l) !important;\n}\n\n/* =====================================================================\n   14. ACCESSIBILITY\n   ===================================================================== */\n\n/* Keyboard focus looks the same as pointing with the mouse (every hover style above also answers\n   to :focus-visible), never a square outline drawn around things */\n:focus-visible {\n    outline: none !important;\n}\n\n@media (prefers-reduced-motion: reduce) {\n    *,\n    *::before,\n    *::after {\n        animation-duration: 0.01ms !important;\n        animation-iteration-count: 1 !important;\n        transition-duration: 0.01ms !important;\n    }\n}\n\n/* =====================================================================\n   15. REFINEMENTS\n   ===================================================================== */\n\n/* Stock hover tooltips sit in the middle of posters — the preview card replaces them.\n   The plugin flags the tooltip box itself while a poster is pointed at: a body:has(...:hover) rule\n   (or any class on <html>/<body>) made the browser restyle the whole page on every hover. */\n.tooltips-items-container[data-dx-hide] {\n    display: none !important;\n}\n\n\n/* Wide card when no backdrop exists: blurred poster + sharp poster */\n.dx-wide-art.is-fallback {\n    background: var(--dx-surface-2) !important;\n}\n\n.dx-wide-blur {\n    position: absolute;\n    inset: -20px;\n    background-size: cover;\n    background-position: center;\n    filter: blur(22px) brightness(0.55) saturate(1.2);\n}\n\n.dx-wide-thumb {\n    position: absolute;\n    top: 0;\n    right: 0;\n    height: 100%;\n    aspect-ratio: 2 / 3;\n    object-fit: cover;\n    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 35%);\n    mask-image: linear-gradient(90deg, transparent 0%, #000 35%);\n}\n\n.dx-wide-art.is-fallback .dx-wide-name {\n    right: 40%;\n    white-space: normal;\n    display: -webkit-box;\n    -webkit-line-clamp: 2;\n    -webkit-box-orient: vertical;\n}\n\n/* Addons: actions readable; disabled stays dim */\n#app [class*=\"addon-container\"] [class*=\"uninstall-button-container\"] {\n    opacity: 1 !important;\n}\n\n#app [class*=\"addon-container\"] [class*=\"uninstall-button-container\"].disabled {\n    opacity: 0.35 !important;\n}\n\n#app [class*=\"addon-container\"] [class*=\"configure-button-container\"] {\n    background: var(--dx-surface-2) !important;\n    border: 1px solid var(--dx-line) !important;\n}\n\n#app [class*=\"addon-container\"] [class*=\"configure-button-container\"]:hover,\n#app [class*=\"addon-container\"] [class*=\"configure-button-container\"]:focus-visible {\n    background: var(--dx-surface-3) !important;\n}\n\n#app [class*=\"addon-container\"] [class*=\"configure-button-container\"] * {\n    color: var(--dx-text) !important;\n}\n\n/* Settings: links in white, not accent */\n#app [class*=\"settings-content\"] [class*=\"link-\"],\n#app [class*=\"settings-content\"] a {\n    color: var(--dx-text-2) !important;\n    transition: color 0.2s;\n}\n\n#app [class*=\"settings-content\"] [class*=\"link-\"]:hover,\n#app [class*=\"settings-content\"] a:hover,\n#app [class*=\"settings-content\"] [class*=\"link-\"]:focus-visible,\n#app [class*=\"settings-content\"] a:focus-visible {\n    color: #fff !important;\n    text-decoration: underline;\n    text-underline-offset: 3px;\n}\n\n#app [class*=\"settings-content\"] [class*=\"user-info-content\"] [class*=\"avatar\"] {\n    border: 0 !important;\n    box-shadow: 0 0 0 1px var(--dx-line-strong);\n}\n\n/* =====================================================================\n   16. COMMUNITY PLUGINS (Addon Manager, TheIntroDB, Enhanced Player)\n   ===================================================================== */\n\nhtml:root {\n    --am-accent: var(--dx-accent);\n    --am-bg: var(--dx-bg-raised);\n    --am-border-radius: var(--dx-radius-l);\n}\n\nbody .am-header-btn {\n    height: 2.5rem;\n    border-radius: var(--dx-radius);\n    border: 1px solid var(--dx-line-strong);\n    background: var(--dx-surface);\n    color: var(--dx-text);\n    font-size: 0.9rem;\n}\n\nbody .am-header-btn:hover,\nbody .am-header-btn:focus-visible {\n    background: var(--dx-surface-2);\n    transform: none;\n}\n\nbody .am-header-btn.active {\n    background: var(--dx-accent);\n    border-color: var(--dx-accent);\n    color: #fff;\n}\n\nbody .am-modal {\n    background: var(--dx-surface);\n    border: 1px solid var(--dx-line);\n    border-radius: var(--dx-radius-l);\n}\n\n/* Skip intro / recap button from TheIntroDB */\nbody #tidb-active-btn,\nbody #skiprange-active-btn,\nbody #skiprange-upgrade-btn {\n    padding: 0.85rem 1.5rem 0.85rem 1.25rem !important;\n    border-radius: var(--dx-radius) !important;\n    border: 1.5px solid rgba(255, 255, 255, 0.75) !important;\n    background: rgba(18, 18, 22, 0.72) !important;\n    backdrop-filter: blur(10px) !important;\n    font-family: \"Inter\", sans-serif !important;\n    font-size: 1rem !important;\n    font-weight: 700 !important;\n    letter-spacing: 0.01em;\n    box-shadow: var(--dx-shadow-2);\n}\n\nbody #tidb-active-btn:hover,\nbody #skiprange-active-btn:hover,\nbody #skiprange-upgrade-btn:hover,\nbody #tidb-active-btn:focus-visible,\nbody #skiprange-active-btn:focus-visible,\nbody #skiprange-upgrade-btn:focus-visible {\n    background: #fff !important;\n    color: #000 !important;\n    border-color: #fff !important;\n}\n\n\n/* Enhanced Player title above the seek bar */\n#app .custom-series-name {\n    font-size: 0.8rem;\n    font-weight: 700;\n    letter-spacing: 0.08em;\n    text-transform: uppercase;\n    color: var(--dx-text-2);\n}\n\n#app .custom-episode-title {\n    font-size: 1.05rem;\n    font-weight: 700;\n    color: #fff;\n}\n\n/* Plugin settings dialogs: label above its description, not squeezed beside it */\n[class*=\"modal-dialog-container\"] [class*=\"option-\"] > [class*=\"heading-\"] {\n    display: flex !important;\n    flex-direction: column !important;\n    align-items: flex-start !important;\n    justify-content: center;\n    gap: 0.2rem;\n}\n\n[class*=\"modal-dialog-container\"] [class*=\"option-\"] > [class*=\"heading-\"] > [class*=\"label-\"] {\n    font-weight: 600;\n    color: var(--dx-text);\n}\n\n[class*=\"modal-dialog-container\"] [class*=\"option-\"] > [class*=\"heading-\"] > div:not([class]) {\n    color: var(--dx-text-3) !important;\n    margin-top: 0 !important;\n}\n\n[class*=\"modal-dialog-container\"] select {\n    border-radius: var(--dx-radius) !important;\n    background-color: var(--dx-surface-2) !important;\n    border: 1px solid var(--dx-line) !important;\n}\n\n[class*=\"modal-dialog-container\"] [class*=\"buttons-container\"] [class*=\"action-button\"] {\n    border-radius: var(--dx-radius) !important;\n}\n\n[class*=\"modal-dialog-container\"] [class*=\"option-\"] > [class*=\"heading-\"] {\n    flex: 1 1 auto !important;\n    max-width: none !important;\n    width: auto !important;\n}\n\n[class*=\"modal-dialog-container\"] [class*=\"option-\"] > [class*=\"content-\"]:has([class*=\"toggle-container\"]) {\n    flex: 0 0 auto !important;\n    width: auto !important;\n    max-width: none !important;\n}\n\n#app [class*=\"subtitles-settings-container\"] [class*=\"stepper\"] + [class*=\"stepper\"] {\n    margin-top: 1rem !important;\n}\n\n#app [class*=\"subtitles-settings-container\"] [class*=\"stepper\"] [class*=\"header\"] {\n    margin-bottom: 0.45rem !important;\n}\n\n::-webkit-scrollbar-button {\n    display: none;\n    width: 0;\n    height: 0;\n}\n\n/* =====================================================================\n   17. CONTEXT MENU FIX compatibility\n   That plugin clones the account button (and other menus) into\n   .context-menu-portal outside #app, so give the clones the same look.\n   ===================================================================== */\n\n.context-menu-portal [class*=\"menu-button-container\"] {\n    display: flex !important;\n    align-items: center;\n    gap: 0.4rem;\n    height: 2.5rem !important;\n    padding: 0 0.4rem !important;\n    border-radius: var(--dx-radius) !important;\n    background: rgba(255, 255, 255, 0.08) !important;\n    overflow: visible !important;\n}\n\n.context-menu-portal [class*=\"menu-button-container\"] > [class*=\"avatar\"] {\n    flex: none;\n    width: 2rem !important;\n    height: 2rem !important;\n    border: 0 !important;\n    border-radius: var(--dx-radius-s) !important;\n    overflow: hidden;\n}\n\n.context-menu-portal [class*=\"menu-button-container\"] > [class*=\"avatar\"] img {\n    width: 100% !important;\n    height: 100% !important;\n    object-fit: cover;\n}\n\n.context-menu-portal [class*=\"menu-button-container\"] > svg {\n    flex: none;\n    width: 1.1rem !important;\n    height: 1.1rem !important;\n    color: var(--dx-text);\n}\n\n.context-menu-portal [class*=\"menu-container\"][class*=\"menu-direction\"],\n.context-menu-portal [class*=\"nav-menu-container\"] {\n    border-radius: var(--dx-radius-l) !important;\n    background: rgba(22, 22, 27, 0.97) !important;\n    border: 1px solid var(--dx-line-strong) !important;\n    box-shadow: var(--dx-shadow-2) !important;\n    overflow: hidden;\n}\n\n.context-menu-portal [class*=\"menu-container\"][class*=\"menu-direction\"] [class*=\"nav-menu-container\"] {\n    border: 0 !important;\n    box-shadow: none !important;\n}\n\n/* Account menu (both in-app and cloned) */\n[class*=\"nav-menu-container\"] [class*=\"user-info-container\"] [class*=\"avatar\"],\n[class*=\"nav-menu-container\"] [class*=\"avatar\"] {\n    border: 0 !important;\n    border-radius: var(--dx-radius) !important;\n    box-shadow: 0 0 0 1px var(--dx-line-strong);\n}\n\n[class*=\"nav-menu-container\"] [class*=\"nav-menu-option-container\"] {\n    border-radius: var(--dx-radius);\n    transition: background-color 0.15s;\n}\n\n[class*=\"nav-menu-container\"] [class*=\"nav-menu-option-container\"]:hover,\n[class*=\"nav-menu-container\"] [class*=\"nav-menu-option-container\"]:focus-visible {\n    background: rgba(255, 255, 255, 0.08) !important;\n}\n\n[class*=\"nav-menu-container\"] [class*=\"nav-menu-option-container\"] svg {\n    color: var(--dx-text-2);\n}\n\n\n/* =====================================================================\n   18. ENHANCED VIDEO PLAYER compatibility (subtitle style panel + title)\n   ===================================================================== */\n\n/* dx.bi shows the title in the control bar; hide the duplicate */\nbody[data-dx-ptitle] #app .custom-series-name,\nbody[data-dx-ptitle] #app .custom-episode-title {\n    display: none !important;\n}\n\n#app [class*=\"subtitles-menu-container\"] .enhanced-subtitle-customize-section {\n    width: 22rem;\n    max-height: 100%;\n    padding: 0 1.5rem 1.25rem;\n    overflow-y: auto;\n    border-left: 1px solid rgba(255, 255, 255, 0.08);\n    font-size: 0.9rem;\n    color: var(--dx-text-2);\n}\n\n#app .enhanced-subtitle-customize-header {\n    display: flex;\n    align-items: center;\n    padding: 1.35rem 0 0.75rem;\n    font-size: 0 !important;\n}\n\n#app .enhanced-subtitle-customize-header > * {\n    display: none !important;\n}\n\n#app .enhanced-subtitle-customize-header::after {\n    content: \"Style\";\n    font-size: 1.3rem;\n    font-weight: 700;\n    color: #fff;\n}\n\n#app .enhanced-subtitle-presets-bar {\n    display: flex;\n    flex-wrap: wrap;\n    gap: 0.4rem;\n    margin-bottom: 1rem;\n}\n\n#app .enhanced-subtitle-preset-btn {\n    height: 2rem;\n    padding: 0 0.85rem;\n    border-radius: 999px;\n    background: rgba(255, 255, 255, 0.07);\n    border: 1px solid transparent;\n    font-size: 0.82rem;\n    font-weight: 600;\n    color: var(--dx-text-2);\n    cursor: pointer;\n    transition: background-color 0.15s, color 0.15s;\n}\n\n#app .enhanced-subtitle-preset-btn:hover,\n#app .enhanced-subtitle-preset-btn:focus-visible {\n    background: rgba(255, 255, 255, 0.12);\n    color: #fff;\n}\n\n#app .enhanced-subtitle-preset-btn.selected {\n    background: #fff;\n    color: #000;\n}\n\n#app .enhanced-subtitle-preview-section {\n    margin-bottom: 1rem;\n}\n\n#app .enhanced-subtitle-preview-label,\n#app .enhanced-stepper-header,\n#app .enhanced-select-header,\n#app .enhanced-color-header,\n#app .enhanced-text-header {\n    margin-bottom: 0.4rem;\n    font-size: 0.72rem;\n    font-weight: 700;\n    letter-spacing: 0.08em;\n    text-transform: uppercase;\n    color: var(--dx-text-3);\n}\n\n#app .enhanced-subtitle-preview-box {\n    display: flex;\n    align-items: flex-end;\n    justify-content: center;\n    height: 5.5rem;\n    padding: 0.75rem;\n    border-radius: var(--dx-radius);\n    background:\n        linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.35)),\n        url(\"https://images.metahub.space/background/medium/tt1375666/img\") center / cover,\n        #333;\n    overflow: hidden;\n}\n\n#app .enhanced-subtitle-preview-text {\n    max-width: 100%;\n    text-align: center;\n    white-space: normal;\n}\n\n#app .enhanced-settings-grid {\n    display: grid;\n    grid-template-columns: 1fr 1fr;\n    gap: 0.85rem 0.75rem;\n}\n\n#app .enhanced-stepper-content {\n    display: flex;\n    align-items: center;\n    justify-content: space-between;\n    height: 2.5rem;\n    border-radius: var(--dx-radius);\n    background: rgba(255, 255, 255, 0.07);\n}\n\n#app .enhanced-stepper-button {\n    width: 2.5rem;\n    height: 2.5rem;\n    display: inline-flex;\n    align-items: center;\n    justify-content: center;\n    border-radius: var(--dx-radius);\n    background: transparent;\n    color: #fff;\n    cursor: pointer;\n}\n\n#app .enhanced-stepper-button:hover,\n#app .enhanced-stepper-button:focus-visible {\n    background: rgba(255, 255, 255, 0.1);\n}\n\n#app .enhanced-stepper-button svg {\n    width: 0.9rem;\n    height: 0.9rem;\n}\n\n#app .enhanced-stepper-value {\n    font-weight: 700;\n    font-variant-numeric: tabular-nums;\n    color: #fff;\n}\n\n#app .enhanced-select,\n#app .enhanced-text-input {\n    width: 100%;\n    height: 2.5rem;\n    padding: 0 0.75rem;\n    border-radius: var(--dx-radius);\n    background: rgba(255, 255, 255, 0.07);\n    border: 1px solid transparent;\n    color: #fff;\n    font-size: 0.85rem;\n    appearance: auto;\n}\n\n#app .enhanced-select:focus,\n#app .enhanced-text-input:focus {\n    border-color: rgba(255, 255, 255, 0.5);\n}\n\n#app .enhanced-select option {\n    background: #262626;\n    color: #fff;\n}\n\n#app .enhanced-color-content {\n    display: flex;\n    align-items: center;\n    gap: 0.6rem;\n    height: 2.5rem;\n    padding: 0 0.5rem;\n    border-radius: var(--dx-radius);\n    background: rgba(255, 255, 255, 0.07);\n}\n\n#app .enhanced-color-input {\n    width: 1.6rem;\n    height: 1.6rem;\n    padding: 0;\n    border: 0;\n    border-radius: 50%;\n    overflow: hidden;\n    cursor: pointer;\n    appearance: none;\n}\n\n#app .enhanced-color-input::-webkit-color-swatch-wrapper {\n    padding: 0;\n}\n\n#app .enhanced-color-input::-webkit-color-swatch {\n    border: 2px solid rgba(255, 255, 255, 0.5);\n    border-radius: 50%;\n}\n\n#app .enhanced-color-value {\n    font-size: 0.8rem;\n    font-variant-numeric: tabular-nums;\n    color: var(--dx-text-2);\n}\n\n/* =====================================================================\n   19. STREAM PLUGINS compatibility (Stream Keyword Filter, Stream Finder,\n   FilterStreams, Stream Quality Picker…). Anything a plugin inserts next to\n   the streams/episodes panel is stacked on top of it as one column.\n   ===================================================================== */\n\n#app [class*=\"metadetails-content\"]:has(> :not([class*=\"meta-preview\"]):not([class*=\"spacing\"]):not([class*=\"streams-list\"]):not([class*=\"videos-list\"])) {\n    display: grid !important;\n    grid-template-columns: minmax(0, 1fr) clamp(28rem, 31vw, 42rem);\n    grid-template-rows: auto auto auto minmax(0, 1fr);\n    column-gap: 1.5rem;\n    padding-right: var(--dx-gutter) !important;\n}\n\n#app [class*=\"metadetails-content\"]:has(> :not([class*=\"meta-preview\"]):not([class*=\"spacing\"]):not([class*=\"streams-list\"]):not([class*=\"videos-list\"])) > [class*=\"meta-preview\"] {\n    grid-column: 1;\n    grid-row: 1 / -1;\n    min-height: 0;\n}\n\n#app [class*=\"metadetails-content\"]:has(> :not([class*=\"meta-preview\"]):not([class*=\"spacing\"]):not([class*=\"streams-list\"]):not([class*=\"videos-list\"])) > [class*=\"spacing\"] {\n    display: none !important;\n}\n\n#app [class*=\"metadetails-content\"] > :not([class*=\"meta-preview\"]):not([class*=\"spacing\"]):not([class*=\"streams-list\"]):not([class*=\"videos-list\"]) {\n    grid-column: 2;\n    width: auto !important;\n    max-width: none !important;\n    margin: 0 !important;\n    padding: 0.85rem 1rem !important;\n    background: rgba(19, 19, 23, 0.86) !important;\n    border: 1px solid var(--dx-line);\n    border-bottom: 0;\n    backdrop-filter: blur(24px) saturate(140%);\n    z-index: 2;\n}\n\n#app [class*=\"metadetails-content\"] > :not([class*=\"meta-preview\"]):not([class*=\"spacing\"]):not([class*=\"streams-list\"]):not([class*=\"videos-list\"]):first-of-type,\n#app [class*=\"metadetails-content\"] > [class*=\"spacing\"] + :not([class*=\"streams-list\"]):not([class*=\"videos-list\"]) {\n    margin-top: 0.75rem !important;\n    border-radius: var(--dx-radius-l) var(--dx-radius-l) 0 0;\n}\n\n#app [class*=\"metadetails-content\"]:has(> :not([class*=\"meta-preview\"]):not([class*=\"spacing\"]):not([class*=\"streams-list\"]):not([class*=\"videos-list\"])) > [class*=\"streams-list\"],\n#app [class*=\"metadetails-content\"]:has(> :not([class*=\"meta-preview\"]):not([class*=\"spacing\"]):not([class*=\"streams-list\"]):not([class*=\"videos-list\"])) > [class*=\"videos-list\"] {\n    grid-column: 2;\n    grid-row: 4;\n    width: auto !important;\n    flex: none !important;\n    min-height: 0;\n    margin: 0 0 1.5rem 0 !important;\n    border-top-left-radius: 0 !important;\n    border-top-right-radius: 0 !important;\n    animation: none;\n}\n\n/* Chips / inputs that stream plugins add: match dx.bi */\n#app [class*=\"metadetails-content\"] [class*=\"chip\"]:not([class*=\"chips\"]) {\n    border-radius: 999px;\n}\n\n/* AniSkip shows its buttons inside Stremio's \"up next\" popup */\n#app [id^=\"skip-\"][id$=\"-button\"] {\n    border-radius: var(--dx-radius) !important;\n    background: #fff !important;\n}\n\n#app [id^=\"skip-\"][id$=\"-button\"] * {\n    color: #000 !important;\n}\n\n/* =====================================================================\n   19b. CLEAN STREAM LIST (plugin): one Netflix-style row per stream\n   ===================================================================== */\n\n#app [class*=\"streams-list-container\"] [class*=\"streams-container\"] > [data-dxv] {\n    position: relative;\n    margin: 0;\n    padding: 0.9rem 1.1rem !important;\n    display: flex !important;\n    align-items: center;\n    flex: none !important;\n    height: auto !important;\n    min-height: 5.5rem;\n    border-radius: 0;\n    border-bottom: 1px solid var(--dx-line);\n    --dxv-tile: rgba(255, 255, 255, 0.09);\n}\n\n#app [class*=\"streams-list-container\"] [class*=\"streams-container\"] > [data-dxv]:hover,\n#app [class*=\"streams-list-container\"] [class*=\"streams-container\"] > [data-dxv]:focus-visible {\n    background: rgba(255, 255, 255, 0.08);\n    transform: none;\n    --dxv-tile: var(--dx-accent);\n}\n\n/* Not drawn until dx.bi's row is ready, and loading rows match the finished ones */\nhtml[data-dx-rows] [class*=\"streams-container\"] > [class*=\"stream-container\"]:not([data-dxv]) {\n    visibility: hidden;\n}\n\nhtml[data-dx-rows] [class*=\"streams-list-container\"] [class*=\"stream-placeholder-container\"] {\n    min-height: 5.5rem;\n    margin: 0;\n    border-radius: 0;\n    border-bottom: 1px solid var(--dx-line);\n    background: none;\n}\n\nhtml[data-dx-rows] [class*=\"streams-list-container\"] [class*=\"stream-placeholder-container\"] > * {\n    visibility: hidden;\n}\n\n/* A title can have 500 streams but only a handful are on screen: off-screen rows skip style and\n   layout until they scroll into view (this cut the title page's longest freeze by most of a second).\n   A hovered or focused row renders fully, so its menu is never clipped. */\n[data-dxv] {\n    content-visibility: auto;\n    contain-intrinsic-size: auto 96px;\n}\n\n[data-dxv]:hover,\n[data-dxv]:focus-within {\n    content-visibility: visible;\n}\n\n[data-dxv] > :not(.dxv-row):not([class*=\"menu-container\"]):not(.dxd-stream) {\n    position: absolute !important;\n    width: 1px !important;\n    height: 1px !important;\n    overflow: hidden !important;\n    opacity: 0 !important;\n    pointer-events: none !important;\n}\n\n.dxv-row {\n    display: flex;\n    align-items: center;\n    gap: 1rem;\n    width: 100%;\n    min-width: 0;\n    pointer-events: none;\n}\n\n.dxv-q {\n    flex: none;\n    display: flex;\n    flex-direction: column;\n    align-items: center;\n    justify-content: center;\n    gap: 0.2rem;\n    width: 6.25rem;\n    height: 3.55rem;\n    border-radius: var(--dx-radius-s);\n    background: var(--dxv-tile);\n    transition: background-color 0.18s;\n}\n\n.dxv-q b {\n    font: 800 1.15rem/1 Inter, system-ui, sans-serif !important;\n    color: #fff;\n}\n\n.dxv-q i {\n    font: 600 0.66rem/1 Inter, system-ui, sans-serif !important;\n    color: rgba(255, 255, 255, 0.82);\n    white-space: nowrap;\n}\n\n.dxv-main {\n    flex: 1 1 0;\n    display: flex;\n    flex-direction: column;\n    gap: 0.22rem;\n    min-width: 0;\n}\n\n.dxv-main strong {\n    font: 700 1rem/1.25 Inter, system-ui, sans-serif !important;\n    color: var(--dx-text);\n}\n\n.dxv-top {\n    display: flex;\n    align-items: baseline;\n    justify-content: space-between;\n    gap: 0.75rem;\n    min-width: 0;\n}\n\n/* Seeds, provider and size are never cut off: they wrap instead */\n.dxv-main small {\n    font: 500 0.82rem/1.3 Inter, system-ui, sans-serif !important;\n    color: var(--dx-text-2);\n    overflow-wrap: anywhere;\n}\n\n.dxv-main u {\n    font: 400 0.72rem/1.3 Inter, system-ui, sans-serif !important;\n    color: var(--dx-text-3);\n    text-decoration: none;\n    overflow: hidden;\n    text-overflow: ellipsis;\n    white-space: nowrap;\n}\n\n.dxv-best {\n    display: none;\n    font: 800 0.68rem/1 Inter, system-ui, sans-serif !important;\n    letter-spacing: 0.04em;\n    text-transform: uppercase;\n    color: var(--dx-accent);\n}\n\n[data-dx-best] .dxv-best {\n    display: block;\n}\n\n.dxv-state {\n    flex: none;\n    font: 600 0.74rem/1 Inter, system-ui, sans-serif !important;\n    color: var(--dx-text-3);\n    white-space: nowrap;\n}\n\n.dxv-state.is-ready {\n    color: #46d369;\n}\n\n.dxq-play:not([data-dx-native]) {\n    display: inline-flex;\n    align-items: center;\n    gap: 0.5rem;\n    height: 3rem;\n    margin: 0 0.75rem 1rem 0;\n    padding: 0 1.75rem 0 1.25rem;\n    border: 0;\n    border-radius: var(--dx-radius);\n    background: #fff;\n    color: #000;\n    cursor: pointer;\n    transition: background-color 0.15s;\n}\n\n.dxq-play:not([data-dx-native]):hover,\n.dxq-play:not([data-dx-native]):focus-visible {\n    background: rgba(255, 255, 255, 0.78);\n}\n\n.dxq-play:not([data-dx-native]) svg {\n    width: 1.4rem;\n    height: 1.4rem;\n}\n\n.dxq-play:not([data-dx-native]) span {\n    font: 700 1rem/1 Inter, system-ui, sans-serif !important;\n}\n\n.dxq-status {\n    flex: none;\n    display: flex;\n    align-items: center;\n    justify-content: space-between;\n    gap: 1rem;\n    padding: 0.8rem 1.1rem;\n    border-bottom: 1px solid var(--dx-line);\n    font: 600 0.9rem/1.2 Inter, system-ui, sans-serif;\n    color: var(--dx-text);\n}\n\n.dxq-status button,\n.dxq-pill button {\n    border: 0;\n    background: none;\n    color: var(--dx-text-2);\n    font: 700 0.85rem/1 Inter, system-ui, sans-serif;\n    cursor: pointer;\n}\n\n.dxq-pill {\n    position: absolute;\n    left: 2rem;\n    top: 5rem;\n    z-index: 30;\n    display: flex;\n    align-items: center;\n    gap: 1rem;\n    padding: 0.7rem 1rem;\n    border-radius: var(--dx-radius);\n    background: rgba(0, 0, 0, 0.72);\n    color: #fff;\n    font: 600 0.9rem/1 Inter, system-ui, sans-serif;\n}\n\n.dxq-pill button {\n    color: #fff;\n    text-decoration: underline;\n}\n\n/* =====================================================================\n   20. STREAM SORT & FILTER BAR (plugin)\n   ===================================================================== */\n\n/* Sorting uses CSS order, so the list must be a flex column */\n#app [class*=\"streams-container\"].dx-sortable {\n    display: flex !important;\n    flex-direction: column;\n}\n\n/* Stremio's Install addons button stays after every stream, however they're sorted */\n#app [class*=\"streams-container\"].dx-sortable > :not([class*=\"stream-container\"]) {\n    order: 99999;\n}\n\n#app [class*=\"streams-container\"].dx-sortable > [data-dx-hide] {\n    display: none !important;\n}\n\n/* Stremio's title page from November 2026: streams sit in addon groups inside a panel. The same\n   clean rows, and while sorted the groups run as one list (their headings hidden) */\n#app section[class*=\"streams-\"] [class*=\"group-\"] > [data-dxv] {\n    position: relative;\n    margin: 0;\n    padding: 0.9rem 1.1rem !important;\n    display: flex !important;\n    align-items: center;\n    height: auto !important;\n    min-height: 5.5rem;\n    border-radius: 0;\n    border-bottom: 1px solid var(--dx-line);\n    background: none;\n    --dxv-tile: rgba(255, 255, 255, 0.09);\n}\n\n#app section[class*=\"streams-\"] [class*=\"group-\"] > [data-dxv]:hover,\n#app section[class*=\"streams-\"] [class*=\"group-\"] > [data-dxv]:focus-visible {\n    background: rgba(255, 255, 255, 0.08);\n    transform: none;\n    --dxv-tile: var(--dx-accent);\n}\n\nhtml[data-dx-rows] section[class*=\"streams-\"] [class*=\"group-\"] > a[class*=\"stream-\"]:not([data-dxv]) {\n    visibility: hidden;\n}\n\n#app [class*=\"groups-\"].dx-sortable {\n    display: flex !important;\n    flex-direction: column;\n}\n\n#app [class*=\"groups-\"].dx-sortable > [class*=\"group-\"] {\n    display: contents;\n}\n\n#app [class*=\"groups-\"].dx-sortable.dx-sorted [class*=\"group-label\"] {\n    display: none;\n}\n\n#app [class*=\"groups-\"].dx-sortable > :not([class*=\"group-\"]) {\n    order: 99999;\n}\n\n#app [class*=\"groups-\"].dx-sortable [data-dx-hide] {\n    display: none !important;\n}\n\n/* the new panel's addon tabs and episode rows in dx.bi's accent */\n#app section[class*=\"panel-\"] [role=\"tab\"][class*=\"selected-\"] [class*=\"label-\"],\n#app section[class*=\"panel-\"] [role=\"tab\"][class*=\"selected-\"] [class*=\"count-\"] {\n    color: #fff;\n}\n\n#app section[class*=\"panel-\"] [role=\"tablist\"] [class*=\"indicator-\"] {\n    background: var(--dx-accent) !important;\n}\n\n.dx-tv #app section[class*=\"streams-\"] [class*=\"group-\"] > [data-dxv] {\n    content-visibility: auto;\n    contain-intrinsic-size: auto 5.5rem;\n}\n\n.dx-streambar {\n    flex: none;\n    padding: 0.85rem 0.85rem 0.75rem;\n    border-bottom: 1px solid var(--dx-line);\n    overflow: visible !important;\n}\n\n.dx-streambar[hidden] {\n    display: none;\n}\n\n.dx-sb-row {\n    display: flex;\n    flex-wrap: wrap;\n    align-items: center;\n    gap: 0.4rem;\n    overflow: visible !important;\n}\n\n.dx-sb-btn {\n    display: inline-flex;\n    align-items: center;\n    gap: 0.35rem;\n    height: 2rem;\n    padding: 0.12em 0.7rem 0 0.8rem;\n    border-radius: 999px;\n    background: rgba(255, 255, 255, 0.07);\n    border: 1px solid var(--dx-line);\n    color: var(--dx-text-2);\n    font-size: 0.82rem;\n    font-weight: 600;\n    line-height: 1;\n    white-space: nowrap;\n    cursor: pointer;\n    transition: background-color 0.15s, color 0.15s, border-color 0.15s;\n}\n\n.dx-sb-btn:hover,\n.dx-sb-btn:focus-visible {\n    background: rgba(255, 255, 255, 0.12);\n    color: #fff;\n}\n\n.dx-sb-btn svg {\n    width: 0.85rem;\n    height: 0.85rem;\n    flex: none;\n    margin-top: -0.12em;\n    transition: transform 0.2s var(--dx-ease-out);\n}\n\n.dx-sb-btn.is-open svg:last-child {\n    transform: rotate(180deg);\n}\n\n.dx-sb-btn.is-on {\n    background: #fff;\n    border-color: #fff;\n    color: #000;\n}\n\n.dx-sb-sort {\n    padding-left: 0.7rem;\n    color: #fff;\n}\n\n.dx-sb-sort svg:first-child {\n    width: 0.95rem;\n    height: 0.95rem;\n}\n\n.dx-sb-toggle {\n    padding-right: 0.8rem;\n}\n\n.dx-sb-div {\n    width: 1px;\n    height: 1.2rem;\n    margin: 0 0.15rem;\n    background: var(--dx-line-strong);\n}\n\n.dx-sb-count {\n    margin-left: auto;\n    padding-left: 0.5rem;\n    font-size: 0.78rem;\n    font-weight: 600;\n    font-variant-numeric: tabular-nums;\n    color: var(--dx-text-3);\n    white-space: nowrap;\n}\n\n.dx-sb-reset {\n    padding: 0.2rem 0.1rem;\n    background: none;\n    border: 0;\n    color: var(--dx-text-2);\n    font-size: 0.78rem;\n    font-weight: 700;\n    cursor: pointer;\n    text-decoration: underline;\n    text-underline-offset: 3px;\n}\n\n.dx-sb-reset:hover,\n.dx-sb-reset:focus-visible {\n    color: #fff;\n}\n\n/* The open menu unfolds in place (no clipping inside the panel) */\n.dx-sb-menu {\n    display: flex;\n    flex-wrap: wrap;\n    gap: 0.35rem;\n    margin-top: 0.65rem;\n    padding: 0.6rem;\n    border-radius: var(--dx-radius);\n    background: rgba(255, 255, 255, 0.04);\n    border: 1px solid var(--dx-line);\n    animation: dx-fade 0.18s ease both;\n}\n\n.dx-sb-opt {\n    display: inline-flex;\n    align-items: center;\n    gap: 0.4rem;\n    height: 2rem;\n    padding: 0.12em 0.75rem 0 0.55rem;\n    border-radius: var(--dx-radius-s);\n    background: transparent;\n    border: 1px solid transparent;\n    color: var(--dx-text-2);\n    font-size: 0.84rem;\n    font-weight: 500;\n    line-height: 1;\n    cursor: pointer;\n    transition: background-color 0.15s, color 0.15s;\n}\n\n.dx-sb-opt:hover,\n.dx-sb-opt:focus-visible {\n    background: rgba(255, 255, 255, 0.08);\n    color: #fff;\n}\n\n.dx-sb-opt.is-on {\n    background: rgba(255, 255, 255, 0.12);\n    border-color: rgba(255, 255, 255, 0.25);\n    color: #fff;\n    font-weight: 700;\n}\n\n/* the newer title page sets its own size on spans in its panel: keep the menu's */\n.dx-sb-menu .dx-sb-label,\n.dx-sb-menu .dx-sb-n {\n    font-size: inherit !important;\n}\n\n.dx-sb-menu .dx-sb-n {\n    font-size: 0.72rem !important;\n}\n\n.dx-sb-check {\n    display: inline-flex;\n    width: 0.95rem;\n    height: 0.95rem;\n    flex: none;\n    border-radius: 3px;\n    box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.35);\n    margin-top: -0.12em;\n}\n\n.dx-sb-opt.is-on .dx-sb-check {\n    background: var(--dx-accent);\n    box-shadow: none;\n    color: #fff;\n}\n\n.dx-sb-check svg {\n    width: 100%;\n    height: 100%;\n    padding: 1px;\n}\n\n.dx-sb-n {\n    font-size: 0.72rem;\n    font-weight: 700;\n    font-variant-numeric: tabular-nums;\n    color: var(--dx-text-3);\n}\n\n.dx-stream-empty {\n    display: flex;\n    flex-direction: column;\n    align-items: center;\n    gap: 0.75rem;\n    padding: 2.5rem 1rem;\n    color: var(--dx-text-2);\n    font-size: 0.95rem;\n    text-align: center;\n}\n\n.dx-stream-empty button {\n    height: 2.2rem;\n    padding: 0 1rem;\n    border-radius: var(--dx-radius);\n    background: #fff;\n    color: #000;\n    font-weight: 700;\n    cursor: pointer;\n}\n\n/* =====================================================================\n   21. SEEK BAR PREVIEW + NEXT EPISODE (plugin)\n   ===================================================================== */\n\n.dx-scrub {\n    position: absolute;\n    inset: 0;\n    z-index: 2;\n    pointer-events: none;\n    overflow: visible !important;\n}\n\n/* lighter fill from the playhead to the cursor */\n.dx-scrub-fill {\n    position: absolute;\n    top: 50%;\n    height: var(--track-size, 4px);\n    transform: translateY(-50%);\n    border-radius: 999px;\n    background: rgba(255, 255, 255, 0.35);\n    opacity: 0;\n    transition: opacity 0.15s;\n}\n\n.dx-scrub.is-on .dx-scrub-fill {\n    opacity: 1;\n}\n\n.dx-scrub-tip {\n    position: absolute;\n    bottom: calc(100% + 1.1rem);\n    display: flex;\n    flex-direction: column;\n    align-items: center;\n    gap: 0.45rem;\n    transform: translateX(-50%) translateY(6px);\n    opacity: 0;\n    transition: opacity 0.15s ease, transform 0.15s ease;\n}\n\n.dx-scrub.is-on .dx-scrub-tip {\n    opacity: 1;\n    transform: translateX(-50%);\n}\n\n.dx-scrub-frame {\n    display: none;\n    width: 16rem;\n    border: 2px solid rgba(255, 255, 255, 0.9);\n    border-radius: 6px;\n    background: #000;\n    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.7);\n    overflow: hidden !important;\n}\n\n.dx-scrub.has-frame .dx-scrub-frame,\n.dx-scrub.is-loading .dx-scrub-frame {\n    display: block;\n}\n\n/* loading: a 16:9 dark box with a soft moving sheen until the frame arrives */\n.dx-scrub.is-loading:not(.has-frame) .dx-scrub-frame {\n    position: relative;\n    aspect-ratio: 16 / 9;\n    background: #141414;\n}\n\n.dx-scrub.is-loading:not(.has-frame) .dx-scrub-frame canvas {\n    visibility: hidden;\n}\n\n.dx-scrub.is-loading:not(.has-frame) .dx-scrub-frame::after {\n    content: \"\";\n    position: absolute;\n    inset: 0;\n    background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.08) 50%, transparent 70%);\n    animation: dx-scrub-sheen 1.1s linear infinite;\n}\n\n@keyframes dx-scrub-sheen {\n    from { transform: translateX(-100%); }\n    to { transform: translateX(100%); }\n}\n\n.dx-scrub-frame canvas {\n    display: block;\n    width: 100%;\n    height: auto;\n}\n\n.dx-scrub-time {\n    padding: 0.3rem 0.6rem;\n    border-radius: 4px;\n    background: rgba(0, 0, 0, 0.75);\n    font-size: 0.95rem;\n    font-weight: 700;\n    font-variant-numeric: tabular-nums;\n    color: #fff;\n    white-space: nowrap;\n}\n\n/* Next Episode sits at the start of the right-hand group, like Netflix */\n#app [class*=\"player-container\"] [class*=\"control-bar-buttons-container\"] > [class*=\"spacing\"] {\n    order: 3;\n}\n\n#app [class*=\"player-container\"] [class*=\"control-bar-buttons-container\"] > .dx-next,\n#app [class*=\"player-container\"] [class*=\"control-bar-buttons-container\"] > .dx-pip,\n#app [class*=\"player-container\"] [class*=\"control-bar-buttons-container\"] > .dx-external {\n    order: 4;\n}\n\n#app [class*=\"player-container\"] [class*=\"control-bar-buttons-container\"] > [class*=\"control-bar-buttons-menu-container\"],\n#app [class*=\"player-container\"] [class*=\"control-bar-buttons-container\"] > [class*=\"control-bar-buttons-menu-button\"] {\n    order: 5;\n}\n\n/* Let the preview card rise above the bar (Stremio clips overflow on these) */\n#app [class*=\"player-container\"] [class*=\"control-bar-layer\"],\n#app [class*=\"player-container\"] [class*=\"control-bar-container\"],\n#app [class*=\"player-container\"] [class*=\"seek-bar-container\"],\n#app [class*=\"player-container\"] [class*=\"seek-bar-container\"] [class*=\"slider-wrapper\"],\n#app [class*=\"player-container\"] [class*=\"seek-bar-container\"] [class*=\"slider-container\"] {\n    overflow: visible !important;\n}\n\n/* dx.bi's card already shows the time — hide Stremio's small tooltip while it's there */\nbody[data-dx-route=\"player\"] > [class*=\"seek-tooltip\"] {\n    display: none !important;\n}\n\n/* =====================================================================\n   22. PICTURE ENHANCEMENT (plugin): upscaled canvas over the video\n   ===================================================================== */\n\n.dx-enhance {\n    position: absolute;\n    z-index: 0;\n    pointer-events: none;\n    image-rendering: auto;\n}\n\n/* The video's own subtitle lines would sit under the canvas — dx.bi redraws them on top */\n#app [class*=\"player-container\"] video[data-dx-enhanced]::cue {\n    visibility: hidden !important;\n}\n\n.dx-enhance-subs {\n    position: absolute;\n    z-index: 2;\n    display: flex;\n    flex-direction: column;\n    align-items: center;\n    gap: 0.15em;\n    pointer-events: none;\n    text-align: center;\n}\n\n.dx-enhance-cue {\n    display: inline-block;\n    max-width: 90%;\n    padding: 0.05em 0.35em;\n    line-height: 1.3;\n    white-space: pre-line;\n}\n\n.dx-enh-btn.is-on svg {\n    color: var(--dx-accent) !important;\n    filter: drop-shadow(0 0 6px color-mix(in srgb, var(--dx-accent) 60%, transparent));\n}\n\n.dx-player-toast {\n    position: absolute;\n    z-index: 6;\n    top: 6rem;\n    left: 50%;\n    padding: 0.6rem 1.1rem;\n    border-radius: 999px;\n    background: rgba(20, 20, 20, 0.85);\n    color: #fff;\n    font-size: 0.95rem;\n    font-weight: 600;\n    pointer-events: none;\n    opacity: 0;\n    transform: translate(-50%, -6px);\n    transition: opacity 0.2s ease, transform 0.2s ease;\n}\n\n.dx-player-toast.is-on {\n    opacity: 1;\n    transform: translate(-50%, 0);\n}\n\n/* =====================================================================\n   WINDOWS AND TV: no blurred glass behind scrolling panels\n   ===================================================================== */\n\n/* Chromium on Windows can leave stale copies of a scrolled panel on screen when it has a blurred\n   (backdrop-filter) background: the streams list then looks like rows drawn over each other.\n   Solid backgrounds instead (Hank's plugin adds .dx-win on Windows). TVs (.dx-tv, Hank TV) get the\n   same, since their graphics are far weaker than a computer's. */\n/* (keep this rule whole: in 2.24 another rule was dropped into the middle of its selector list, and\n   Windows and TVs got their blurs back, 39 TV badges each became a GPU layer of its own) */\n.dx-win #app *,\n.dx-win body > *,\n.dx-tv #app *,\n.dx-tv body > * {\n    backdrop-filter: none !important;\n}\n\n/* No big soft shadows on a TV: each is a blur painted again whenever what it surrounds changes, the\n   selected poster's at every press of the remote. A fine line instead (from Nathflix, by Lavagnou) */\nhtml.dx-tv {\n    --dx-shadow-1: 0 0 0 1px rgba(255, 255, 255, 0.06);\n    --dx-shadow-2: 0 0 0 1px rgba(255, 255, 255, 0.08);\n}\n\n.dx-tv body #app [class*=\"main-nav-bars-container\"] > nav[class*=\"horizontal-nav-bar\"][data-dx-scrolled] {\n    box-shadow: 0 1px 0 var(--dx-line);\n}\n\n.dx-tv .dx-btn:focus-visible,\n.dx-tv #app [class*=\"meta-item-container\"] [class*=\"dismiss-icon-layer\"] {\n    box-shadow: none;\n}\n\n.dx-tv .dx-hero-title,\n.dx-tv .dx-hero-desc {\n    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);\n}\n\n.dx-win #app [class*=\"metadetails-content\"] [class*=\"streams-list-container\"],\n.dx-tv #app [class*=\"metadetails-content\"] [class*=\"streams-list-container\"] {\n    background: rgb(19, 19, 23) !important;\n}\n\n.dx-win #app [class*=\"menu-container\"]:not([class*=\"buttons-menu-container\"]),\n.dx-win .context-menu-portal [class*=\"menu-container\"],\n.dx-tv #app [class*=\"menu-container\"]:not([class*=\"buttons-menu-container\"]) {\n    background: rgb(22, 22, 27) !important;\n}\n\n/* THE DX.BI APP: the top bar's fullscreen button repeats the window's own buttons (F11 still\n   toggles full screen, and the player keeps its fullscreen button) */\n.dx-app #app [class*=\"horizontal-nav-bar\"] [title*=\"ullscreen\"] {\n    display: none !important;\n}\n\n/* TV: what the remote is on must be plain to see from the sofa. A white ring on everything but\n   titles (they lift and open their card). See All always shows: it's at the end of each row. */\n.dx-tv #app :is(a, button, input, [tabindex]):not([class*=\"meta-item-link\"]):focus-visible {\n    outline: 3px solid var(--dx-focus, #fff) !important;\n    outline-offset: 3px;\n    /* the ring follows each control's own shape (pills stay pills) and shows at once: the controls'\n       own transitions faded it in, and a forced corner radius squared off the pills */\n    transition: none !important;\n    /* above its neighbours, so none of them paints over the ring (z-index needs no position here:\n       the controls are flex items) */\n    z-index: 2;\n}\n\n/* A dark band between the ring and the control: the white ring stays plain to see on white\n   buttons and on bright artwork */\n.dx-tv #app :is(a, button, input, [tabindex]):not([class*=\"meta-item-link\"]):focus-visible {\n    box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.85) !important;\n}\n\n/* Where a box around it would cut the ring off (the plugin's ringRoom marks those), the ring is\n   drawn just inside the control, with the dark band inside it */\n.dx-tv #app [data-dx-ring-in]:focus-visible {\n    outline-offset: -3px !important;\n    box-shadow: inset 0 0 0 6px rgba(0, 0, 0, 0.7) !important;\n}\n\n/* controls drawn square get softened corners, so their ring isn't boxy */\n.dx-tv #app :is([class*=\"nav-tab-button\"], [class*=\"horizontal-nav-bar\"] [class*=\"button-container\"], [class*=\"horizontal-nav-bar\"] [class*=\"submit-button-container\"], [class*=\"label-container\"]):focus-visible {\n    border-radius: var(--dx-radius-s);\n}\n\n/* the sort chips sit in a scroll box, which cut their ring off: room for it inside the box */\n.dx-tv #app [class*=\"selectable-inputs-container\"] [class*=\"horizontal-scroll\"] {\n    padding: 7px !important;\n    margin: -7px !important;\n}\n\n/* the billboard clips its text and buttons to its box: the ring may reach a little past it */\n.dx-tv .dx-hero-content,\n.dx-tv .dx-hero-actions {\n    overflow: clip !important;\n    overflow-clip-margin: 8px;\n}\n\n.dx-tv #app .dxl-tools {\n    padding-top: 7px !important;\n    margin-top: -7px !important;\n}\n\n.dx-tv #app [class*=\"meta-row\"] [class*=\"see-all-container\"] {\n    --dx-row-hot: 1;\n}\n\n/* TV titles: the selection moves at once, with a ring in the highlight colour. Lifts and zooms\n   that faded in and out left the last title looking selected for a moment on slower sticks. */\n.dx-tv #app [class*=\"meta-item-container\"],\n.dx-tv #app [class*=\"meta-item-container\"] [class*=\"poster-container\"],\n.dx-tv #app [class*=\"meta-item-container\"] [class*=\"poster-container\"]::after,\n.dx-tv #app [class*=\"meta-item-container\"] [class*=\"poster-image-layer\"] {\n    transition: none !important;\n}\n\n.dx-tv #app [class*=\"meta-item-container\"] [class*=\"poster-image-layer\"] {\n    transform: none !important;\n}\n\n/* the ring in the highlight colour with a dark band inside it, so it still shows on white or very\n   bright artwork */\n.dx-tv #app [class*=\"meta-item-container\"]:focus-within [class*=\"poster-container\"]::after,\n.dx-tv body #app [class*=\"discover-content\"] [class*=\"meta-item-container\"].selected:focus-within:not(.hovered):not(.active) [class*=\"poster-container\"]::after {\n    box-shadow: inset 0 0 0 3px var(--dx-focus, #fff), inset 0 0 0 6px rgba(0, 0, 0, 0.8);\n}\n\n/* TV title page: the genre and cast names, the IMDb score and the like / library buttons sit in\n   boxes that clip what spills out, which cut their rings off. Those boxes still clip, a ring's\n   width further out; the round buttons get a round ring just inside their own space. */\n.dx-tv #app [class*=\"metadetails-container\"] :is([class*=\"links-container\"], [class*=\"runtime-release-info-container\"]),\n.dx-tv #app [class*=\"meta-row\"] [class*=\"header-container\"],\n.dx-tv #app [class*=\"user-info-content\"],\n.dx-tv #app [class*=\"user-info-content\"] [class*=\"email-logout-container\"],\n.dx-tv #app [class*=\"user-info-content\"] [class*=\"buttons-container\"],\n.dx-tv #app [class*=\"session-actions\"] {\n    overflow: clip !important;\n    overflow-clip-margin: 8px;\n}\n\n.dx-tv #app [class*=\"metadetails-container\"] [class*=\"meta-info-container\"] {\n    padding-left: 8px !important;\n    margin-left: -8px !important;\n}\n\n.dx-tv #app [class*=\"metadetails-container\"] [class*=\"action-buttons-container\"] [class*=\"group-container\"] {\n    overflow: visible !important;\n}\n\n.dx-tv #app [class*=\"metadetails-container\"] [class*=\"group-container\"] > [class*=\"icon-container\"]:focus-visible {\n    border-radius: 50% !important;\n    outline-offset: -5px !important;\n    box-shadow: inset 0 0 0 8px rgba(0, 0, 0, 0.55) !important;\n}\n\n.dx-tv #app [class*=\"streams-list-container\"] [class*=\"streams-container\"] {\n    padding-top: 7px !important;\n}\n\n/* TV: the row the remote moves into settles just under the top bar (60px), heading and all (the\n   plugin's keyNav scrolls the row to its start) */\n.dx-tv #app :is([class*=\"board-row\"], [class*=\"search-row\"], [class*=\"meta-row-container\"]),\n.dx-tv .dxe-airing {\n    scroll-margin-top: 72px;\n}\n\n/* TV: a stick's graphics chip redraws whatever moves or is blurred, every frame, and the remote\n   waits behind it. The billboard's slow zoom, the rows' faded edges (each row drawn twice) and the\n   blurred Continue Watching backdrops are left out. */\n.dx-tv .dx-hero-backdrop {\n    animation: none !important;\n}\n\n/* TV: only the billboard picture on show (and one fading out) is kept on the graphics chip: each of\n   the others was a full-screen layer held in memory. The top bar turns solid at once, as its fade\n   was redrawn in full on every frame of the jump down into the rows. */\n.dx-tv .dx-hero-backdrop {\n    will-change: auto;\n}\n\n.dx-tv #app nav[class*=\"horizontal-nav-bar\"] {\n    transition: none !important;\n}\n\n/* TV: Home rows well out of view aren't drawn at all until you get near them. Every frame that\n   changed anything reworked all twenty-odd rows, which held the jump from row to row back. */\n.dx-tv #app [class*=\"board-content-\"]:not([class*=\"board-content-container\"]) > [class*=\"board-row\"] {\n    content-visibility: auto;\n    contain-intrinsic-size: auto 380px;\n}\n\n/* TV: the stream list. Stremio's own text in each row stays in the page under dx.bi's row (the\n   plugin reads it), but squeezed into a 1px box its long file names wrapped a letter to a line:\n   thousands of lines laid out again whenever the list changed, the freeze while streams arrive.\n   On a TV it isn't laid out at all, and rows out of view aren't drawn until they're near. */\n.dx-tv [data-dxv] > :not(.dxv-row):not([class*=\"menu-container\"]):not(.dxd-stream) {\n    display: none !important;\n}\n\n.dx-tv #app [class*=\"streams-list-container\"] [class*=\"streams-container\"] > [data-dxv] {\n    content-visibility: auto;\n    contain-intrinsic-size: auto 5.5rem;\n}\n\n.dx-tv #app [class*=\"meta-row\"] > [class*=\"meta-items-container\"] {\n    -webkit-mask-image: none !important;\n    mask-image: none !important;\n}\n\n/* TV: a title's lift (a 3D move) and the rows' rise kept every poster and row on a layer of its\n   own, well over 200 on Home, all reworked with each press: flat cards and rows instead (the\n   selected title keeps its ring) */\n.dx-tv #app .animation-fade-in {\n    animation: none !important;\n}\n\n.dx-tv #app [class*=\"meta-item-container\"] [class*=\"poster-container\"] {\n    transform: none !important;\n    scale: none !important;\n}\n\n/* TV: badges appear as they are, rather than fading in together (a row's worth at a time) */\n.dx-tv .dx-badge {\n    animation: none;\n}\n\n.dx-tv .dx-wide-blur {\n    filter: brightness(0.45);\n}\n\n/* TV: the page jumps instead of gliding, so the selection never waits off screen for a slow scroll\n   (rows still glide sideways: the plugin asks for that itself) */\n.dx-tv #app * {\n    scroll-behavior: auto !important;\n}\n\n/* TV: the hover card's glow and soft shadow are big blurred layers redrawn as it opens */\n.dx-tv .dx-preview-aura,\n.dx-tv .dx-preview::before {\n    display: none;\n}\n\n/* TV: the card fades and grows in place rather than unfolding from the poster's outline (a moving\n   clip the stick redrew in full on every frame), and its artwork holds still */\n.dx-tv .dx-preview {\n    scale: 0.94;\n    transition: scale 0.18s ease, opacity 0.18s ease, visibility 0s linear 0.18s;\n}\n\n.dx-tv .dx-preview.is-open {\n    scale: 1;\n    transition: scale 0.18s ease, opacity 0.18s ease, visibility 0s;\n}\n\n.dx-tv .dx-preview-inner {\n    clip-path: none !important;\n    transition: none;\n    will-change: auto;\n}\n\n.dx-tv .dx-preview-ghost {\n    display: none;\n}\n\n.dx-tv .dx-preview.is-open .dx-preview-media::before {\n    animation: none;\n}\n\n/* Kids profiles and hidden titles (plugin): titles that mustn't show, and rows left with none, are\n   out; titles still being checked keep their place but stay unseen. A kids profile has no Addons or\n   Settings tabs (the parental PIN opens them). */\n#app [data-dx-off] {\n    display: none !important;\n}\n\n#app [data-dx-pending] {\n    visibility: hidden !important;\n}\n\nbody[data-dx-kids] #app [class*=\"horizontal-nav-bar\"] a[href=\"#/addons\"],\nbody[data-dx-kids] #app [class*=\"horizontal-nav-bar\"] a[href=\"#/settings\"],\nbody[data-dx-kids] #app [class*=\"vertical-nav-bar\"] a[href=\"#/addons\"],\nbody[data-dx-kids] #app [class*=\"vertical-nav-bar\"] a[href=\"#/settings\"] {\n    display: none !important;\n}\n\n/* Phones held upright: laid out at the phone's own width, with the tabs in a bar under the thumb */\n.dx-upright #app [class*=\"main-nav-bars-container\"] > nav[class*=\"vertical-nav-bar\"],\n.dx-upright #app nav[class*=\"vertical-nav-bar\"] {\n    position: fixed !important;\n    inset: auto 0 0 0 !important;\n    z-index: 50 !important;\n    display: flex !important;\n    flex-direction: row !important;\n    justify-content: space-around !important;\n    align-items: stretch !important;\n    width: 100% !important;\n    max-width: none !important;\n    height: 3.75rem !important;\n    padding: 0 !important;\n    transform: none !important;\n    background: rgb(16, 16, 20) !important;\n    border-top: 1px solid rgba(255, 255, 255, 0.08) !important;\n}\n\n.dx-upright #app nav[class*=\"vertical-nav-bar\"] > * {\n    flex: 1 1 0 !important;\n    width: auto !important;\n    height: 100% !important;\n    margin: 0 !important;\n    min-width: 0 !important;\n}\n\n.dx-upright #app nav[class*=\"horizontal-nav-bar\"] {\n    padding: 0 0.75rem !important;\n}\n\n/* The billboard: a tall picture, with everything centred over the bottom of it */\n.dx-upright .dx-hero {\n    height: min(128vw, 68vh);\n    min-height: 0;\n    margin-bottom: 0.5rem;\n}\n\n.dx-upright .dx-hero-content {\n    position: absolute;\n    inset: auto 0 1.75rem 0 !important;\n    top: auto !important;\n    width: 100% !important;\n    max-width: none !important;\n    padding: 0 1.25rem !important;\n    align-items: center !important;\n    text-align: center;\n}\n\n.dx-upright .dx-hero-kicker,\n.dx-upright .dx-hero-desc {\n    display: none !important;\n}\n\n.dx-upright .dx-hero-content > .dx-hero-logo {\n    max-width: 70% !important;\n    max-height: 7rem !important;\n    margin: 0 auto 0.6rem !important;\n    object-position: center bottom !important;\n}\n\n.dx-upright .dx-hero-meta {\n    justify-content: center !important;\n    flex-wrap: wrap;\n}\n\n.dx-upright .dx-hero-actions {\n    width: 100% !important;\n    justify-content: center !important;\n    flex-wrap: nowrap !important;\n    gap: 0.6rem !important;\n    overflow: visible !important;\n}\n\n.dx-upright .dx-hero-actions > * {\n    flex: 1 1 0 !important;\n    min-width: 0 !important;\n    justify-content: center !important;\n    padding-left: 0.5rem !important;\n    padding-right: 0.5rem !important;\n    white-space: nowrap;\n}\n\n.dx-upright .dx-hero-dots {\n    left: 0 !important;\n    right: 0 !important;\n    bottom: 0.6rem !important;\n    justify-content: center !important;\n}\n\n.dx-upright #app [class*=\"board-content-\"]:not([class*=\"board-content-container\"]) {\n    scrollbar-width: none;\n}\n\n.dx-upright #app [class*=\"board-content-\"]:not([class*=\"board-content-container\"])::-webkit-scrollbar {\n    display: none;\n}\n\n/* Three titles across, as Android streaming apps have them */\n.dx-upright #app [class*=\"discover-content\"] [class*=\"meta-items-container\"],\n.dx-upright #app [class*=\"library-content\"] [class*=\"meta-items-container\"] {\n    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;\n    gap: 0.75rem 0.6rem !important;\n    padding: 0 0.75rem 1.5rem !important;\n}\n\n.dx-upright #app [class*=\"metadetails-container\"] [class*=\"runtime-release-info-container\"] {\n    flex-wrap: wrap !important;\n    justify-content: flex-start !important;\n    gap: 0.5rem 1rem !important;\n}\n\n/* Text sits on the picture: keep it readable over bright ones */\n.dx-upright #app [class*=\"metadetails-container\"] [class*=\"meta-preview-container\"]::before {\n    content: \"\";\n    position: fixed;\n    inset: 0;\n    z-index: 0;\n    background: rgba(0, 0, 0, 0.45);\n    pointer-events: none;\n}\n\n.dx-upright #app [class*=\"metadetails-container\"] [class*=\"meta-preview-container\"] > * {\n    position: relative;\n    z-index: 1;\n}\n\n/* A phone is touched, not steered: no remote rings */\n.dx-phone #app :is(a, button, input, [tabindex]):not([class*=\"meta-item-link\"]):focus-visible {\n    outline: none !important;\n}\n\n.dx-phone #app [class*=\"meta-item-container\"]:focus-within [class*=\"poster-container\"]::after {\n    box-shadow: none !important;\n}\n\n/* Phones on their side: the profile menu scrolls when it's taller than the screen */\n.dx-phone #app [class*=\"nav-menu-container\"] {\n    max-height: calc(100vh - 4.5rem) !important;\n    overflow-y: auto !important;\n}\n\n/* Addons page on a phone on its side: the search box gives way to the Order & backup button */\n.dx-phone .dxe-addon-btn {\n    flex: none;\n    white-space: nowrap;\n}\n\n/* =====================================================================\n   Phones held upright: the layout is one column, so what it needs is less\n   desktop spacing, a top bar that stays readable and the list closer to hand\n   ===================================================================== */\n@media only screen and (max-width: 640px) and (orientation: portrait) {\n    /* Stremio leaves room for its taller bottom bar: a band of nothing above this one */\n    :root {\n        --vertical-nav-bar-size: 3.7rem !important;\n    }\n\n    /* \"See All\" sits at the screen's edge and is always there: phones have no hover */\n    html body #app [class*=\"board-row\"] > [class*=\"header-container\"],\n    html body #app [class*=\"meta-row\"] > [class*=\"header-container\"],\n    html body #app [class*=\"meta-row\"]:has(> .dx-row-pages) > [class*=\"header-container\"] {\n        padding-right: 0.8rem !important;\n    }\n    #app .dx-row-pages {\n        display: none !important;\n    }\n    #app [class*=\"board-row\"] [class*=\"see-all-container\"],\n    #app [class*=\"meta-row\"] [class*=\"see-all-container\"] {\n        margin-left: auto !important;\n        opacity: 1 !important;\n        transform: none !important;\n    }\n\n    /* Movie and series pages: the bar stays readable over what scrolls under it */\n    #app [class*=\"metadetails-container\"] > nav[class*=\"nav-bar\"] {\n        background: linear-gradient(to bottom, rgba(10, 10, 12, 0.95) 55%, rgba(10, 10, 12, 0)) !important;\n        z-index: 3;\n    }\n    #app [class*=\"metadetails-content\"] {\n        padding-left: 0 !important;\n    }\n    #app [class*=\"metadetails-content\"] > [class*=\"meta-preview-container\"] {\n        width: 100% !important;\n        padding-top: 0 !important;\n        padding-bottom: 0.75rem !important;\n    }\n    #app [class*=\"metadetails-content\"] [class*=\"meta-info-container\"] {\n        padding: 0 1rem !important;\n    }\n    #app [class*=\"metadetails-content\"] [class*=\"meta-info-container\"] [class*=\"logo\"] {\n        max-height: 5.5rem !important;\n        margin: 0 auto 0.75rem 0 !important;\n        object-position: left center;\n    }\n    /* Genres and cast: one line each that slides, so the page isn't mostly labels */\n    #app [class*=\"metadetails-content\"] [class*=\"meta-links\"] {\n        margin-top: 0.75rem !important;\n    }\n    #app [class*=\"metadetails-content\"] [class*=\"meta-links\"] [class*=\"links-container\"] {\n        flex-wrap: nowrap !important;\n        max-height: none !important;\n        overflow-x: auto;\n        scrollbar-width: none;\n    }\n    #app [class*=\"metadetails-content\"] [class*=\"meta-links\"] [class*=\"links-container\"]::-webkit-scrollbar {\n        display: none;\n    }\n    #app [class*=\"metadetails-content\"] [class*=\"meta-links\"] [class*=\"link-container\"] {\n        flex: none !important;\n    }\n    #app [class*=\"metadetails-content\"] [class*=\"description-container\"] {\n        margin-top: 0.75rem !important;\n    }\n    #app [class*=\"metadetails-content\"] > [class*=\"meta-preview-container\"] > [class*=\"action-buttons-container\"] {\n        gap: 0.6rem !important;\n        margin-top: 0.9rem !important;\n        padding: 0 1rem !important;\n    }\n    #app [class*=\"metadetails-content\"] [class*=\"action-buttons-container\"] > * {\n        margin: 0 !important;\n    }\n    #app [class*=\"metadetails-content\"] [class*=\"videos-list\"],\n    #app [class*=\"metadetails-content\"] [class*=\"streams-list\"] {\n        width: auto !important;\n        margin: 0 0.5rem 1rem !important;\n    }\n\n    /* Search: the box gives way so the profile stays on screen */\n    #app nav[class*=\"horizontal-nav-bar\"] [class*=\"search-bar\"] {\n        flex: 1 1 auto !important;\n        width: auto !important;\n        min-width: 0 !important;\n        max-width: none !important;\n        margin: 0 !important;\n    }\n    #app nav[class*=\"horizontal-nav-bar\"] [class*=\"buttons-container\"] {\n        flex: none !important;\n    }\n\n    /* Discover: Filters clear of the edge */\n    #app [class*=\"discover-content\"] {\n        padding-right: 0.5rem !important;\n    }\n}\n";
+    return /*@bundled-theme*/"/* dx.bi — Copyright (C) 2026 dx.bi. Free software under the GNU General Public License, version 3\n   or later (see LICENSE and NOTICE.md at github.com/notdxbi/dxbi-stremio). Versions up to 2.15.9: MIT. */\n\n@import url(\"https://fonts.googleapis.com/css2?family=Inter:wght@300..800&family=Bebas+Neue&display=swap\");\n\n/* Country flags drawn the same on every OS: Windows has no flag emoji and shows letters (\"GB\")\n   instead. A flag-only font (Twemoji Country Flags, 78 KB), downloaded only when a flag is on screen. */\n@font-face {\n    font-family: \"Twemoji Country Flags\";\n    unicode-range: U+1F1E6-1F1FF, U+1F3F4, U+E0062-E0063, U+E0065, U+E0067, U+E006C, U+E006E, U+E0073-E0074, U+E0077, U+E007F;\n    src: url(\"https://cdn.jsdelivr.net/npm/country-flag-emoji-polyfill@0.1.8/dist/TwemojiCountryFlags.woff2\") format(\"woff2\");\n    font-display: swap;\n}\n\n/* =====================================================================\n   1. TOKENS\n   ===================================================================== */\n\n:root {\n    /* Accent is overridable by the plugin (Settings → dx.bi) */\n    --dx-accent: #e50914;\n    --dx-accent-hover: color-mix(in srgb, var(--dx-accent) 85%, white);\n    --dx-accent-soft: color-mix(in srgb, var(--dx-accent) 18%, transparent);\n\n    --dx-bg: #0b0b0d;\n    --dx-bg-raised: #131317;\n    --dx-surface: #18181d;\n    --dx-surface-2: #212128;\n    --dx-surface-3: #2b2b33;\n    --dx-line: rgba(255, 255, 255, 0.08);\n    --dx-line-strong: rgba(255, 255, 255, 0.16);\n\n    --dx-text: #f4f4f5;\n    --dx-text-2: #c4c4cc;\n    --dx-text-3: #8a8a96;\n\n    --dx-radius-s: 4px;\n    --dx-radius: 8px;\n    --dx-radius-l: 14px;\n\n    --dx-gutter: clamp(1.25rem, 4vw, 4.5rem);\n    --dx-nav-h: 4.25rem;\n    --dx-cols: 7;\n\n    --dx-ease: cubic-bezier(0.22, 0.61, 0.36, 1);\n    --dx-ease-out: cubic-bezier(0.16, 1, 0.3, 1);\n    --dx-shadow-1: 0 2px 10px rgba(0, 0, 0, 0.35);\n    --dx-shadow-2: 0 18px 50px rgba(0, 0, 0, 0.6);\n\n    /* Stremio's own variables — recolours every stock component at once */\n    --primary-background-color: var(--dx-bg);\n    --secondary-background-color: var(--dx-bg);\n    --primary-foreground-color: var(--dx-text);\n    --secondary-foreground-color: var(--dx-bg);\n    --primary-accent-color: var(--dx-accent);\n    --secondary-accent-color: var(--dx-accent);\n    --tertiary-accent-color: #f5c518;\n    --overlay-color: rgba(255, 255, 255, 0.07);\n    --modal-background-color: var(--dx-surface);\n    --outer-glow: 0 0 0 transparent;\n    --border-radius: var(--dx-radius);\n    --horizontal-nav-bar-size: var(--dx-nav-h);\n    --color-placeholder: rgba(255, 255, 255, 0.05);\n    --color-placeholder-background: rgba(255, 255, 255, 0.04);\n}\n\n/* Stremio's newer colour variables (its colour themes write them on :root at run time, after this\n   sheet: html:root outranks them). Its purple showed on the Interface zoom slider, radio buttons,\n   the avatar ring and selected filters. */\nhtml:root {\n    --accent-color: var(--dx-accent);\n    --accent-background-color: var(--dx-accent);\n    --background-color-primary: var(--dx-bg);\n    --background-color-secondary: var(--dx-surface-2);\n    --modal-background-color: var(--dx-surface);\n    --overlay-background-color: rgba(0, 0, 0, 0.65);\n    --drop-shadow-color: rgba(0, 0, 0, 0.6);\n}\n\n@media (max-width: 2200px) { :root { --dx-cols: 7; --dx-wide-cols: 4.6; } }\n@media (max-width: 1800px) { :root { --dx-cols: 6; --dx-wide-cols: 4.2; } }\n@media (max-width: 1400px) { :root { --dx-cols: 5; --dx-wide-cols: 3.6; } }\n@media (max-width: 1050px) { :root { --dx-cols: 4; --dx-wide-cols: 2.6; } }\n@media (min-width: 2201px) { :root { --dx-cols: 8; --dx-wide-cols: 5.4; } }\n/* Phones held upright: ~2.7 posters across (dxbi.zip's ~140px phone cards, Stremio's own phone\n   app), big enough to aim a thumb at; four across left them ~75px wide */\n@media only screen and (max-width: 640px) and (orientation: portrait) { :root { --dx-cols: 2.7; --dx-wide-cols: 1.6; } }\n\n/* =====================================================================\n   2. BASE\n   ===================================================================== */\n\nhtml,\nhtml body {\n    background: var(--dx-bg) !important;\n    font-family: \"Twemoji Country Flags\", \"Inter\", \"PlusJakartaSans\", system-ui, sans-serif !important;\n    -webkit-font-smoothing: antialiased;\n    text-rendering: optimizeLegibility;\n}\n\n#app,\n#app * {\n    font-family: \"Twemoji Country Flags\", \"Inter\", \"PlusJakartaSans\", system-ui, sans-serif;\n}\n\n::selection {\n    background: var(--dx-accent);\n    color: #fff;\n}\n\n/* Thin, but a thumb you can see and drag (at 14% white the stream list's scrollbar was all but\n   invisible: \"no bar to drag when choosing servers\") */\n* {\n    scrollbar-width: thin;\n    scrollbar-color: rgba(255, 255, 255, 0.32) transparent;\n}\n\n::-webkit-scrollbar {\n    width: 8px;\n    height: 8px;\n}\n\n::-webkit-scrollbar-thumb {\n    background: rgba(255, 255, 255, 0.32);\n    border-radius: 8px;\n}\n\n::-webkit-scrollbar-track {\n    background: transparent;\n}\n\n/* Smooth page entry */\n#app .animation-fade-in {\n    animation: dx-rise 0.5s var(--dx-ease-out) both !important;\n}\n\n@keyframes dx-rise {\n    from { opacity: 0; transform: translateY(10px); }\n    to { opacity: 1; transform: none; }\n}\n\n@keyframes dx-fade {\n    from { opacity: 0; }\n    to { opacity: 1; }\n}\n\n/* =====================================================================\n   3. TOP NAVIGATION (main pages)\n   ===================================================================== */\n\n#app [class*=\"main-nav-bars-container\"] > nav[class*=\"horizontal-nav-bar\"] {\n    z-index: 5;\n    height: var(--dx-nav-h);\n    padding: 0 var(--dx-gutter);\n    gap: 1.25rem;\n    justify-content: flex-start;\n    background: var(--dx-bg);\n    transition: background-color 0.35s var(--dx-ease), box-shadow 0.35s var(--dx-ease);\n}\n\n/* Board: header floats over the billboard and turns solid on scroll */\nbody[data-dx-route=\"board\"] #app [class*=\"main-nav-bars-container\"] > nav[class*=\"horizontal-nav-bar\"] {\n    background: linear-gradient(180deg, rgba(0, 0, 0, 0.72) 0%, rgba(0, 0, 0, 0.25) 70%, transparent 100%);\n}\n\nbody.dx-scrolled #app [class*=\"main-nav-bars-container\"] > nav[class*=\"horizontal-nav-bar\"],\nbody #app [class*=\"main-nav-bars-container\"] > nav[class*=\"horizontal-nav-bar\"][data-dx-scrolled] {\n    background-color: rgba(11, 11, 13, 0.97);\n    box-shadow: 0 1px 0 var(--dx-line), 0 10px 30px rgba(0, 0, 0, 0.35);\n}\n\n/* Wordmark */\n#app nav[class*=\"horizontal-nav-bar\"] [class*=\"logo-container\"] {\n    flex: none;\n    margin-right: auto;\n    width: 6.5rem;\n    height: var(--dx-nav-h);\n    justify-content: flex-start;\n    order: 0;\n}\n\n#app nav[class*=\"horizontal-nav-bar\"] [class*=\"logo-container\"] img {\n    display: none !important;\n}\n\n#app nav[class*=\"horizontal-nav-bar\"] [class*=\"logo-container\"]::before {\n    content: \"HANK\";\n    font-family: \"Bebas Neue\", \"Inter\", sans-serif;\n    font-size: 2.35rem;\n    line-height: 1;\n    letter-spacing: 0.05em;\n    color: var(--dx-accent);\n    text-shadow: 0 2px 14px rgba(0, 0, 0, 0.45);\n    transform: translateY(2px);\n}\n\n/* Tabs: the stock vertical bar becomes a row of text links beside the logo */\n#app [class*=\"main-nav-bars-container\"] > nav[class*=\"vertical-nav-bar\"] {\n    top: 0;\n    bottom: auto;\n    left: calc(var(--dx-gutter) + 6.5rem + 1.5rem);\n    z-index: 6;\n    width: auto;\n    height: var(--dx-nav-h);\n    padding: 0;\n    flex-direction: row;\n    align-items: center;\n    gap: 1.75rem;\n    background: transparent;\n    overflow: visible;\n}\n\n#app nav[class*=\"vertical-nav-bar\"] a[class*=\"nav-tab-button\"] {\n    position: relative;\n    width: auto;\n    height: auto;\n    min-height: 0;\n    padding: 0.4rem 0;\n    flex-direction: row;\n    border-radius: 0;\n    background: transparent !important;\n    overflow: visible;\n}\n\n#app nav[class*=\"vertical-nav-bar\"] a[class*=\"nav-tab-button\"] svg {\n    display: none;\n}\n\n#app nav[class*=\"vertical-nav-bar\"] a[class*=\"nav-tab-button\"] [class*=\"label\"] {\n    display: block;\n    max-height: none;\n    padding: 0;\n    margin: 0;\n    font-size: 0.92rem;\n    font-weight: 500;\n    letter-spacing: 0.01em;\n    text-transform: capitalize;\n    color: var(--dx-nav-label, var(--dx-text-2));\n    opacity: 1;\n    overflow: visible;\n    white-space: nowrap;\n    transition: color 0.25s var(--dx-ease);\n}\n\n/* Hover effects below set a variable on the hovered element itself, never \"hovered [class*=x]\":\n   that shape makes the browser restyle the whole page on every hover change. */\n#app nav[class*=\"vertical-nav-bar\"] a[class*=\"nav-tab-button\"]:hover,\n#app nav[class*=\"vertical-nav-bar\"] a[class*=\"nav-tab-button\"]:focus-visible {\n    --dx-nav-label: var(--dx-text);\n}\n\n#app nav[class*=\"vertical-nav-bar\"] a[class*=\"nav-tab-button\"].selected [class*=\"label\"] {\n    color: #fff;\n    font-weight: 700;\n}\n\n#app nav[class*=\"vertical-nav-bar\"] a[class*=\"nav-tab-button\"]::after {\n    content: \"\";\n    position: absolute;\n    left: 0;\n    right: 0;\n    bottom: -0.15rem;\n    height: 2px;\n    border-radius: 2px;\n    background: var(--dx-accent);\n    transform: scaleX(0);\n    transform-origin: left;\n    transition: transform 0.35s var(--dx-ease-out);\n}\n\n#app nav[class*=\"vertical-nav-bar\"] a[class*=\"nav-tab-button\"].selected::after {\n    transform: scaleX(1);\n}\n\n/* \"Board\" reads as \"Home\" */\n#app nav[class*=\"vertical-nav-bar\"] a[href=\"#/\"] [class*=\"label\"] {\n    font-size: 0 !important;\n}\n\n#app nav[class*=\"vertical-nav-bar\"] a[href=\"#/\"] [class*=\"label\"]::after {\n    content: \"Home\";\n    font-size: 0.92rem;\n}\n\n/* Search: compact field on the right */\n#app [class*=\"main-nav-bars-container\"] nav[class*=\"horizontal-nav-bar\"] [class*=\"search-bar-container\"] {\n    flex: none;\n    order: 1;\n    width: 15rem;\n    height: 2.4rem;\n    padding: 0 0.35rem 0 0.9rem;\n    border-radius: var(--dx-radius);\n    background: rgba(255, 255, 255, 0.06);\n    border: 1px solid var(--dx-line);\n    transition: width 0.4s var(--dx-ease-out), background-color 0.25s, border-color 0.25s;\n}\n\n#app [class*=\"main-nav-bars-container\"] nav[class*=\"horizontal-nav-bar\"] [class*=\"search-bar-container\"]:hover,\n#app [class*=\"main-nav-bars-container\"] nav[class*=\"horizontal-nav-bar\"] [class*=\"search-bar-container\"]:focus-visible {\n    background: rgba(255, 255, 255, 0.09);\n}\n\n#app [class*=\"main-nav-bars-container\"] nav[class*=\"horizontal-nav-bar\"] [class*=\"search-bar-container\"]:focus-within,\n#app [class*=\"main-nav-bars-container\"] nav[class*=\"horizontal-nav-bar\"] [class*=\"search-bar-container\"].active {\n    width: 22rem;\n    background: rgba(0, 0, 0, 0.85);\n    border-color: rgba(255, 255, 255, 0.55);\n}\n\n#app nav[class*=\"horizontal-nav-bar\"] [class*=\"search-bar-container\"] [class*=\"search-input\"],\n#app nav[class*=\"horizontal-nav-bar\"] [class*=\"search-bar-container\"] input {\n    font-size: 0.9rem;\n    color: var(--dx-text);\n}\n\n#app nav[class*=\"horizontal-nav-bar\"] [class*=\"search-bar-container\"] [class*=\"placeholder-label\"] {\n    font-size: 0.9rem;\n    color: var(--dx-text-3);\n    opacity: 1;\n}\n\n#app nav[class*=\"horizontal-nav-bar\"] [class*=\"search-bar-container\"] [class*=\"submit-button-container\"] {\n    width: 2rem;\n    height: 2rem;\n    padding: 0;\n    border-radius: var(--dx-radius-s);\n}\n\n#app nav[class*=\"horizontal-nav-bar\"] [class*=\"search-bar-container\"] svg {\n    width: 1.1rem;\n    height: 1.1rem;\n    color: var(--dx-text-2);\n    opacity: 1;\n}\n\n/* Right-hand buttons */\n#app nav[class*=\"horizontal-nav-bar\"] [class*=\"buttons-container\"] {\n    flex: none;\n    order: 2;\n    gap: 0.35rem;\n}\n\n#app nav[class*=\"horizontal-nav-bar\"] [class*=\"buttons-container\"] > [class*=\"button-container\"] {\n    height: 2.5rem;\n    min-width: 2.5rem;\n    border-radius: var(--dx-radius);\n    background: transparent;\n    transition: background-color 0.2s;\n}\n\n#app nav[class*=\"horizontal-nav-bar\"] [class*=\"buttons-container\"] > [class*=\"button-container\"]:hover,\n#app nav[class*=\"horizontal-nav-bar\"] [class*=\"buttons-container\"] > [class*=\"button-container\"]:focus-visible {\n    background: rgba(255, 255, 255, 0.08);\n}\n\n#app nav[class*=\"horizontal-nav-bar\"] [class*=\"buttons-container\"] svg {\n    width: 1.3rem;\n    height: 1.3rem;\n    color: var(--dx-text);\n    opacity: 0.9;\n}\n\n#app nav[class*=\"horizontal-nav-bar\"] [class*=\"avatar\"] {\n    width: 2rem;\n    height: 2rem;\n    border: 0 !important;\n    border-radius: var(--dx-radius-s) !important;\n}\n\n#app nav[class*=\"horizontal-nav-bar\"] [class*=\"avatar\"] img {\n    border-radius: var(--dx-radius-s) !important;\n}\n\n/* Content starts under the header; full width (no sidebar) */\n#app [class*=\"main-nav-bars-container\"] > [class*=\"nav-content-container\"] {\n    top: var(--dx-nav-h);\n    left: 0;\n}\n\nbody[data-dx-route=\"board\"] #app [class*=\"board-container\"] [class*=\"nav-content-container\"] {\n    top: 0;\n}\n\n/* Narrower windows */\n@media (max-width: 1450px) {\n    #app [class*=\"main-nav-bars-container\"] > nav[class*=\"vertical-nav-bar\"] {\n        gap: 1.25rem;\n    }\n\n    #app [class*=\"main-nav-bars-container\"] nav[class*=\"horizontal-nav-bar\"] [class*=\"search-bar-container\"] {\n        width: 2.6rem;\n        padding: 0 0.25rem;\n        background: transparent;\n        border-color: transparent;\n    }\n\n    #app [class*=\"main-nav-bars-container\"] nav[class*=\"horizontal-nav-bar\"] [class*=\"search-bar-container\"] [class*=\"search-input\"] {\n        opacity: var(--dx-search-open, 0);\n    }\n\n    #app [class*=\"main-nav-bars-container\"] nav[class*=\"horizontal-nav-bar\"] [class*=\"search-bar-container\"]:focus-within,\n    #app [class*=\"main-nav-bars-container\"] nav[class*=\"horizontal-nav-bar\"] [class*=\"search-bar-container\"].active {\n        position: relative;\n        z-index: 7;\n        width: 18rem;\n        padding: 0 0.35rem 0 0.9rem;\n        --dx-search-open: 1;\n    }\n}\n\n@media (max-width: 1000px) {\n    #app nav[class*=\"vertical-nav-bar\"] a[class*=\"nav-tab-button\"] [class*=\"label\"] {\n        display: none;\n    }\n\n    #app nav[class*=\"vertical-nav-bar\"] a[class*=\"nav-tab-button\"] svg {\n        display: block;\n        width: 1.35rem;\n        height: 1.35rem;\n        color: var(--dx-text-2);\n    }\n\n    #app nav[class*=\"vertical-nav-bar\"] a[class*=\"nav-tab-button\"].selected svg {\n        color: #fff;\n    }\n}\n\n/* =====================================================================\n   4. BOARD — rows become carousels\n   ===================================================================== */\n\n#app [class*=\"board-content-\"]:not([class*=\"board-content-container\"]) {\n    padding: 0 0 4rem 0 !important;\n    overflow-x: hidden;\n    scroll-behavior: smooth;\n}\n\n/* No billboard (plugin off): keep rows clear of the floating header */\n#app [class*=\"board-content-\"]:not([class*=\"board-content-container\"]):not(:has(> .dx-hero)) {\n    padding-top: calc(var(--dx-nav-h) + 1rem) !important;\n}\n\n#app [class*=\"board-content-\"]:not([class*=\"board-content-container\"]) [class*=\"board-row\"],\n#app [class*=\"search-content\"] [class*=\"search-row\"] {\n    position: relative;\n    margin: 0 0 1.4rem 0 !important;\n}\n\n/* Rows that only show an addon error are noise — hide them */\n#app [class*=\"board-content-\"]:not([class*=\"board-content-container\"]) [class*=\"board-row\"]:has(> [class*=\"message-container\"]),\n#app [class*=\"search-content\"] [class*=\"search-row\"]:has(> [class*=\"message-container\"]) {\n    display: none !important;\n}\n\n#app [class*=\"meta-row\"] > [class*=\"header-container\"] {\n    padding: 0 var(--dx-gutter) !important;\n    margin: 0 0 0.1rem 0;\n    height: 2.5rem;\n}\n\n#app [class*=\"meta-row\"] > [class*=\"header-container\"] [class*=\"title-container\"] {\n    font-size: clamp(1.05rem, 1.25vw, 1.45rem) !important;\n    font-weight: 700 !important;\n    letter-spacing: -0.005em;\n    color: var(--dx-text);\n    max-height: none;\n}\n\n#app [class*=\"meta-row\"] > [class*=\"header-container\"] [class*=\"title-container\"] [class*=\"title\"] {\n    font-size: inherit !important;\n    font-weight: inherit !important;\n}\n\n#app [class*=\"meta-row\"] [class*=\"see-all-container\"] {\n    height: 2rem;\n    padding: 0 0.4rem 0 0.75rem;\n    border-radius: var(--dx-radius-s);\n    opacity: var(--dx-row-hot, 0);\n    transform: translateX(calc(6px * (var(--dx-row-hot, 0) - 1)));\n    transition: opacity 0.3s, transform 0.3s var(--dx-ease-out), background-color 0.2s;\n}\n\n#app [class*=\"meta-row\"]:hover,\n#app [class*=\"meta-row\"]:focus-visible {\n    --dx-row-hot: 1;\n}\n\n/* (set on See All alone: on the whole row it would restyle every title in it at each key press) */\n#app [class*=\"meta-row\"]:focus-within [class*=\"see-all-container\"] {\n    --dx-row-hot: 1;\n}\n\n#app [class*=\"meta-row\"] [class*=\"see-all-container\"]:hover,\n#app [class*=\"meta-row\"] [class*=\"see-all-container\"]:focus-visible {\n    background: rgba(255, 255, 255, 0.07);\n}\n\n#app [class*=\"meta-row\"] [class*=\"see-all-container\"] [class*=\"label\"] {\n    font-size: 0.82rem;\n    font-weight: 600;\n    color: var(--dx-text-2);\n}\n\n#app [class*=\"meta-row\"] [class*=\"see-all-container\"] svg {\n    height: 1rem;\n    color: var(--dx-text-2);\n}\n\n/* Rows fade softly into the screen edges: titles that slide aside for a hover card (or peek in\n   from a scrolled row) glide out of view instead of being sliced off at the edge */\n#app [class*=\"board-content-\"]:not([class*=\"board-content-container\"]) [class*=\"meta-row\"] > [class*=\"meta-items-container\"],\n#app [class*=\"search-content\"] [class*=\"meta-row\"] > [class*=\"meta-items-container\"] {\n    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 calc(var(--dx-gutter) - 0.6rem), #000 calc(100% - var(--dx-gutter) + 0.6rem), transparent 100%);\n    mask-image: linear-gradient(90deg, transparent 0, #000 calc(var(--dx-gutter) - 0.6rem), #000 calc(100% - var(--dx-gutter) + 0.6rem), transparent 100%);\n}\n\n/* The track */\n#app [class*=\"board-content-\"]:not([class*=\"board-content-container\"]) [class*=\"meta-row\"] > [class*=\"meta-items-container\"],\n#app [class*=\"search-content\"] [class*=\"meta-row\"] > [class*=\"meta-items-container\"] {\n    display: flex !important;\n    flex-wrap: nowrap;\n    overflow-x: auto !important;\n    overflow-y: hidden !important;\n    scroll-behavior: smooth;\n    scroll-snap-type: x proximity;\n    scroll-padding-inline: var(--dx-gutter);\n    scrollbar-width: none;\n    padding: 0.9rem calc(var(--dx-gutter) - 0.35rem) 1.1rem;\n    margin: -0.65rem 0 -0.35rem;\n    overscroll-behavior-x: contain;\n}\n\n#app [class*=\"board-content-\"]:not([class*=\"board-content-container\"]) [class*=\"meta-row\"] > [class*=\"meta-items-container\"]::-webkit-scrollbar,\n#app [class*=\"search-content\"] [class*=\"meta-row\"] > [class*=\"meta-items-container\"]::-webkit-scrollbar {\n    display: none;\n}\n\n/* Show every item (stock hides some by screen width) */\n#app [class*=\"board-content-\"]:not([class*=\"board-content-container\"]) [class*=\"meta-row\"] > [class*=\"meta-items-container\"] > *,\n#app [class*=\"search-content\"] [class*=\"meta-row\"] > [class*=\"meta-items-container\"] > * {\n    display: block !important;\n    flex: 0 0 calc(100% / var(--dx-cols)) !important;\n    max-width: none !important;\n    padding: 0 0.35rem !important;\n    scroll-snap-align: start;\n}\n\n#app [class*=\"board-content-\"]:not([class*=\"board-content-container\"]) [class*=\"meta-row\"] > [class*=\"meta-items-container\"] > *:empty,\n#app [class*=\"search-content\"] [class*=\"meta-row\"] > [class*=\"meta-items-container\"] > *:empty {\n    display: none !important;\n}\n\n/* Landscape rows (and Continue Watching, made landscape by the plugin) */\n#app [class*=\"board-content-\"]:not([class*=\"board-content-container\"]) [class*=\"board-row-landscape\"] > [class*=\"meta-items-container\"] > *,\n#app [class*=\"board-content-\"]:not([class*=\"board-content-container\"]) [class*=\"continue-watching-row\"][data-dx-wide-row] > [class*=\"meta-items-container\"] > * {\n    flex-basis: calc(100% / var(--dx-wide-cols, 4)) !important;\n}\n\n/* =====================================================================\n   5. POSTER CARDS (everywhere)\n   ===================================================================== */\n\n#app [class*=\"meta-item-container\"] {\n    padding: 0.5rem 0.35rem;\n    transition: transform 0.35s var(--dx-ease-out);\n}\n\n#app [class*=\"meta-item-container\"] [class*=\"poster-container\"] {\n    border-radius: var(--dx-radius) !important;\n    background: var(--dx-surface);\n    box-shadow: none !important;\n    overflow: hidden;\n    transform: translate3d(0, calc(-4px * var(--dx-card-focus, 0)), 0) scale(calc(1 + 0.035 * var(--dx-card-focus, 0)));\n    transition: transform 0.35s var(--dx-ease-out), box-shadow 0.35s var(--dx-ease-out) !important;\n}\n\n#app [class*=\"meta-item-container\"] [class*=\"poster-container\"]::after {\n    content: \"\";\n    position: absolute;\n    inset: 0;\n    border-radius: inherit;\n    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);\n    pointer-events: none;\n    z-index: 5;\n    transition: box-shadow 0.3s;\n}\n\n#app [class*=\"meta-item-container\"]:is(.hovered, .active, .selected) [class*=\"poster-container\"] {\n    box-shadow: var(--dx-shadow-2) !important;\n    transform: translateY(-4px) scale(1.035);\n}\n\n/* Titles on anime artwork (plugin): the name over a soft shade at the bottom of the card */\n.dx-anime-title {\n    position: absolute;\n    z-index: 4;\n    left: 0;\n    right: 0;\n    bottom: 0;\n    padding: 2.2rem 0.6rem 0.55rem;\n    background: linear-gradient(to top, rgba(0, 0, 0, 0.88), rgba(0, 0, 0, 0.55) 55%, transparent);\n    color: #fff;\n    font-size: 0.92rem;\n    font-weight: 700;\n    line-height: 1.2;\n    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);\n    display: -webkit-box;\n    -webkit-line-clamp: 2;\n    -webkit-box-orient: vertical;\n    overflow: hidden;\n    pointer-events: none;\n}\n\n/* Discover selects its first title by itself (to fill its side panel): no lift or ring for that one\n   until a title is picked (the plugin sets the flag) */\nbody:not(.dx-discover-picked) #app [class*=\"discover-content\"] [class*=\"meta-item-container\"].selected:not(.hovered):not(.active) [class*=\"poster-container\"] {\n    box-shadow: none !important;\n    transform: none;\n}\n\nbody:not(.dx-discover-picked) #app [class*=\"discover-content\"] [class*=\"meta-item-container\"].selected:not(.hovered):not(.active) [class*=\"poster-container\"]::after {\n    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);\n}\n\n/* keyboard highlight: the poster lifts like it does under the mouse, and the hover card shows\n   what's selected: no outline or ring around the card */\n#app [class*=\"meta-item-link\"]:focus-visible {\n    --dx-card-focus: 1;\n    outline: none !important;\n}\n\n#app [class*=\"meta-item-container\"]:active:not(.active) {\n    --dx-card-press: 1;\n}\n\n#app [class*=\"meta-item-container\"] [class*=\"poster-container\"] {\n    scale: calc(1 - 0.03 * var(--dx-card-press, 0));\n}\n\n#app [class*=\"meta-item-container\"]:is(.hovered, .active, .selected) [class*=\"poster-container\"]::after {\n    box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.85);\n}\n\n#app [class*=\"meta-item-container\"] [class*=\"poster-image-layer\"] {\n    transition: transform 0.6s var(--dx-ease-out) !important;\n}\n\n#app [class*=\"meta-item-container\"].hovered [class*=\"poster-image-layer\"] {\n    transform: scale(1.04) !important;\n}\n\n#app [class*=\"meta-item-container\"] [class*=\"poster-image\"] {\n    object-fit: cover;\n}\n\n\n/* Library: no ring, lift or zoom under the mouse (a grid of posters reads calmer); the poster\n   just brightens a little */\n#app [class*=\"library-content\"] [class*=\"meta-item-container\"]:is(.hovered, .active, .selected) [class*=\"poster-container\"] {\n    box-shadow: none !important;\n    transform: none;\n}\n\n#app [class*=\"library-content\"] [class*=\"meta-item-container\"]:is(.hovered, .active, .selected) [class*=\"poster-container\"]::after {\n    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);\n}\n\n#app [class*=\"library-content\"] [class*=\"meta-item-container\"] [class*=\"poster-image-layer\"] {\n    transition: filter 0.25s var(--dx-ease) !important;\n}\n\n#app [class*=\"library-content\"] [class*=\"meta-item-container\"].hovered [class*=\"poster-image-layer\"] {\n    transform: none !important;\n    filter: brightness(1.12);\n}\n\n/* Titles under cards: quiet, single line */\n#app [class*=\"meta-item-container\"] [class*=\"title-bar-container\"] {\n    height: auto;\n    min-height: 0;\n    padding: 0.55rem 0.15rem 0 0.15rem;\n    justify-content: flex-start;\n}\n\n#app [class*=\"meta-item-container\"] [class*=\"title-bar-container\"] [class*=\"title-label\"] {\n    padding: 0;\n    font-size: 0.85rem;\n    font-weight: 500;\n    color: var(--dx-text-2);\n    text-align: left;\n    white-space: nowrap;\n    text-overflow: ellipsis;\n    max-height: 1.3em;\n    transition: color 0.2s;\n}\n\n#app [class*=\"meta-item-container\"].hovered [class*=\"title-bar-container\"] [class*=\"title-label\"] {\n    color: var(--dx-text);\n}\n\n/* Rows on Home/Search: artwork only, like the real thing (titles live in the preview card) */\n#app [class*=\"board-content-\"]:not([class*=\"board-content-container\"]) [class*=\"meta-row\"] [class*=\"meta-item-container\"] [class*=\"title-bar-container\"],\n#app [class*=\"search-content\"] [class*=\"meta-row\"] [class*=\"meta-item-container\"] [class*=\"title-bar-container\"] {\n    display: none;\n}\n\n/* Progress */\n#app [class*=\"meta-item-container\"] [class*=\"progress-bar-layer\"] {\n    left: 0.6rem;\n    right: 0.6rem;\n    bottom: 0.6rem;\n    height: 3px;\n    border-radius: 3px;\n    overflow: hidden;\n}\n\n#app [class*=\"progress-bar-layer\"] [class*=\"progress-bar-background\"] {\n    background: rgba(255, 255, 255, 0.28) !important;\n    opacity: 1 !important;\n}\n\n#app [class*=\"progress-bar-layer\"] [class*=\"progress-bar\"]:not([class*=\"background\"]),\n#app [class*=\"progress-bar-container\"] [class*=\"progress-bar\"]:not([class*=\"background\"]) {\n    background: var(--dx-accent) !important;\n}\n\n/* Play overlay on Continue Watching */\n#app [class*=\"meta-item-container\"] [class*=\"play-icon-layer\"] {\n    opacity: 0;\n    transition: opacity 0.25s;\n}\n\n#app [class*=\"meta-item-container\"].hovered [class*=\"play-icon-layer\"] {\n    opacity: 1;\n}\n\n#app [class*=\"meta-item-container\"] [class*=\"play-icon-background\"] {\n    background: rgba(0, 0, 0, 0.55) !important;\n    border: 2px solid rgba(255, 255, 255, 0.9);\n    opacity: 1 !important;\n    backdrop-filter: blur(6px);\n}\n\n#app [class*=\"meta-item-container\"].hovered [class*=\"play-icon-background\"] {\n    background: var(--dx-accent) !important;\n    border-color: var(--dx-accent);\n}\n\n#app [class*=\"meta-item-container\"] [class*=\"play-icon-outer\"] {\n    display: none;\n}\n\n/* Watched tick */\n#app [class*=\"meta-item-container\"] [class*=\"watched-icon-layer\"] {\n    background: rgba(0, 0, 0, 0.7);\n    border-radius: 50%;\n    backdrop-filter: blur(4px);\n}\n\n#app [class*=\"meta-item-container\"] [class*=\"watched-icon\"] {\n    color: #fff;\n}\n\n/* \"New episodes\" stack */\n#app [class*=\"meta-item-container\"] [class*=\"new-videos\"] [class*=\"layer\"]:last-child {\n    background: var(--dx-accent) !important;\n    border-radius: var(--dx-radius-s);\n}\n\n#app [class*=\"meta-item-container\"] [class*=\"new-videos\"] [class*=\"layer\"]:not(:last-child) {\n    background: color-mix(in srgb, var(--dx-accent) 55%, black) !important;\n}\n\n#app [class*=\"meta-item-container\"] [class*=\"new-videos\"] [class*=\"label\"],\n#app [class*=\"meta-item-container\"] [class*=\"new-videos\"] svg {\n    color: #fff !important;\n}\n\n/* Dismiss on Continue Watching: a slim glass tab that opens out into \"Remove\" when pointed at.\n   It takes the corner from the \"+N new episodes\" badge while the card is hovered. */\n#app [class*=\"meta-item-container\"] [class*=\"dismiss-icon-layer\"] {\n    z-index: 7 !important;\n    top: 0.6rem;\n    left: auto;\n    right: 0.6rem;\n    width: auto !important;\n    height: 1.55rem !important;\n    min-width: 1.55rem;\n    padding: 0 0.42rem;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    border-radius: 0.4rem;\n    background: rgba(12, 12, 14, 0.62);\n    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), 0 4px 14px rgba(0, 0, 0, 0.35);\n    backdrop-filter: blur(8px);\n    opacity: 0;\n    transform: translateY(-2px);\n    transition: opacity 0.18s ease, transform 0.18s ease, background-color 0.15s ease, box-shadow 0.15s ease;\n}\n\n#app [class*=\"meta-item-container\"].hovered [class*=\"dismiss-icon-layer\"],\n#app [class*=\"meta-item-container\"] [class*=\"dismiss-icon-layer\"]:focus-visible {\n    opacity: 1;\n    transform: none;\n}\n\n#app [class*=\"meta-item-container\"] [class*=\"dismiss-icon-backdrop\"] {\n    display: none !important;\n}\n\n#app [class*=\"meta-item-container\"] [class*=\"dismiss-icon-layer\"] svg {\n    position: static !important;\n    flex: none;\n    width: 0.62rem !important;\n    height: 0.62rem !important;\n    color: #fff !important;\n    fill: currentColor !important;\n    opacity: 1;\n}\n\n#app [class*=\"meta-item-container\"] [class*=\"dismiss-icon-layer\"]::before {\n    content: \"Remove\";\n    max-width: 0;\n    overflow: hidden;\n    white-space: nowrap;\n    color: #fff;\n    font: 600 0.72rem/1 Inter, system-ui, sans-serif;\n    letter-spacing: 0.02em;\n    transition: max-width 0.22s ease, margin 0.22s ease;\n}\n\n#app [class*=\"meta-item-container\"] [class*=\"dismiss-icon-layer\"]:hover,\n#app [class*=\"meta-item-container\"] [class*=\"dismiss-icon-layer\"]:focus-visible {\n    background: var(--dx-accent);\n    box-shadow: 0 4px 16px color-mix(in srgb, var(--dx-accent) 45%, transparent);\n}\n\n#app [class*=\"meta-item-container\"] [class*=\"dismiss-icon-layer\"]:hover::before,\n#app [class*=\"meta-item-container\"] [class*=\"dismiss-icon-layer\"]:focus-visible::before {\n    max-width: 4.5rem;\n    margin-right: 0.4rem;\n}\n\n/* the \"+N\" badge steps aside while the remove tab is showing */\n#app [class*=\"meta-item-container\"] [class*=\"new-videos\"] {\n    transition: opacity 0.18s ease;\n}\n\n#app [class*=\"continue-watching-row\"] [class*=\"meta-item-container\"].hovered [class*=\"new-videos\"] {\n    opacity: 0;\n}\n\n/* Card menu dots */\n#app [class*=\"meta-item-container\"] [class*=\"menu-label-container\"] {\n    border-radius: var(--dx-radius-s);\n}\n\n/* Placeholders while loading */\n#app [class*=\"meta-row-placeholder-container\"] [class*=\"poster-container\"],\n#app [class*=\"meta-item-placeholder\"] [class*=\"poster-container\"],\n#app [class*=\"placeholder\"] [class*=\"poster-container\"] {\n    border-radius: var(--dx-radius) !important;\n    /* static on purpose: rows from broken addons stay placeholders forever, and an endless\n       animation on dozens of them would cost CPU the whole time Home is open */\n    background: var(--dx-surface) !important;\n    animation: none !important;\n}\n\n#app [class*=\"meta-row-placeholder-container\"] [class*=\"title-bar-container\"],\n#app [class*=\"meta-row-placeholder-container\"] [class*=\"title-label\"] {\n    display: none;\n}\n\n#app [class*=\"meta-row-placeholder-container\"] [class*=\"header-container\"] [class*=\"title-container\"] {\n    width: 14rem;\n    height: 1.1rem;\n    border-radius: var(--dx-radius-s);\n    background: var(--dx-surface);\n    color: transparent !important;\n}\n\n\n/* =====================================================================\n   6. BILLBOARD (built by the plugin)\n   ===================================================================== */\n\n.dx-hero {\n    position: relative;\n    width: 100%;\n    height: min(82vh, 56.25vw);\n    min-height: 26rem;\n    margin-bottom: -6vw;\n    overflow: hidden;\n    background: var(--dx-bg);\n    isolation: isolate;\n    animation: dx-fade 0.8s var(--dx-ease) both;\n}\n\n.dx-hero-slide {\n    position: absolute;\n    inset: 0;\n    pointer-events: none;\n}\n\n.dx-hero-slide.is-active {\n    pointer-events: auto;\n}\n\n/* Only the pictures cross-fade; the text is handled separately so it never looks washed out */\n.dx-hero-backdrop {\n    position: absolute;\n    inset: 0;\n    opacity: 0;\n    background-size: cover;\n    background-position: center 20%;\n    transform: scale(1.06);\n    transform-origin: 70% 40%;\n    transition: opacity 1.2s cubic-bezier(0.4, 0, 0.2, 1);\n    will-change: transform, opacity;\n}\n\n.dx-hero-slide.is-active .dx-hero-backdrop {\n    opacity: 1;\n}\n\n/* The slow zoom keeps running on the outgoing picture until it has faded (class managed by the plugin) */\n.dx-hero-backdrop.kb {\n    animation: dx-kenburns 16s linear both;\n}\n\n@keyframes dx-kenburns {\n    from { transform: scale(1.06) translate3d(0, 0, 0); }\n    to { transform: scale(1.14) translate3d(-1.2%, -1%, 0); }\n}\n\n.dx-hero-shade {\n    position: absolute;\n    inset: 0;\n    z-index: 1;\n    pointer-events: none;\n    background:\n        linear-gradient(90deg, rgba(11, 11, 13, 0.92) 0%, rgba(11, 11, 13, 0.6) 28%, rgba(11, 11, 13, 0.08) 58%, transparent 75%),\n        linear-gradient(0deg, var(--dx-bg) 0%, rgba(11, 11, 13, 0.75) 14%, rgba(11, 11, 13, 0) 42%),\n        linear-gradient(180deg, rgba(0, 0, 0, 0.45) 0%, transparent 18%);\n}\n\n.dx-hero-content {\n    position: absolute;\n    z-index: 2;\n    left: var(--dx-gutter);\n    bottom: calc(6vw + 4.5rem);\n    /* never higher than just under the top bar: on short screens (phones on their side, small\n       windows) the logo gives way first, so nothing slides up under the bar or off the screen */\n    top: calc(var(--dx-nav-h) + 0.75rem);\n    width: min(36rem, 42vw);\n    display: flex;\n    flex-direction: column;\n    justify-content: flex-end;\n    align-items: flex-start;\n    gap: min(1rem, 1.8vh);\n}\n\n.dx-hero-content > * {\n    flex-shrink: 0;\n}\n\n.dx-hero-content > .dx-hero-logo {\n    flex: 0 1 auto;\n    min-height: 2.75rem;\n}\n\n/* Shorter screens: a two-line description, then none, so the logo keeps a sensible size */\n@media (max-height: 680px) {\n    .dx-hero-desc {\n        -webkit-line-clamp: 2;\n    }\n}\n\n@media (max-height: 540px) {\n    .dx-hero-desc {\n        display: none !important;\n    }\n}\n\n/* Old text fades out first, then the new text fades in — never both at once, never moving,\n   so it stays crisp the whole time */\n.dx-hero-slide .dx-hero-content {\n    opacity: 0;\n    visibility: hidden;\n    transition: opacity 0.3s ease, visibility 0s linear 0.3s;\n}\n\n.dx-hero-slide.is-active .dx-hero-content {\n    opacity: 1;\n    visibility: visible;\n    transition: opacity 0.6s ease 0.45s, visibility 0s linear 0.45s;\n}\n\n/* First appearance on load: no waiting */\n.dx-hero.is-first .dx-hero-slide.is-active .dx-hero-content {\n    transition-delay: 0s;\n}\n\n.dx-hero-kicker {\n    display: inline-flex;\n    align-items: center;\n    gap: 0.5rem;\n    font-size: 0.78rem;\n    font-weight: 700;\n    letter-spacing: 0.22em;\n    text-transform: uppercase;\n    color: var(--dx-text-2);\n}\n\n.dx-hero-kicker b {\n    font-family: \"Bebas Neue\", sans-serif;\n    font-size: 1.25rem;\n    font-weight: 400;\n    letter-spacing: 0.06em;\n    color: var(--dx-accent);\n}\n\n.dx-hero-logo {\n    display: block;\n    max-width: min(30rem, 100%);\n    max-height: 11rem;\n    object-fit: contain;\n    object-position: left bottom;\n    filter: drop-shadow(0 6px 24px rgba(0, 0, 0, 0.55));\n}\n\n.dx-hero-title {\n    font-size: clamp(2.2rem, 4vw, 4rem);\n    font-weight: 800;\n    line-height: 1.02;\n    letter-spacing: -0.02em;\n    color: #fff;\n    text-shadow: 0 4px 24px rgba(0, 0, 0, 0.5);\n}\n\n.dx-hero-meta {\n    display: flex;\n    flex-wrap: wrap;\n    align-items: center;\n    gap: 0.35rem 0.85rem;\n    font-size: 0.95rem;\n    font-weight: 500;\n    color: var(--dx-text-2);\n}\n\n.dx-hero-desc {\n    font-size: clamp(0.95rem, 1.05vw, 1.15rem);\n    line-height: 1.5;\n    color: rgba(255, 255, 255, 0.88);\n    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.55);\n    display: -webkit-box;\n    -webkit-line-clamp: 3;\n    -webkit-box-orient: vertical;\n    overflow: hidden;\n}\n\n.dx-hero-actions {\n    display: flex;\n    gap: 0.75rem;\n    margin-top: 0.35rem;\n}\n\n.dx-btn {\n    display: inline-flex;\n    align-items: center;\n    justify-content: center;\n    gap: 0.6rem;\n    height: 2.9rem;\n    padding: 0 1.6rem 0 1.3rem;\n    border-radius: var(--dx-radius);\n    font-size: 1.02rem;\n    font-weight: 700;\n    cursor: pointer;\n    white-space: nowrap;\n    transition: background-color 0.2s, transform 0.2s var(--dx-ease-out), box-shadow 0.2s;\n}\n\n.dx-btn:active {\n    transform: scale(0.97);\n}\n\n.dx-btn svg {\n    width: 1.35rem;\n    height: 1.35rem;\n    flex: none;\n}\n\n.dx-btn-primary {\n    background: #fff;\n    color: #000;\n}\n\n.dx-btn-primary svg {\n    fill: #000;\n}\n\n.dx-btn-primary:hover {\n    background: rgba(255, 255, 255, 0.82);\n}\n\n.dx-btn-secondary {\n    background: rgba(109, 109, 118, 0.55);\n    color: #fff;\n    backdrop-filter: blur(8px);\n}\n\n.dx-btn-secondary svg {\n    fill: none;\n    stroke: #fff;\n}\n\n.dx-btn-secondary:hover {\n    background: rgba(109, 109, 118, 0.38);\n}\n\n/* Keyboard: the selected button comes forward in white, like a TV menu (dimming it the way the\n   mouse hover does read as \"off\" when nothing points at it) */\n.dx-btn:focus-visible {\n    background: #fff;\n    color: #000;\n    transform: scale(1.06);\n    box-shadow: 0 8px 26px rgba(0, 0, 0, 0.45);\n}\n\n.dx-btn:focus-visible svg {\n    fill: #000;\n}\n\n.dx-btn-secondary:focus-visible svg {\n    fill: none;\n    stroke: #000;\n}\n\n.dx-hero-dots {\n    position: absolute;\n    z-index: 3;\n    right: var(--dx-gutter);\n    bottom: calc(6vw + 4.75rem);\n    display: flex;\n    gap: 0.4rem;\n}\n\n.dx-hero-dot {\n    position: relative;\n    width: 1.6rem;\n    height: 3px;\n    border-radius: 3px;\n    background: rgba(255, 255, 255, 0.25);\n    cursor: pointer;\n    overflow: hidden;\n    transition: width 0.4s var(--dx-ease-out), background-color 0.2s;\n}\n\n.dx-hero-dot:hover,\n.dx-hero-dot:focus-visible {\n    background: rgba(255, 255, 255, 0.45);\n}\n\n.dx-hero-dot.is-active {\n    width: 3.2rem;\n}\n\n.dx-hero-dot.is-active::after {\n    content: \"\";\n    position: absolute;\n    inset: 0;\n    background: #fff;\n    transform-origin: left;\n    animation: dx-progress var(--dx-hero-interval, 9s) linear both;\n}\n\n.dx-hero.is-static .dx-hero-dot.is-active::after {\n    animation: none;\n}\n\n@keyframes dx-progress {\n    from { transform: scaleX(0); }\n    to { transform: scaleX(1); }\n}\n\n/* LITE MODE (slower TV boxes): the billboard holds still. Its slow zoom repainted the whole screen\n   every frame — about 20 fps of work on a Fire TV Stick even with nothing pressed — which left less\n   for the remote. The active dot fills at once instead of counting down. */\nhtml[data-dx-lite] .dx-hero-backdrop.kb {\n    animation: none;\n}\n\n/* …and doesn't keep each full-screen backdrop on a GPU layer of its own: a Fire TV Stick's graphics\n   driver crashed (Hank closed) moving from Home to Settings with ~300 MB of memory left */\nhtml[data-dx-lite] .dx-hero-backdrop {\n    will-change: auto;\n}\n\nhtml[data-dx-lite] .dx-hero-dot.is-active::after {\n    animation: none;\n    transform: none;\n}\n\n/* Rows that follow the billboard sit above its fade */\n#app [class*=\"board-content-\"]:not([class*=\"board-content-container\"]) > .dx-hero ~ * {\n    position: relative;\n    z-index: 2;\n}\n\n/* Shared rating / meta pills */\n.dx-imdb {\n    display: inline-flex;\n    align-items: center;\n    gap: 0.35rem;\n    font-weight: 700;\n    color: #fff;\n}\n\n.dx-imdb i {\n    font-style: normal;\n    font-size: 0.68em;\n    font-weight: 900;\n    letter-spacing: -0.01em;\n    line-height: 1;\n    padding: 0.18em 0.32em;\n    border-radius: 3px;\n    background: #f5c518;\n    color: #000;\n}\n\n.dx-match {\n    font-weight: 700;\n    color: #46d369;\n}\n\n.dx-pill {\n    display: inline-flex;\n    align-items: center;\n    height: 1.35rem;\n    padding: 0 0.45rem;\n    border: 1px solid rgba(255, 255, 255, 0.4);\n    border-radius: 3px;\n    font-size: 0.75rem;\n    font-weight: 600;\n    color: var(--dx-text-2);\n}\n\n.dx-sep {\n    width: 4px;\n    height: 4px;\n    border-radius: 50%;\n    background: var(--dx-text-3);\n}\n\n/* =====================================================================\n   7. CAROUSEL ARROWS + PREVIEW CARD + RATING BADGES (plugin parts)\n   ===================================================================== */\n\n.dx-arrow {\n    position: absolute;\n    z-index: 4;\n    bottom: 0.75rem;\n    width: calc(var(--dx-gutter) - 0.35rem);\n    min-width: 2.75rem;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    color: #fff;\n    cursor: pointer;\n    opacity: 0;\n    transition: opacity 0.25s, background-color 0.25s;\n}\n\n.dx-arrow svg {\n    width: 2rem;\n    height: 2rem;\n    transform: scale(var(--dx-arrow-scale, 1));\n    transition: transform 0.25s var(--dx-ease-out);\n}\n\n.dx-arrow-prev {\n    left: 0;\n    background: linear-gradient(90deg, rgba(11, 11, 13, 0.92), rgba(11, 11, 13, 0.4));\n}\n\n.dx-arrow-next {\n    right: 0;\n    background: linear-gradient(270deg, rgba(11, 11, 13, 0.92), rgba(11, 11, 13, 0.4));\n}\n\n[class*=\"meta-row\"]:hover > .dx-arrow:not(.is-hidden) {\n    opacity: 1;\n}\n\n.dx-arrow:hover,\n.dx-arrow:focus-visible {\n    --dx-arrow-scale: 1.25;\n}\n\n.dx-arrow.is-hidden {\n    pointer-events: none;\n}\n\n/* Row page indicator */\n.dx-row-pages {\n    position: absolute;\n    top: 0.95rem;\n    right: var(--dx-gutter);\n    display: flex;\n    gap: 3px;\n    opacity: 0;\n    transition: opacity 0.3s;\n}\n\n[class*=\"meta-row\"]:hover > .dx-row-pages,\n[class*=\"meta-row\"]:focus-visible > .dx-row-pages {\n    opacity: 1;\n}\n\n.dx-row-pages span {\n    width: 0.8rem;\n    height: 2px;\n    background: rgba(255, 255, 255, 0.25);\n}\n\n.dx-row-pages span.is-active {\n    background: rgba(255, 255, 255, 0.85);\n}\n\n/* Header pushes \"See all\" left of the page dots */\n#app [class*=\"meta-row\"]:has(> .dx-row-pages) > [class*=\"header-container\"] {\n    padding-right: calc(var(--dx-gutter) + 6rem) !important;\n}\n\n/* IMDb badge on posters */\n.dx-badge {\n    position: absolute;\n    z-index: 4;\n    top: 0.45rem;\n    left: 0.45rem;\n    display: inline-flex;\n    align-items: center;\n    gap: 0.3rem;\n    height: 1.35rem;\n    padding: 0 0.4rem 0 0.25rem;\n    border-radius: 4px;\n    background: rgba(0, 0, 0, 0.72);\n    backdrop-filter: blur(6px);\n    font-size: 0.72rem;\n    font-weight: 700;\n    color: #fff;\n    pointer-events: none;\n    animation: dx-fade 0.4s both;\n}\n\n.dx-badge i {\n    font-style: normal;\n    font-size: 0.6rem;\n    font-weight: 900;\n    padding: 0.12rem 0.22rem;\n    border-radius: 2px;\n    background: #f5c518;\n    color: #000;\n    line-height: 1;\n}\n\n/* Anime scores (Kitsu / AniList) get their own colour so they never read as IMDb */\n.dx-badge.is-anime i {\n    background: #3db4f2;\n    color: #fff;\n}\n\n/* Continue Watching as wide cards */\n.dx-wide-art {\n    position: absolute;\n    inset: 0;\n    z-index: 1;\n    background-size: cover;\n    background-position: center;\n    pointer-events: none;\n}\n\n.dx-wide-art::after {\n    content: \"\";\n    position: absolute;\n    inset: 0;\n    background: linear-gradient(0deg, rgba(0, 0, 0, 0.75) 0%, rgba(0, 0, 0, 0.1) 45%, transparent 70%);\n}\n\n.dx-wide-logo {\n    position: absolute;\n    z-index: 2;\n    left: 0.85rem;\n    bottom: 1.15rem;\n    max-width: 55%;\n    max-height: 32%;\n    object-fit: contain;\n    object-position: left bottom;\n    filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.7));\n}\n\n.dx-wide-name {\n    position: absolute;\n    z-index: 2;\n    left: 0.85rem;\n    right: 0.85rem;\n    bottom: 1.1rem;\n    font-size: 1rem;\n    font-weight: 700;\n    color: #fff;\n    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7);\n    white-space: nowrap;\n    overflow: hidden;\n    text-overflow: ellipsis;\n}\n\n#app [class*=\"continue-watching-row\"][data-dx-wide-row] [class*=\"poster-container\"] {\n    padding-top: 56.25% !important;\n}\n\n#app [class*=\"continue-watching-row\"][data-dx-wide-row] [class*=\"poster-image-layer\"] {\n    opacity: 0;\n}\n\n#app [class*=\"continue-watching-row\"][data-dx-wide-row] [class*=\"progress-bar-layer\"],\n#app [class*=\"continue-watching-row\"][data-dx-wide-row] [class*=\"play-icon-layer\"],\n#app [class*=\"continue-watching-row\"][data-dx-wide-row] [class*=\"new-videos\"],\n#app [class*=\"continue-watching-row\"][data-dx-wide-row] [class*=\"watched-icon-layer\"] {\n    z-index: 3;\n}\n\n/* Hover preview — unfolds out of the card like Netflix's mini-modal. The outer box carries the\n   shadow (it follows the clipped shape), the inner layer is revealed from the card's outline. */\n/* The title under an open hover card: hidden once the card has grown over it, back at once as it closes */\n#app [data-dx-covered] [class*=\"poster-container\"] {\n    opacity: 0;\n    transition: opacity 0.15s 0.2s;\n}\n\n.dx-preview {\n    position: fixed;\n    z-index: 900;\n    opacity: 0;\n    visibility: hidden;\n    pointer-events: none;\n    will-change: transform, opacity;\n    transition:\n        transform 0.2s ease,\n        opacity 0.2s ease,\n        visibility 0s linear 0.2s;\n}\n\n.dx-preview.is-open {\n    opacity: 1;\n    visibility: visible;\n    pointer-events: auto;\n    transition: opacity 0.1s ease, visibility 0s;\n}\n\n.dx-preview.is-closing {\n    visibility: visible;\n    opacity: 0;\n    transform: scale(0.97) !important;\n    transition: transform 0.2s ease, opacity 0.2s ease;\n}\n\n.dx-preview-inner {\n    position: relative;\n    min-height: inherit;\n    display: flex;\n    flex-direction: column;\n    border-radius: 8px;\n    background: #181818;\n    overflow: hidden;\n    transition: clip-path 0.48s cubic-bezier(0.2, 0.85, 0.25, 1);\n    will-change: clip-path;\n}\n\n/* fine hairline so the panel's edge reads crisp against the page */\n.dx-preview-inner::after {\n    content: \"\";\n    position: absolute;\n    inset: 0;\n    z-index: 6;\n    border-radius: inherit;\n    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);\n    pointer-events: none;\n}\n\n/* Aura: the title's own colours glowing softly around the panel once it has opened,\n   with a deep shadow underneath for lift */\n.dx-preview-aura {\n    position: absolute;\n    z-index: -1;\n    inset: -14px -18px -22px;\n    border-radius: 22px;\n    background: #181818 center / cover no-repeat;\n    filter: blur(30px) saturate(1.5) brightness(0.9);\n    opacity: 0;\n    transform: scale(0.92);\n    transition: opacity 0.55s ease 0.16s, transform 0.6s cubic-bezier(0.2, 0.85, 0.25, 1) 0.1s;\n    pointer-events: none;\n    will-change: opacity, transform;\n}\n\n.dx-preview::before {\n    content: \"\";\n    position: absolute;\n    z-index: -2;\n    inset: 10% 6% -4%;\n    border-radius: 18px;\n    background: rgba(0, 0, 0, 0.85);\n    filter: blur(28px);\n    opacity: 0;\n    transition: opacity 0.4s ease 0.12s;\n    pointer-events: none;\n}\n\n.dx-preview.is-open .dx-preview-aura {\n    opacity: 0.55;\n    transform: none;\n}\n\n.dx-preview.is-open::before {\n    opacity: 1;\n}\n\n.dx-preview.is-closing .dx-preview-aura,\n.dx-preview.is-closing::before {\n    transition-delay: 0s;\n}\n\n/* the card's own artwork, fading into the panel as it unfolds */\n.dx-preview-ghost {\n    position: absolute;\n    z-index: 5;\n    /* the same corners as the poster it grows out of */\n    border-radius: var(--dx-radius);\n    background: #222 center / cover no-repeat;\n    pointer-events: none;\n    opacity: 1;\n    /* fades only once the panel's artwork is showing around it: no see-through moment */\n    transition: opacity 0.3s ease 0.16s;\n    will-change: opacity;\n}\n\n.dx-preview.is-open .dx-preview-ghost {\n    opacity: 0;\n}\n\n/* details settle in just after the panel has opened */\n.dx-preview .dx-preview-body {\n    opacity: 0;\n    transform: translateY(8px);\n    transition: opacity 0.3s ease 0.16s, transform 0.4s cubic-bezier(0.2, 0.85, 0.25, 1) 0.14s;\n}\n\n.dx-preview.is-open .dx-preview-body {\n    opacity: 1;\n    transform: none;\n}\n\n.dx-preview-media {\n    position: relative;\n    aspect-ratio: 16 / 9;\n    background: #2a2a2a center / cover no-repeat;\n    cursor: pointer;\n}\n\n/* its own rounded top as well: the zooming artwork and the trailer are layers of their own, and\n   the panel's rounded clip alone can let their corners show square while the card unfolds */\n.dx-preview-media {\n    overflow: hidden;\n    border-radius: var(--dx-radius) var(--dx-radius) 0 0;\n}\n\n.dx-preview-media::before {\n    content: \"\";\n    position: absolute;\n    inset: 0;\n    background: inherit;\n    transform-origin: 60% 40%;\n}\n\n.dx-preview.is-open .dx-preview-media::before {\n    animation: dx-preview-zoom 6s ease-out both;\n}\n\n@keyframes dx-preview-zoom {\n    from { transform: scale(1); }\n    to { transform: scale(1.08); }\n}\n\n.dx-preview-media::after {\n    content: \"\";\n    position: absolute;\n    inset: 0;\n    background: linear-gradient(0deg, #181818 0%, rgba(24, 24, 24, 0.35) 22%, transparent 45%);\n}\n\n.dx-preview-media img {\n    position: absolute;\n    z-index: 1;\n    left: 0.9rem;\n    bottom: 0.7rem;\n    max-width: 58%;\n    max-height: 40%;\n    object-fit: contain;\n    object-position: left bottom;\n    filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.8));\n}\n\n.dx-preview-name {\n    position: absolute;\n    z-index: 1;\n    left: 0.9rem;\n    right: 0.9rem;\n    bottom: 0.7rem;\n    font-size: 1.2rem;\n    font-weight: 800;\n    line-height: 1.15;\n    color: #fff;\n    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);\n}\n\n.dx-preview-media.has-logo .dx-preview-name {\n    display: none;\n}\n\n\n.dx-preview-body {\n    flex: 1;\n    padding: 0.85rem 1rem 1.1rem;\n    display: flex;\n    flex-direction: column;\n    gap: 0.75rem;\n}\n\n.dx-preview-actions {\n    display: flex;\n    align-items: center;\n    gap: 0.5rem;\n}\n\n.dx-round {\n    position: relative;\n    width: 2.5rem;\n    height: 2.5rem;\n    flex: none;\n    display: inline-flex;\n    align-items: center;\n    justify-content: center;\n    border-radius: 50%;\n    border: 2px solid rgba(255, 255, 255, 0.5);\n    background: rgba(42, 42, 42, 0.6);\n    color: #fff;\n    cursor: pointer;\n    transition: border-color 0.15s, background-color 0.15s;\n}\n\n.dx-round:hover,\n.dx-round:focus-visible {\n    border-color: #fff;\n    background: rgba(255, 255, 255, 0.1);\n}\n\n.dx-round svg {\n    width: 1.2rem;\n    height: 1.2rem;\n}\n\n.dx-round.is-primary {\n    background: #fff;\n    border-color: #fff;\n    color: #000;\n}\n\n.dx-round.is-primary:hover,\n.dx-round.is-primary:focus-visible {\n    background: rgba(255, 255, 255, 0.8);\n}\n\n.dx-round.is-primary svg {\n    margin-left: 2px;\n}\n\n.dx-round.is-end {\n    margin-left: auto;\n}\n\n/* Remove from Continue Watching: quieter than the others until pointed at */\n.dx-round.dx-remove {\n    border-color: rgba(255, 255, 255, 0.28);\n    color: rgba(255, 255, 255, 0.8);\n}\n\n.dx-round.dx-remove:hover,\n.dx-round.dx-remove:focus-visible {\n    border-color: var(--dx-accent);\n    background: color-mix(in srgb, var(--dx-accent) 22%, transparent);\n    color: #fff;\n}\n\n.dx-round.dx-remove + .dx-round {\n    margin-left: 0.5rem;\n}\n\n/* the last button's tooltip opens leftwards so the card's edge never cuts it off */\n.dx-preview-actions .dx-round:last-child[data-tip]::after {\n    left: auto;\n    right: 0;\n    transform: translate(0, 4px);\n}\n\n.dx-preview-actions .dx-round:last-child[data-tip]:hover::after,\n.dx-preview-actions .dx-round:last-child[data-tip]:focus-visible::after {\n    transform: none;\n}\n\n.dx-round.is-pop {\n    animation: dx-pop-btn 0.35s var(--dx-ease-out);\n}\n\n@keyframes dx-pop-btn {\n    40% { transform: scale(1.2); }\n}\n\n/* Small tooltip above the round buttons */\n.dx-round[data-tip]::after {\n    content: attr(data-tip);\n    position: absolute;\n    bottom: calc(100% + 0.6rem);\n    left: 50%;\n    transform: translate(-50%, 4px);\n    padding: 0.35rem 0.6rem;\n    border-radius: 4px;\n    background: #e6e6e6;\n    color: #111;\n    font-size: 0.78rem;\n    font-weight: 700;\n    white-space: nowrap;\n    opacity: 0;\n    pointer-events: none;\n    transition: opacity 0.15s, transform 0.15s;\n}\n\n.dx-round[data-tip]:hover::after,\n.dx-round[data-tip]:focus-visible::after {\n    opacity: 1;\n    transform: translate(-50%, 0);\n}\n\n.dx-round.is-end[data-tip]::after {\n    left: auto;\n    right: 0;\n    transform: translate(0, 4px);\n}\n\n.dx-round.is-end[data-tip]:hover::after,\n.dx-round.is-end[data-tip]:focus-visible::after {\n    transform: none;\n}\n\n.dx-preview-facts {\n    display: flex;\n    flex-wrap: wrap;\n    align-items: center;\n    gap: 0.3rem 0.55rem;\n    font-size: 0.88rem;\n    font-weight: 500;\n    color: #bcbcbc;\n}\n\n.dx-preview-facts .dx-match {\n    color: #46d369;\n    font-weight: 700;\n}\n\n.dx-hd {\n    padding: 0 0.3rem;\n    border: 1px solid rgba(255, 255, 255, 0.4);\n    border-radius: 3px;\n    font-size: 0.68rem;\n    font-weight: 700;\n    line-height: 1.3;\n    color: rgba(255, 255, 255, 0.85);\n}\n\n.dx-preview-genres {\n    display: flex;\n    flex-wrap: wrap;\n    align-items: center;\n    gap: 0.25rem 0.45rem;\n    font-size: 0.88rem;\n    color: #fff;\n}\n\n.dx-preview-genres span + span::before {\n    content: \"•\";\n    margin-right: 0.45rem;\n    color: #646464;\n}\n\n/* ---------- Intro (pre-rendered film, see plugin) ---------- */\n.dx-splash {\n    position: fixed;\n    inset: 0;\n    z-index: 100000;\n    background: #000;\n    cursor: pointer;\n    transition: opacity 0.6s ease, visibility 0.6s;\n}\n\n.dx-splash.is-done {\n    opacity: 0;\n    visibility: hidden;\n}\n\n.dx-splash-video {\n    position: absolute;\n    inset: 0;\n    width: 100%;\n    height: 100%;\n    object-fit: cover;\n    background: #000;\n}\n\n/* Fallback when video can't play: opacity/transform only, so it stays on the compositor */\n.dx-splash-mark {\n    position: absolute;\n    left: 50%;\n    top: 50%;\n    font-family: \"Bebas Neue\", \"Inter\", sans-serif;\n    font-size: clamp(5rem, 16vw, 18rem);\n    line-height: 1;\n    color: var(--dx-accent);\n    transform: translate(-50%, -50%);\n    animation: dx-intro-fallback 1.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;\n    will-change: transform, opacity;\n}\n\n@keyframes dx-intro-fallback {\n    0% { opacity: 0; transform: translate(-50%, -50%) scale(0.92); }\n    30% { opacity: 1; transform: translate(-50%, -50%) scale(1); }\n    75% { opacity: 1; transform: translate(-50%, -50%) scale(1.04); }\n    100% { opacity: 0; transform: translate(-50%, -50%) scale(1.2); }\n}\n\n/* =====================================================================\n   8. DETAIL PAGE\n   ===================================================================== */\n\n#app [class*=\"metadetails-container\"] > [class*=\"background-image-layer\"] {\n    opacity: 1;\n}\n\n#app [class*=\"metadetails-container\"] > [class*=\"background-image-layer\"] img {\n    opacity: 1 !important;\n    filter: none !important;\n    object-fit: cover;\n    object-position: center 20%;\n    animation: dx-fade 0.9s var(--dx-ease) both;\n}\n\n#app [class*=\"metadetails-container\"] > [class*=\"background-image-layer\"]::after {\n    content: \"\";\n    position: absolute;\n    inset: 0;\n    background:\n        linear-gradient(90deg, rgba(11, 11, 13, 0.94) 0%, rgba(11, 11, 13, 0.7) 32%, rgba(11, 11, 13, 0.12) 60%, rgba(11, 11, 13, 0.35) 100%),\n        linear-gradient(0deg, rgba(11, 11, 13, 0.9) 0%, transparent 38%),\n        linear-gradient(180deg, rgba(0, 0, 0, 0.5) 0%, transparent 18%);\n}\n\n#app [class*=\"metadetails-container\"] > nav[class*=\"horizontal-nav-bar\"] {\n    height: var(--dx-nav-h);\n    padding: 0 var(--dx-gutter) 0 calc(var(--dx-gutter) - 0.6rem);\n    background: transparent;\n}\n\n#app [class*=\"metadetails-container\"] > nav [class*=\"back-button-container\"],\n#app [class*=\"player-container\"] nav [class*=\"back-button-container\"] {\n    height: 2.5rem;\n    width: 2.5rem;\n    margin: 0;\n    border-radius: 50%;\n    background: rgba(0, 0, 0, 0.45);\n    backdrop-filter: blur(8px);\n    transition: background-color 0.2s, transform 0.2s;\n}\n\n#app [class*=\"metadetails-container\"] > nav [class*=\"back-button-container\"]:hover,\n#app [class*=\"player-container\"] nav [class*=\"back-button-container\"]:hover,\n#app [class*=\"metadetails-container\"] > nav [class*=\"back-button-container\"]:focus-visible,\n#app [class*=\"player-container\"] nav [class*=\"back-button-container\"]:focus-visible {\n    background: rgba(255, 255, 255, 0.16);\n    transform: translateX(-2px);\n}\n\n#app [class*=\"metadetails-content\"] {\n    padding-left: var(--dx-gutter);\n}\n\n#app [class*=\"metadetails-content\"] > [class*=\"meta-preview-container\"] {\n    padding-top: 1rem;\n    padding-bottom: 8vh;\n    justify-content: flex-end;\n}\n\n#app [class*=\"metadetails-content\"] > [class*=\"meta-preview-container\"] > [class*=\"meta-info-container\"] {\n    flex: 0 1 auto;\n}\n\n#app [class*=\"metadetails-content\"] > [class*=\"meta-preview-container\"] > [class*=\"action-buttons-container\"] {\n    margin-top: 1.75rem;\n}\n\n/* Meta preview (detail + discover side panel) */\n#app [class*=\"meta-preview-container\"] [class*=\"meta-info-container\"] {\n    padding-right: 1rem;\n}\n\n#app [class*=\"meta-preview-container\"] [class*=\"logo\"] {\n    filter: drop-shadow(0 6px 24px rgba(0, 0, 0, 0.6));\n    animation: dx-rise 0.6s var(--dx-ease-out) both;\n}\n\n#app [class*=\"meta-preview-container\"] [class*=\"logo-placeholder\"] {\n    font-size: clamp(2rem, 3.4vw, 3.4rem);\n    font-weight: 800;\n    letter-spacing: -0.02em;\n    line-height: 1.05;\n}\n\n#app [class*=\"meta-preview-container\"] [class*=\"runtime-release-info-container\"] {\n    gap: 1.1rem;\n    flex-wrap: wrap;\n}\n\n#app [class*=\"meta-preview-container\"] [class*=\"runtime-label\"],\n#app [class*=\"meta-preview-container\"] [class*=\"release-info-label\"] {\n    font-size: 1rem;\n    font-weight: 600;\n    color: var(--dx-text-2);\n    margin: 0;\n}\n\n#app [class*=\"meta-preview-container\"] [class*=\"imdb-button-container\"] {\n    height: 1.9rem;\n    padding: 0 0.6rem;\n    gap: 0.45rem;\n    border-radius: var(--dx-radius-s);\n    background: rgba(245, 197, 24, 0.12);\n    border: 1px solid rgba(245, 197, 24, 0.35);\n    transition: background-color 0.2s;\n}\n\n#app [class*=\"meta-preview-container\"] [class*=\"imdb-button-container\"]:hover,\n#app [class*=\"meta-preview-container\"] [class*=\"imdb-button-container\"]:focus-visible {\n    background: rgba(245, 197, 24, 0.22);\n}\n\n#app [class*=\"meta-preview-container\"] [class*=\"imdb-button-container\"] [class*=\"label\"] {\n    font-weight: 800;\n    color: #fff;\n}\n\n#app [class*=\"meta-preview-container\"] [class*=\"imdb-button-container\"] svg {\n    color: #f5c518;\n}\n\n#app [class*=\"meta-preview-container\"] [class*=\"meta-links-container\"] [class*=\"label-container\"] {\n    font-size: 0.72rem;\n    font-weight: 700;\n    letter-spacing: 0.14em;\n    text-transform: uppercase;\n    color: var(--dx-text-3);\n    opacity: 1;\n}\n\n#app [class*=\"meta-preview-container\"] [class*=\"link-container\"] {\n    display: inline-flex !important;\n    align-items: center;\n    justify-content: center;\n    height: 2rem;\n    /* optical centring: the font reserves descender space below, so nudge capitals down */\n    padding: 0.15em 0.85rem 0 !important;\n    line-height: 1 !important;\n    vertical-align: middle;\n    border-radius: 999px;\n    background: rgba(255, 255, 255, 0.07);\n    border: 1px solid var(--dx-line);\n    font-size: 0.85rem;\n    font-weight: 500;\n    color: var(--dx-text);\n    transition: background-color 0.2s, border-color 0.2s;\n}\n\n#app [class*=\"meta-preview-container\"] [class*=\"link-container\"]:hover,\n#app [class*=\"meta-preview-container\"] [class*=\"link-container\"]:focus-visible {\n    background: rgba(255, 255, 255, 0.14);\n    border-color: var(--dx-line-strong);\n}\n\n#app [class*=\"meta-preview-container\"] [class*=\"description-container\"] {\n    font-size: 1.02rem;\n    line-height: 1.6;\n    color: rgba(255, 255, 255, 0.86);\n    max-width: 48rem;\n}\n\n#app [class*=\"meta-preview-container\"] [class*=\"description-container\"] [class*=\"label-container\"] {\n    display: none;\n}\n\n/* Action buttons: first (Play/Trailer) is a solid button, the rest are round */\n#app [class*=\"meta-preview-container\"] [class*=\"action-buttons-container\"] {\n    gap: 0.6rem;\n    align-items: center;\n}\n\n#app [class*=\"meta-preview-container\"] [class*=\"action-button-container\"],\n#app [class*=\"meta-preview-container\"] [class*=\"group-container\"] {\n    height: 3rem;\n    min-width: 3rem;\n    border-radius: 999px;\n    background: rgba(42, 42, 48, 0.65);\n    border: 1.5px solid rgba(255, 255, 255, 0.28);\n    backdrop-filter: blur(10px);\n    transition: background-color 0.2s, border-color 0.2s, transform 0.2s var(--dx-ease-out);\n}\n\n#app [class*=\"meta-preview-container\"] [class*=\"action-button-container\"]:hover,\n#app [class*=\"meta-preview-container\"] [class*=\"action-button-container\"]:focus-visible {\n    border-color: #fff;\n    background: rgba(255, 255, 255, 0.12);\n    transform: translateY(-1px);\n}\n\n#app [class*=\"meta-preview-container\"] [class*=\"group-container\"] [class*=\"icon-container\"] {\n    border-radius: 999px;\n    transition: background-color 0.2s;\n}\n\n#app [class*=\"meta-preview-container\"] [class*=\"group-container\"] [class*=\"icon-container\"]:hover,\n#app [class*=\"meta-preview-container\"] [class*=\"group-container\"] [class*=\"icon-container\"]:focus-visible {\n    background: rgba(255, 255, 255, 0.12);\n}\n\n#app [class*=\"meta-preview-container\"] [class*=\"action-button-container\"][class*=\"wide\"] {\n    padding: 0 1.5rem 0 1.15rem;\n    border-radius: var(--dx-radius);\n    background: #fff;\n    border-color: #fff;\n    color: #000;\n}\n\n#app [class*=\"meta-preview-container\"] [class*=\"action-button-container\"][class*=\"wide\"] * {\n    color: #000 !important;\n}\n\n#app [class*=\"meta-preview-container\"] [class*=\"action-button-container\"][class*=\"wide\"] [class*=\"label\"] {\n    font-weight: 700;\n    font-size: 1rem;\n}\n\n#app [class*=\"meta-preview-container\"] [class*=\"action-button-container\"][class*=\"wide\"]:hover,\n#app [class*=\"meta-preview-container\"] [class*=\"action-button-container\"][class*=\"wide\"]:focus-visible {\n    background: rgba(255, 255, 255, 0.84);\n}\n\n/* Episodes / streams panel */\n#app [class*=\"metadetails-content\"] [class*=\"videos-list-container\"],\n#app [class*=\"metadetails-content\"] [class*=\"streams-list-container\"] {\n    flex: 0 0 clamp(28rem, 31vw, 42rem) !important;\n    width: clamp(28rem, 31vw, 42rem);\n    margin: 0.75rem var(--dx-gutter) 1.5rem 0;\n    border-radius: var(--dx-radius-l);\n    background: rgba(19, 19, 23, 0.82);\n    border: 1px solid var(--dx-line);\n    backdrop-filter: blur(24px) saturate(140%);\n    box-shadow: var(--dx-shadow-2);\n    animation: dx-slide-in 0.5s var(--dx-ease-out) both;\n}\n\n@keyframes dx-slide-in {\n    from { opacity: 0; transform: translateX(24px); }\n    to { opacity: 1; transform: none; }\n}\n\n#app [class*=\"seasons-bar-container\"] {\n    padding: 0.5rem 0.75rem;\n    border-bottom: 1px solid var(--dx-line);\n}\n\n#app [class*=\"seasons-bar-container\"] [class*=\"button-container\"] {\n    border-radius: var(--dx-radius);\n}\n\n#app [class*=\"seasons-bar-container\"] [class*=\"button-container\"]:hover,\n#app [class*=\"seasons-bar-container\"] [class*=\"button-container\"]:focus-visible {\n    background: rgba(255, 255, 255, 0.07);\n}\n\n#app [class*=\"seasons-popup-label-container\"] [class*=\"button-container\"] {\n    background: rgba(255, 255, 255, 0.07);\n    border: 1px solid var(--dx-line);\n    font-weight: 700;\n}\n\n#app [class*=\"videos-list-container\"] [class*=\"search-bar-container\"] {\n    margin: 0.75rem;\n    border-radius: var(--dx-radius);\n    background: rgba(255, 255, 255, 0.05);\n    border: 1px solid var(--dx-line);\n}\n\n#app [class*=\"video-container\"] {\n    margin: 0 0.5rem;\n    border-radius: var(--dx-radius);\n    transition: background-color 0.2s;\n}\n\n#app [class*=\"video-container\"]:hover,\n#app [class*=\"video-container\"]:focus-visible {\n    background: rgba(255, 255, 255, 0.06);\n}\n\n#app [class*=\"video-container\"][class*=\"selected\"] {\n    background: rgba(255, 255, 255, 0.09);\n    box-shadow: inset 3px 0 0 var(--dx-accent);\n}\n\n#app [class*=\"video-container\"] [class*=\"thumbnail-container\"] {\n    border-radius: var(--dx-radius-s);\n    overflow: hidden;\n}\n\n#app [class*=\"video-container\"] [class*=\"title-container\"] {\n    font-weight: 600;\n    color: var(--dx-text);\n}\n\n#app [class*=\"video-container\"] [class*=\"released-container\"] {\n    color: var(--dx-text-3);\n}\n\n#app [class*=\"video-container\"] [class*=\"upcoming-watched-container\"] > * {\n    border-radius: var(--dx-radius-s);\n}\n\n#app [class*=\"video-container\"] [class*=\"watched-container\"] {\n    background: rgba(70, 211, 105, 0.15);\n    color: #46d369;\n}\n\n#app [class*=\"streams-list-container\"] [class*=\"select-choices-wrapper\"] {\n    padding: 0.5rem 0.75rem;\n    border-bottom: 1px solid var(--dx-line);\n}\n\n#app [class*=\"streams-list-container\"] [class*=\"stream-container\"] {\n    margin: 0.2rem 0.5rem;\n    border-radius: var(--dx-radius);\n    transition: background-color 0.2s, transform 0.2s var(--dx-ease-out);\n}\n\n#app [class*=\"streams-list-container\"] [class*=\"stream-container\"]:hover,\n#app [class*=\"streams-list-container\"] [class*=\"stream-container\"]:focus-visible {\n    background: rgba(255, 255, 255, 0.07);\n    transform: translateX(3px);\n}\n\n/* A stream's right-click menu lives inside its card: lift that card above the ones after it,\n   otherwise they paint over the menu */\n#app [class*=\"streams-list-container\"] [class*=\"stream-container\"]:has([class*=\"menu-container\"]) {\n    position: relative;\n    z-index: 40;\n    transform: none;\n}\n\n#app [class*=\"streams-list-container\"] [class*=\"stream-container\"] [class*=\"menu-container\"] {\n    z-index: 41;\n}\n\n#app [class*=\"streams-list-container\"] [class*=\"streams-container\"] > [class*=\"stream-container\"] {\n    align-self: stretch;\n    width: auto !important;\n    padding: 0.8rem 1rem;\n}\n\n#app [class*=\"streams-list-container\"] [class*=\"stream-container\"] [class*=\"info-container\"] {\n    width: 8.5rem;\n}\n\n#app [class*=\"streams-list-container\"] [class*=\"stream-container\"] [class*=\"description-container\"] {\n    max-width: none !important;\n    flex: 1 1 0 !important;\n    white-space: pre-wrap !important;\n    overflow-wrap: anywhere;\n    max-height: none !important;\n    font-size: 0.85rem;\n    line-height: 1.45;\n}\n\n#app [class*=\"streams-list-container\"] [class*=\"addon-name\"] {\n    font-weight: 700;\n    color: var(--dx-text);\n}\n\n#app [class*=\"streams-list-container\"] [class*=\"description-container\"] {\n    color: var(--dx-text-2);\n}\n\n/* =====================================================================\n   9. DISCOVER / LIBRARY / SEARCH / CALENDAR\n   ===================================================================== */\n\n#app [class*=\"discover-content\"],\n#app [class*=\"library-content\"],\n#app [class*=\"search-content\"] {\n    padding-top: 0.75rem;\n}\n\n#app [class*=\"search-content\"] {\n    padding-left: 0 !important;\n    padding-right: 0 !important;\n}\n\n#app [class*=\"discover-content\"] [class*=\"catalog-container\"] {\n    padding-left: calc(var(--dx-gutter) - 0.35rem);\n}\n\n#app [class*=\"library-content\"] {\n    padding-left: calc(var(--dx-gutter) - 0.35rem);\n    padding-right: calc(var(--dx-gutter) - 0.35rem);\n}\n\n#app [class*=\"selectable-inputs-container\"] {\n    gap: 0.6rem;\n    padding: 0 0.35rem 0.75rem;\n}\n\n/* Dropdowns / filters / chips */\n#app [class*=\"multiselect-menu\"] > [class*=\"button-container\"],\n#app [class*=\"select-input\"] > [class*=\"button-container\"],\n#app [class*=\"filter-button\"],\n#app [class*=\"selectable-inputs\"] [class*=\"button-container\"] {\n    height: 2.5rem;\n    border-radius: var(--dx-radius);\n    background: var(--dx-surface);\n    border: 1px solid var(--dx-line);\n    transition: background-color 0.2s, border-color 0.2s;\n}\n\n#app [class*=\"multiselect-menu\"] > [class*=\"button-container\"]:hover,\n#app [class*=\"filter-button\"]:hover,\n#app [class*=\"multiselect-menu\"] > [class*=\"button-container\"]:focus-visible,\n#app [class*=\"filter-button\"]:focus-visible {\n    background: var(--dx-surface-2);\n    border-color: var(--dx-line-strong);\n}\n\n#app [class*=\"multiselect-menu\"] [class*=\"text\"] {\n    font-size: 0.9rem;\n    font-weight: 600;\n}\n\n#app [class*=\"chips\"] [class*=\"chip\"] {\n    height: 2.2rem;\n    padding: 0 1rem;\n    border-radius: 999px;\n    background: var(--dx-surface);\n    border: 1px solid var(--dx-line);\n    font-size: 0.85rem;\n    font-weight: 600;\n    color: var(--dx-text-2);\n    transition: background-color 0.2s, color 0.2s, border-color 0.2s;\n}\n\n#app [class*=\"chips\"] [class*=\"chip\"]:hover,\n#app [class*=\"chips\"] [class*=\"chip\"]:focus-visible {\n    color: var(--dx-text);\n    border-color: var(--dx-line-strong);\n}\n\n#app [class*=\"chips\"] [class*=\"chip\"][class*=\"active\"] {\n    background: #fff;\n    border-color: #fff;\n    color: #000;\n}\n\n/* Grids */\n#app [class*=\"discover-content\"] [class*=\"meta-items-container\"],\n#app [class*=\"library-content\"] [class*=\"meta-items-container\"] {\n    grid-template-columns: repeat(auto-fill, minmax(clamp(9.5rem, 11vw, 13rem), 1fr)) !important;\n    gap: 0.35rem 0;\n    padding-bottom: 3rem;\n}\n\n/* Discover side preview */\n#app [class*=\"discover-content\"] > [class*=\"meta-preview-container\"] {\n    margin: 0 var(--dx-gutter) 1.25rem 0.75rem;\n    border-radius: var(--dx-radius-l);\n    background: var(--dx-bg-raised);\n    border: 1px solid var(--dx-line);\n    overflow: hidden;\n    box-shadow: var(--dx-shadow-2);\n}\n\n#app [class*=\"discover-content\"] > [class*=\"meta-preview-container\"] [class*=\"background-image-layer\"] img {\n    opacity: 0.55;\n    filter: none;\n}\n\n#app [class*=\"discover-content\"] > [class*=\"meta-preview-container\"] [class*=\"background-image-layer\"]::after {\n    content: \"\";\n    position: absolute;\n    inset: 0;\n    background: linear-gradient(0deg, var(--dx-bg-raised) 20%, rgba(19, 19, 23, 0.55) 60%, rgba(19, 19, 23, 0.3) 100%);\n}\n\n/* Empty / message states */\n#app [class*=\"message-container\"],\n#app [class*=\"placeholder-label\"] {\n    color: var(--dx-text-3);\n}\n\n/* Calendar */\n#app [class*=\"calendar\"] [class*=\"selector\"] {\n    gap: 1rem;\n}\n\n#app [class*=\"calendar\"] [class*=\"selector\"] [class*=\"button-container\"] {\n    border-radius: var(--dx-radius);\n    background: var(--dx-surface);\n    border: 1px solid var(--dx-line);\n}\n\n#app [class*=\"calendar\"] [class*=\"cell\"] {\n    border-radius: var(--dx-radius);\n    background: var(--dx-bg-raised);\n    border: 1px solid var(--dx-line);\n    transition: background-color 0.2s, border-color 0.2s;\n}\n\n#app [class*=\"calendar\"] [class*=\"cell\"]:hover,\n#app [class*=\"calendar\"] [class*=\"cell\"]:focus-visible {\n    background: var(--dx-surface);\n    border-color: var(--dx-line-strong);\n}\n\n#app [class*=\"calendar\"] [class*=\"cell\"][class*=\"today\"] {\n    border-color: var(--dx-accent);\n    box-shadow: inset 0 0 0 1px var(--dx-accent);\n}\n\n#app [class*=\"calendar\"] [class*=\"cell\"][class*=\"today\"] [class*=\"day\"] {\n    color: #fff;\n    font-weight: 800;\n}\n\n#app [class*=\"calendar\"] [class*=\"list-\"] [class*=\"item-\"] {\n    border-radius: var(--dx-radius);\n}\n\n#app [class*=\"calendar\"] [class*=\"episode-\"] {\n    border-radius: var(--dx-radius);\n    transition: background-color 0.2s;\n}\n\n#app [class*=\"calendar\"] [class*=\"episode-\"]:hover,\n#app [class*=\"calendar\"] [class*=\"episode-\"]:focus-visible {\n    background: rgba(255, 255, 255, 0.06);\n}\n\n#app [class*=\"calendar\"] [class*=\"artwork-container\"] {\n    border-radius: var(--dx-radius-s);\n    overflow: hidden;\n}\n\n/* =====================================================================\n   10. ADDONS + SETTINGS\n   ===================================================================== */\n\n#app [class*=\"addons-content\"] {\n    padding: 0.75rem calc(var(--dx-gutter) - 0.35rem) 0;\n}\n\n#app [class*=\"addons-content\"] [class*=\"add-button-container\"] {\n    height: 2.5rem;\n    padding: 0 1.1rem;\n    border-radius: var(--dx-radius);\n    background: var(--dx-accent);\n    transition: background-color 0.2s;\n}\n\n#app [class*=\"addons-content\"] [class*=\"add-button-container\"]:hover,\n#app [class*=\"addons-content\"] [class*=\"add-button-container\"]:focus-visible {\n    background: var(--dx-accent-hover);\n}\n\n#app [class*=\"addons-content\"] [class*=\"add-button-container\"] * {\n    color: #fff !important;\n    font-weight: 700;\n}\n\n#app [class*=\"addons-content\"] label[class*=\"search-bar-container\"] {\n    height: 2.5rem;\n    border-radius: var(--dx-radius);\n    background: var(--dx-surface);\n    border: 1px solid var(--dx-line);\n}\n\n#app [class*=\"addons-list-container\"] {\n    gap: 0.75rem;\n    padding-bottom: 2rem;\n}\n\n#app [class*=\"addons-list-container\"] [class*=\"addon-container\"] {\n    margin: 0 0 0.75rem 0;\n    padding: 1.1rem 1.25rem;\n    border-radius: var(--dx-radius-l);\n    background: var(--dx-bg-raised);\n    border: 1px solid var(--dx-line);\n    transition: background-color 0.25s, border-color 0.25s, transform 0.25s var(--dx-ease-out);\n}\n\n#app [class*=\"addons-list-container\"] [class*=\"addon-container\"]:hover,\n#app [class*=\"addons-list-container\"] [class*=\"addon-container\"]:focus-visible {\n    background: var(--dx-surface);\n    border-color: var(--dx-line-strong);\n}\n\n#app [class*=\"addon-container\"] [class*=\"logo-container\"] {\n    border-radius: var(--dx-radius);\n    background: var(--dx-surface-2);\n    overflow: hidden;\n}\n\n#app [class*=\"addon-container\"] [class*=\"name-container\"] {\n    font-weight: 700;\n}\n\n#app [class*=\"addon-container\"] [class*=\"version-container\"],\n#app [class*=\"addon-container\"] [class*=\"types-container\"] {\n    color: var(--dx-text-3);\n}\n\n#app [class*=\"addon-container\"] [class*=\"description-container\"] {\n    color: var(--dx-text-2);\n}\n\n/* Install / uninstall / configure / share */\n#app [class*=\"install-button-container\"],\n#app [class*=\"configure-button-container\"] {\n    border-radius: var(--dx-radius) !important;\n    background: var(--dx-accent) !important;\n    border: 0 !important;\n    transition: background-color 0.2s, opacity 0.2s;\n}\n\n#app [class*=\"install-button-container\"]:hover,\n#app [class*=\"configure-button-container\"]:hover,\n#app [class*=\"install-button-container\"]:focus-visible,\n#app [class*=\"configure-button-container\"]:focus-visible {\n    background: var(--dx-accent-hover) !important;\n}\n\n#app [class*=\"install-button-container\"] *,\n#app [class*=\"configure-button-container\"] * {\n    color: #fff !important;\n}\n\n#app [class*=\"uninstall-button-container\"],\n#app [class*=\"share-button-container\"] {\n    border-radius: var(--dx-radius) !important;\n    background: var(--dx-surface-2) !important;\n    border: 1px solid var(--dx-line) !important;\n    outline: none !important;\n}\n\n#app [class*=\"uninstall-button-container\"]:hover,\n#app [class*=\"share-button-container\"]:hover,\n#app [class*=\"uninstall-button-container\"]:focus-visible,\n#app [class*=\"share-button-container\"]:focus-visible {\n    background: var(--dx-surface-3) !important;\n}\n\n#app [class*=\"uninstall-button-container\"] *,\n#app [class*=\"share-button-container\"] * {\n    color: var(--dx-text) !important;\n}\n\n/* Settings */\n#app [class*=\"settings-content\"] {\n    padding: 0.75rem var(--dx-gutter) 0;\n    gap: 2rem;\n}\n\n#app [class*=\"settings-content\"] > [class*=\"menu-\"] {\n    padding: 0.5rem;\n    border-radius: var(--dx-radius-l);\n    background: var(--dx-bg-raised);\n    border: 1px solid var(--dx-line);\n    height: fit-content;\n    max-height: 100%;\n}\n\n#app [class*=\"settings-content\"] > [class*=\"menu-\"] > [class*=\"button\"],\n#app [class*=\"settings-content\"] > [class*=\"menu-\"] > div > [class*=\"button\"] {\n    height: 2.75rem;\n    margin: 0.1rem 0;\n    padding: 0 1rem;\n    border-radius: var(--dx-radius);\n    font-weight: 600;\n    color: var(--dx-text-2);\n    opacity: 1;\n    transition: background-color 0.2s, color 0.2s;\n}\n\n#app [class*=\"settings-content\"] > [class*=\"menu-\"] [class*=\"button\"]:hover,\n#app [class*=\"settings-content\"] > [class*=\"menu-\"] [class*=\"button\"]:focus-visible {\n    background: rgba(255, 255, 255, 0.06);\n    color: var(--dx-text);\n}\n\n#app [class*=\"settings-content\"] > [class*=\"menu-\"] [class*=\"button\"][class*=\"selected\"] {\n    background: rgba(255, 255, 255, 0.1);\n    color: #fff;\n    box-shadow: inset 3px 0 0 var(--dx-accent);\n}\n\n#app [class*=\"settings-content\"] [class*=\"section-\"] {\n    border-bottom: 1px solid var(--dx-line);\n}\n\n#app [class*=\"settings-content\"] [class*=\"heading-\"] {\n    font-weight: 700;\n}\n\n/* Sections use the room there is (Stremio caps them at ~490px, which left half the page empty),\n   and every control sits on the right edge: toggles used to float in the middle of a centred box,\n   out of line with the dropdowns and buttons above and below them */\n#app [class*=\"settings-content\"] [class*=\"sections-container\"] > [class*=\"section-\"] {\n    max-width: 46rem;\n}\n\n#app [class*=\"settings-content\"] [class*=\"option-\"] > [class*=\"content-\"] {\n    justify-content: flex-end;\n}\n\n/* Each section's title, set like the rest of dx.bi's headings (it was a thin, light weight) */\n#app [class*=\"settings-content\"] [class*=\"sections-container\"] > [class*=\"section-\"] > [class*=\"label-\"] {\n    font-size: 1.6rem;\n    font-weight: 700;\n    letter-spacing: -0.01em;\n    color: var(--dx-text);\n}\n\n/* The app's notes under its own options */\n#app [class*=\"settings-content\"] .dxbi-note {\n    margin: -0.2rem 0 1rem;\n    font-size: 0.85rem;\n    line-height: 1.55;\n    color: var(--dx-text-3);\n}\n\n#app [class*=\"settings-content\"] .dxbi-note b {\n    color: var(--dx-text-2);\n    font-weight: 600;\n}\n\n/* App, build and server versions under the menu: small print, not menu-sized text */\n#app [class*=\"settings-content\"] > [class*=\"menu-\"] [class*=\"version-label\"] {\n    padding: 0.15rem 1rem;\n    font-size: 0.75rem;\n    line-height: 1.4;\n    color: var(--dx-text-3);\n}\n\n#app [class*=\"settings-content\"] > [class*=\"menu-\"] [class*=\"spacing\"] {\n    margin-top: 0.5rem;\n    border-top: 1px solid var(--dx-line);\n}\n\n#app [class*=\"settings-content\"] [class*=\"option-\"] [class*=\"content-\"] [class*=\"button-container\"],\n#app [class*=\"settings-content\"] [class*=\"multiselect-menu\"] > [class*=\"button-container\"] {\n    border-radius: var(--dx-radius);\n}\n\n#app [class*=\"settings-content\"] [class*=\"user-info-content\"] [class*=\"avatar\"],\n#app [class*=\"settings-content\"] [class*=\"user-info-content\"] img {\n    border-radius: var(--dx-radius) !important;\n}\n\n/* Toggles and checkboxes */\n#app [class*=\"toggle-container\"] [class*=\"toggle\"] {\n    background: var(--dx-surface-3);\n}\n\n#app [class*=\"toggle-container\"].checked [class*=\"toggle\"],\n#app .checked > [class*=\"toggle\"] {\n    background: var(--dx-accent) !important;\n}\n\n#app [class*=\"checkbox-container\"].checked [class*=\"checkbox\"],\n#app [class*=\"checkbox\"].checked {\n    background: var(--dx-accent) !important;\n    border-color: var(--dx-accent) !important;\n}\n\n/* Keyboard: a selected switch or choice glows softly and grows a touch (they have no hover look\n   to borrow) */\n#app [class*=\"toggle-container\"]:focus-visible,\n#app [class*=\"radio-container\"]:focus-visible,\n#app [class*=\"checkbox-container\"]:focus-visible {\n    filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.5));\n    transform: scale(1.08);\n    transition: transform 0.2s var(--dx-ease-out), filter 0.2s;\n}\n\n/* Text inputs */\n#app input[class*=\"text-input\"],\n#app [class*=\"text-input\"] input {\n    border-radius: var(--dx-radius);\n}\n\n/* =====================================================================\n   11. POPUPS, MENUS, MODALS, TOASTS, TOOLTIPS\n   ===================================================================== */\n\n#app [class*=\"menu-container\"][class*=\"menu-direction\"]:not([class*=\"context-menu\"]),\n#app [class*=\"nav-menu-container\"] {\n    border-radius: var(--dx-radius-l) !important;\n    background: rgba(22, 22, 27, 0.97) !important;\n    border: 1px solid var(--dx-line-strong) !important;\n    box-shadow: var(--dx-shadow-2) !important;\n    backdrop-filter: blur(20px);\n    overflow: hidden;\n}\n\n/* Animate the menu's content, never the container: other plugins hide containers with inline opacity */\n#app [class*=\"menu-container\"][class*=\"menu-direction\"] > * {\n    animation: dx-pop 0.18s var(--dx-ease-out) both;\n}\n\n@keyframes dx-pop {\n    from { opacity: 0; transform: translateY(-4px) scale(0.98); }\n    to { opacity: 1; transform: none; }\n}\n\n#app [class*=\"nav-menu-container\"] [class*=\"nav-menu-option-container\"],\n#app [class*=\"menu-container\"] [class*=\"option-container\"] {\n    border-radius: var(--dx-radius);\n    transition: background-color 0.15s;\n}\n\n#app [class*=\"nav-menu-container\"] [class*=\"nav-menu-option-container\"]:hover,\n#app [class*=\"menu-container\"] [class*=\"option-container\"]:hover,\n#app [class*=\"nav-menu-container\"] [class*=\"nav-menu-option-container\"]:focus-visible,\n#app [class*=\"menu-container\"] [class*=\"option-container\"]:focus-visible {\n    background: rgba(255, 255, 255, 0.08) !important;\n}\n\n#app [class*=\"menu-container\"] [class*=\"option-container\"][class*=\"selected\"] {\n    background: rgba(255, 255, 255, 0.1) !important;\n}\n\n#app [class*=\"nav-menu-container\"] [class*=\"nav-menu-section\"] {\n    border-color: var(--dx-line) !important;\n}\n\n#app [class*=\"modal-container\"] {\n    background: rgba(0, 0, 0, 0.7);\n    backdrop-filter: blur(6px);\n    animation: dx-fade 0.2s both;\n}\n\n#app [class*=\"modal-dialog-container\"] {\n    border-radius: var(--dx-radius-l) !important;\n    background: var(--dx-surface) !important;\n    border: 1px solid var(--dx-line) !important;\n    box-shadow: var(--dx-shadow-2) !important;\n}\n\n/* The content sits inside the dialog: one card only, not a second inset one */\n#app [class*=\"modal-dialog-container\"] [class*=\"modal-dialog-content\"] {\n    border-radius: 0 !important;\n    background: transparent !important;\n    border: 0 !important;\n    box-shadow: none !important;\n}\n\n#app [class*=\"modal-dialog-container\"] {\n    animation: dx-pop 0.25s var(--dx-ease-out) both;\n}\n\n#app [class*=\"modal-dialog-container\"] [class*=\"action-button\"],\n#app [class*=\"modal-dialog-container\"] [class*=\"button-container\"][class*=\"action\"] {\n    border-radius: var(--dx-radius) !important;\n}\n\n#app [class*=\"toasts-container\"] [class*=\"toast-item-container\"] {\n    border-radius: var(--dx-radius) !important;\n    background: var(--dx-surface-2) !important;\n    border: 1px solid var(--dx-line) !important;\n    border-left: 3px solid var(--dx-accent) !important;\n    box-shadow: var(--dx-shadow-2) !important;\n    animation: dx-slide-in 0.35s var(--dx-ease-out) both;\n}\n\n#app [class*=\"toasts-container\"] [class*=\"toast-item-container\"][class*=\"success\"] {\n    border-left-color: #46d369 !important;\n}\n\n#app [class*=\"toasts-container\"] [class*=\"toast-item-container\"][class*=\"error\"] {\n    border-left-color: #ff5a5f !important;\n}\n\n#app [class*=\"tooltip-container\"] {\n    border-radius: var(--dx-radius-s) !important;\n    background: #fff !important;\n    color: #000 !important;\n    font-weight: 600;\n    font-size: 0.8rem;\n}\n\n/* =====================================================================\n   12. PLAYER — Netflix-style controls and panels\n   ===================================================================== */\n\n/* Top bar: just a large back arrow (title moves to the bottom when the plugin is on) */\n#app [class*=\"player-container\"] [class*=\"nav-bar-layer\"] {\n    background: linear-gradient(180deg, rgba(0, 0, 0, 0.7) 0%, transparent 100%) !important;\n    height: 7rem;\n}\n\n#app [class*=\"player-container\"] [class*=\"player-nav\"] {\n    padding: 1.5rem var(--dx-gutter) 0 calc(var(--dx-gutter) - 0.75rem) !important;\n    align-items: center;\n}\n\n#app [class*=\"player-container\"] [class*=\"player-nav\"] [class*=\"player-button\"] {\n    width: 3.25rem;\n    height: 3.25rem;\n    border-radius: 50%;\n    background: transparent !important;\n    transition: transform 0.2s var(--dx-ease-out);\n}\n\n#app [class*=\"player-container\"] [class*=\"player-nav\"] [class*=\"player-button\"]:hover,\n#app [class*=\"player-container\"] [class*=\"player-nav\"] [class*=\"player-button\"]:focus-visible {\n    transform: scale(1.15);\n}\n\n/* Some Windows installs drew the back arrow unsized: a black chevron across the whole video that\n   sent every click back to the streams list. Keep top-bar icons small and click-through always. */\n#app [class*=\"player-container\"] [class*=\"nav-bar-layer\"] svg {\n    max-width: 3rem !important;\n    max-height: 3rem !important;\n    pointer-events: none !important;\n}\n\n#app [class*=\"player-container\"] [class*=\"player-nav\"] [class*=\"player-button\"] svg {\n    width: 2.1rem;\n    height: 2.1rem;\n    color: #fff;\n}\n\n#app [class*=\"player-container\"] [class*=\"player-title\"] {\n    font-size: 1.15rem;\n    font-weight: 600;\n    color: var(--dx-text-2);\n}\n\nbody[data-dx-ptitle] #app [class*=\"player-container\"] [class*=\"player-title-container\"],\nbody[data-dx-ptitle] #app [class*=\"player-container\"] [class*=\"nav-bar-layer\"] > [class^=\"title-\"] {\n    visibility: hidden;\n}\n\n/* Bottom bar */\n#app [class*=\"player-container\"] [class*=\"control-bar-layer\"] {\n    padding: 5rem var(--dx-gutter) 1.4rem !important;\n    background: linear-gradient(0deg, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.5) 45%, transparent 100%) !important;\n}\n\n#app [class*=\"player-container\"] [class*=\"control-bar-layer\"] [class*=\"seek-bar-container\"] {\n    height: 2.25rem;\n    gap: 1rem;\n}\n\n#app [class*=\"player-container\"] [class*=\"seek-bar-container\"] [class*=\"label\"] {\n    font-size: 0.95rem;\n    font-weight: 600;\n    font-variant-numeric: tabular-nums;\n    color: var(--dx-text);\n    opacity: 1;\n}\n\n#app [class*=\"player-container\"] [class*=\"seek-bar-container\"] > [class*=\"button-container\"] {\n    background: transparent !important;\n    padding: 0 0.25rem;\n}\n\n#app [class*=\"slider-container\"] [class*=\"track\"] {\n    border-radius: 999px;\n    background: rgba(255, 255, 255, 0.25) !important;\n}\n\n#app [class*=\"slider-container\"] [class*=\"track-before\"] {\n    background: rgba(255, 255, 255, 0.45) !important;\n}\n\n#app [class*=\"slider-container\"] [class*=\"track-after\"] {\n    background: var(--dx-accent) !important;\n}\n\n#app [class*=\"slider-container\"] [class*=\"thumb\"] {\n    background: var(--dx-accent) !important;\n    box-shadow: none !important;\n    transition: transform 0.15s var(--dx-ease-out);\n    transform-origin: center;\n}\n\n#app [class*=\"player-container\"] [class*=\"seek-bar-container\"] [class*=\"slider-container\"] {\n    --track-size: calc(4px + 3px * var(--dx-seek-hot, 0));\n    --thumb-size: 16px;\n}\n\n#app [class*=\"player-container\"] [class*=\"seek-bar-container\"]:hover,\n#app [class*=\"player-container\"] [class*=\"seek-bar-container\"]:focus-visible {\n    --dx-seek-hot: 1;\n}\n\n/* Stremio centres the knob with translateX(-50%) — keep that, only add the scale */\n#app [class*=\"player-container\"] [class*=\"seek-bar-container\"] [class*=\"thumb\"] {\n    transform: translateX(-50%) scale(calc(1.15 * var(--dx-seek-hot, 0)));\n}\n\nhtml[class*=\"active-slider-within\"] #app [class*=\"player-container\"] [class*=\"seek-bar-container\"] [class*=\"thumb\"] {\n    transform: translateX(-50%) scale(1.15);\n}\n\n/* Button row */\n#app [class*=\"player-container\"] [class*=\"control-bar-buttons-container\"] {\n    position: relative;\n    gap: 0.35rem;\n    margin-top: 0.35rem;\n    border-radius: 0 !important;\n    background: transparent !important;\n    transform: none !important;\n}\n\n#app [class*=\"player-container\"] [class*=\"control-bar-buttons-container\"] > * {\n    order: 3;\n}\n\n#app [class*=\"player-container\"] [class*=\"control-bar-buttons-container\"] > [class*=\"control-bar-button-\"]:first-child {\n    order: 0;\n}\n\n#app [class*=\"player-container\"] [class*=\"control-bar-buttons-container\"] > .dx-seek-back {\n    order: 1;\n}\n\n#app [class*=\"player-container\"] [class*=\"control-bar-buttons-container\"] > .dx-seek-fwd {\n    order: 2;\n}\n\n#app [class*=\"player-container\"] [class*=\"control-bar-buttons-menu-container\"] {\n    gap: 0.35rem;\n    border-radius: 0 !important;\n    background: transparent !important;\n}\n\n/* Narrow windows: Stremio folds these buttons into a pop-up behind \"⋯\", which needs its panel */\n@media only screen and (max-width: 640px) {\n    #app [class*=\"player-container\"] [class*=\"control-bar-buttons-menu-container\"] {\n        background: rgb(22, 22, 27) !important;\n        border-radius: 12px !important;\n    }\n}\n\n#app [class*=\"player-container\"] [class*=\"control-bar-button-\"],\n#app [class*=\"player-container\"] [class*=\"control-bar-buttons-menu-button\"],\n#app [class*=\"player-container\"] .dxp-player-btn,\n.dx-seek {\n    width: 3.5rem !important;\n    height: 3.5rem !important;\n    border-radius: 50% !important;\n    background: transparent !important;\n    transform: none !important;\n}\n\n#app [class*=\"player-container\"] [class*=\"control-bar-button-\"] svg,\n#app [class*=\"player-container\"] [class*=\"control-bar-buttons-menu-button\"] svg,\n#app [class*=\"player-container\"] .dxp-player-btn svg,\n.dx-seek svg {\n    width: 2.15rem !important;\n    height: 2.15rem !important;\n    color: #fff;\n    opacity: 1 !important;\n    transform: scale(var(--dx-btn-scale, 1));\n    transition: transform 0.18s var(--dx-ease-out);\n}\n\n#app [class*=\"player-container\"] [class*=\"control-bar-button-\"]:hover:not(.disabled),\n#app [class*=\"player-container\"] [class*=\"control-bar-buttons-menu-button\"]:hover,\n.dx-seek:hover,\n#app [class*=\"player-container\"] [class*=\"control-bar-button-\"]:focus-visible,\n#app [class*=\"player-container\"] [class*=\"control-bar-buttons-menu-button\"]:focus-visible,\n#app [class*=\"player-container\"] .dxp-player-btn:hover,\n#app [class*=\"player-container\"] .dxp-player-btn:focus-visible,\n.dx-seek:focus-visible {\n    --dx-btn-scale: 1.22;\n}\n\n#app [class*=\"player-container\"] [class*=\"control-bar-button-\"].disabled svg {\n    opacity: 0.3 !important;\n}\n\n#app [class*=\"player-container\"] [class*=\"control-bar-button-\"].active svg,\n#app [class*=\"player-container\"] [class*=\"control-bar-button-\"][class*=\"active\"] svg {\n    color: #fff;\n    filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.5));\n}\n\n.dx-seek {\n    position: relative;\n    display: inline-flex;\n    align-items: center;\n    justify-content: center;\n    color: #fff;\n    cursor: pointer;\n}\n\n/* Volume: slider slides out when you point at the speaker */\n#app [class*=\"player-container\"] [class*=\"control-bar-buttons-container\"] > [class*=\"volume-slider\"] {\n    flex: 0 0 0 !important;\n    width: 0;\n    margin: 0 !important;\n    opacity: 0;\n    --track-size: 4px;\n    --thumb-size: 14px;\n    transition: flex-basis 0.3s var(--dx-ease-out), opacity 0.2s, margin 0.3s;\n}\n\n#app [class*=\"player-container\"] [class*=\"control-bar-button-\"]:hover + [class*=\"volume-slider\"],\n#app [class*=\"player-container\"] [class*=\"control-bar-buttons-container\"] > [class*=\"volume-slider\"]:hover,\nhtml[class*=\"active-slider-within\"] #app [class*=\"player-container\"] [class*=\"control-bar-buttons-container\"] > [class*=\"volume-slider\"],\n#app [class*=\"player-container\"] [class*=\"control-bar-button-\"]:focus-visible + [class*=\"volume-slider\"],\n#app [class*=\"player-container\"] [class*=\"control-bar-buttons-container\"] > [class*=\"volume-slider\"]:focus-visible {\n    flex-basis: 8rem !important;\n    margin: 0 0.75rem 0 0.25rem !important;\n    opacity: 1;\n}\n\n/* Title in the bar (plugin): in the free space between the left and right buttons. It shortens\n   with \"…\" as the space shrinks (episode name first) and steps aside when there's no room left. */\n#app [class*=\"player-container\"] [class*=\"control-bar-buttons-container\"] > [class*=\"spacing\"] {\n    min-width: 0;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    overflow: hidden;\n    container-type: inline-size;\n}\n\n.dx-player-title {\n    display: flex;\n    align-items: baseline;\n    justify-content: center;\n    gap: 0.6rem;\n    min-width: 0;\n    max-width: 100%;\n    padding: 0 1rem;\n    box-sizing: border-box;\n    white-space: nowrap;\n    pointer-events: none;\n}\n\n.dx-player-title b {\n    flex: 0 1 auto;\n    min-width: 0;\n    font-size: 1.2rem;\n    font-weight: 700;\n    color: #fff;\n    overflow: hidden;\n    text-overflow: ellipsis;\n}\n\n.dx-player-title span {\n    flex: 0 1000 auto;\n    min-width: 0;\n    font-size: 1.05rem;\n    font-weight: 500;\n    color: var(--dx-text-2);\n    overflow: hidden;\n    text-overflow: ellipsis;\n}\n\n@container (max-width: 180px) {\n    .dx-player-title {\n        display: none;\n    }\n}\n\n/* Play / pause / seek feedback in the centre */\n.dx-player-flash {\n    position: absolute;\n    z-index: 5;\n    left: 50%;\n    top: 50%;\n    width: 6rem;\n    height: 6rem;\n    margin: -3rem 0 0 -3rem;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    border-radius: 50%;\n    background: rgba(0, 0, 0, 0.45);\n    color: #fff;\n    pointer-events: none;\n    opacity: 0;\n}\n\n.dx-player-flash svg {\n    width: 2.8rem;\n    height: 2.8rem;\n}\n\n.dx-player-flash b {\n    position: absolute;\n    bottom: -2rem;\n    font-size: 1rem;\n    font-weight: 700;\n    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7);\n}\n\n.dx-player-flash.is-on {\n    animation: dx-flash 0.65s var(--dx-ease-out) both;\n}\n\n@keyframes dx-flash {\n    0% { opacity: 0; transform: scale(0.6); }\n    25% { opacity: 1; transform: scale(1); }\n    100% { opacity: 0; transform: scale(1.35); }\n}\n\n/* ---------- Panels (subtitles, audio, speed, info, more) ---------- */\n\n#app [class*=\"player-container\"] [class*=\"menu-layer\"] {\n    bottom: 7.5rem !important;\n    right: var(--dx-gutter) !important;\n    border-radius: 6px !important;\n    background: rgba(38, 38, 38, 0.97) !important;\n    border: 0 !important;\n    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6) !important;\n    backdrop-filter: none !important;\n    overflow: hidden;\n    /* Must stay a transition: Stremio unmounts menus on transitionend */\n    transition: opacity 0.18s ease, transform 0.24s var(--dx-ease-out) !important;\n}\n\n#app [class*=\"player-container\"] [class*=\"menu-layer\"].fade-enter {\n    transform: translateY(10px);\n}\n\n#app [class*=\"player-container\"] [class*=\"menu-layer\"].fade-enter.fade-active {\n    transform: none;\n}\n\n#app [class*=\"player-container\"] [class*=\"menu-layer\"].fade-exit.fade-active {\n    transform: translateY(6px);\n}\n\n@keyframes dx-panel {\n    from { opacity: 0; transform: translateY(8px); }\n    to { opacity: 1; transform: none; }\n}\n\n/* Headings */\n#app [class*=\"player-container\"] [class*=\"menu-layer\"] [class*=\"languages-header\"],\n#app [class*=\"player-container\"] [class*=\"menu-layer\"] [class*=\"variants-header\"],\n#app [class*=\"player-container\"] [class*=\"menu-layer\"] [class*=\"settings-header\"],\n#app [class*=\"player-container\"] [class*=\"menu-layer\"] > [class^=\"title-\"],\n#app [class*=\"player-container\"] [class*=\"menu-layer\"] [class*=\"speed-title\"] {\n    padding: 1.35rem 1.5rem 0.75rem !important;\n    font-size: 1.3rem !important;\n    font-weight: 700 !important;\n    color: #fff !important;\n    opacity: 1 !important;\n    text-align: left !important;\n}\n\n/* Subtitles: three columns separated by hairlines */\n#app [class*=\"subtitles-menu-container\"] {\n    min-width: 0;\n}\n\n#app [class*=\"subtitles-menu-container\"] [class*=\"languages-container\"] {\n    width: 15rem;\n}\n\n#app [class*=\"subtitles-menu-container\"] [class*=\"variants-container\"] {\n    width: 17rem;\n}\n\n#app [class*=\"subtitles-menu-container\"] [class*=\"subtitles-settings-container\"] {\n    width: 15rem;\n    padding: 0 !important;\n}\n\n/* Short, Netflix-style column titles */\n#app [class*=\"player-container\"] [class*=\"menu-layer\"][class*=\"subtitles-menu-container\"] [class*=\"languages-header\"],\n#app [class*=\"player-container\"] [class*=\"menu-layer\"][class*=\"subtitles-menu-container\"] [class*=\"variants-header\"],\n#app [class*=\"player-container\"] [class*=\"menu-layer\"][class*=\"subtitles-menu-container\"] [class*=\"settings-header\"],\n#app [class*=\"player-container\"] [class*=\"menu-layer\"][class*=\"audio-menu-container\"] [class*=\"languages-header\"] {\n    font-size: 0 !important;\n}\n\n#app [class*=\"player-container\"] [class*=\"menu-layer\"][class*=\"subtitles-menu-container\"] [class*=\"languages-header\"]::after,\n#app [class*=\"player-container\"] [class*=\"menu-layer\"][class*=\"subtitles-menu-container\"] [class*=\"variants-header\"]::after,\n#app [class*=\"player-container\"] [class*=\"menu-layer\"][class*=\"subtitles-menu-container\"] [class*=\"settings-header\"]::after,\n#app [class*=\"player-container\"] [class*=\"menu-layer\"][class*=\"audio-menu-container\"] [class*=\"languages-header\"]::after {\n    font-size: 1.3rem;\n    font-weight: 700;\n}\n\n#app [class*=\"player-container\"] [class*=\"menu-layer\"][class*=\"subtitles-menu-container\"] [class*=\"languages-header\"]::after { content: \"Subtitles\"; }\n#app [class*=\"player-container\"] [class*=\"menu-layer\"][class*=\"subtitles-menu-container\"] [class*=\"variants-header\"]::after { content: \"Source\"; }\n#app [class*=\"player-container\"] [class*=\"menu-layer\"][class*=\"subtitles-menu-container\"] [class*=\"settings-header\"]::after { content: \"Adjust\"; }\n#app [class*=\"player-container\"] [class*=\"menu-layer\"][class*=\"audio-menu-container\"] [class*=\"languages-header\"]::after { content: \"Audio\"; }\n\n#app [class*=\"player-container\"] [class*=\"menu-layer\"] [class*=\"languages-header\"],\n#app [class*=\"player-container\"] [class*=\"menu-layer\"] [class*=\"variants-header\"],\n#app [class*=\"player-container\"] [class*=\"menu-layer\"] [class*=\"settings-header\"] {\n    white-space: nowrap;\n    overflow: hidden;\n    text-overflow: ellipsis;\n}\n\n#app [class*=\"subtitles-settings-container\"] [class*=\"stepper\"] {\n    width: 100%;\n    padding: 0 !important;\n}\n\n#app [class*=\"subtitles-settings-container\"] [class*=\"stepper\"] [class*=\"content\"] {\n    width: 100%;\n    justify-content: space-between;\n}\n\n#app [class*=\"subtitles-settings-container\"] [class*=\"stepper\"] [class*=\"value\"] {\n    white-space: nowrap;\n}\n\n#app [class*=\"subtitles-menu-container\"] > * {\n    border-right: 1px solid rgba(255, 255, 255, 0.08);\n}\n\n#app [class*=\"subtitles-menu-container\"] > *:last-child {\n    border-right: 0;\n}\n\n/* Option rows with a tick on the selected one */\n#app [class*=\"player-container\"] [class*=\"language-option\"],\n#app [class*=\"player-container\"] [class*=\"variant-option\"],\n#app [class*=\"player-container\"] [class*=\"menu-layer\"] [class*=\"option-container\"] {\n    position: relative;\n    min-height: 3rem;\n    margin: 0 !important;\n    padding: 0.55rem 1.5rem 0.55rem 3rem !important;\n    border-radius: 0 !important;\n    background: transparent !important;\n    box-shadow: none !important;\n    transition: background-color 0.15s;\n}\n\n#app [class*=\"player-container\"] [class*=\"language-option\"]:hover,\n#app [class*=\"player-container\"] [class*=\"variant-option\"]:hover,\n#app [class*=\"player-container\"] [class*=\"menu-layer\"] [class*=\"option-container\"]:hover,\n#app [class*=\"player-container\"] [class*=\"language-option\"]:focus-visible,\n#app [class*=\"player-container\"] [class*=\"variant-option\"]:focus-visible,\n#app [class*=\"player-container\"] [class*=\"menu-layer\"] [class*=\"option-container\"]:focus-visible {\n    background: rgba(255, 255, 255, 0.06) !important;\n}\n\n#app [class*=\"player-container\"] [class*=\"language-label\"],\n#app [class*=\"player-container\"] [class*=\"variant-label\"],\n#app [class*=\"player-container\"] [class*=\"menu-layer\"] [class*=\"option-container\"] [class*=\"label\"] {\n    font-size: 1.08rem !important;\n    font-weight: 500 !important;\n    color: var(--dx-text-2) !important;\n}\n\n#app [class*=\"player-container\"] [class*=\"variant-origin\"] {\n    font-size: 0.82rem;\n    color: var(--dx-text-3) !important;\n}\n\n#app [class*=\"player-container\"] [class*=\"language-option\"].selected [class*=\"language-label\"],\n#app [class*=\"player-container\"] [class*=\"variant-option\"].selected [class*=\"variant-label\"],\n#app [class*=\"player-container\"] [class*=\"menu-layer\"] [class*=\"option-container\"].selected [class*=\"label\"] {\n    color: #fff !important;\n    font-weight: 700 !important;\n}\n\n#app [class*=\"player-container\"] [class*=\"language-option\"].selected::before,\n#app [class*=\"player-container\"] [class*=\"variant-option\"].selected::before {\n    content: \"\";\n    position: absolute;\n    left: 1.2rem;\n    top: 50%;\n    width: 1.1rem;\n    height: 1.1rem;\n    margin-top: -0.55rem;\n    background: #fff;\n    -webkit-mask: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 12.5l5 5L20 6.5' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E\") center / contain no-repeat;\n    mask: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 12.5l5 5L20 6.5' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E\") center / contain no-repeat;\n}\n\n/* Stock \"selected\" dot is replaced by the tick */\n#app [class*=\"player-container\"] [class*=\"language-option\"] > [class*=\"icon\"],\n#app [class*=\"player-container\"] [class*=\"variant-option\"] > [class*=\"icon\"] {\n    display: none !important;\n}\n\n#app [class*=\"player-container\"] [class*=\"languages-list\"],\n#app [class*=\"player-container\"] [class*=\"variants-list\"] {\n    padding-bottom: 0.75rem;\n}\n\n/* Delay / size / position steppers */\n#app [class*=\"subtitles-settings-container\"] [class*=\"settings-list\"] {\n    padding: 0 1.5rem 1.25rem;\n    gap: 0.9rem;\n}\n\n#app [class*=\"player-container\"] [class*=\"stepper\"] [class*=\"header\"] {\n    font-size: 0.85rem;\n    font-weight: 600;\n    color: var(--dx-text-3);\n    text-transform: uppercase;\n    letter-spacing: 0.08em;\n}\n\n#app [class*=\"player-container\"] [class*=\"stepper\"] [class*=\"content\"] {\n    height: 2.75rem;\n    border-radius: var(--dx-radius);\n    background: rgba(255, 255, 255, 0.07);\n}\n\n#app [class*=\"player-container\"] [class*=\"stepper\"] [class*=\"button\"] {\n    width: 2.75rem;\n    height: 2.75rem;\n    border-radius: var(--dx-radius);\n    background: transparent !important;\n}\n\n#app [class*=\"player-container\"] [class*=\"stepper\"] [class*=\"button\"]:hover,\n#app [class*=\"player-container\"] [class*=\"stepper\"] [class*=\"button\"]:focus-visible {\n    background: rgba(255, 255, 255, 0.1) !important;\n}\n\n#app [class*=\"player-container\"] [class*=\"stepper\"] [class*=\"value\"] {\n    font-size: 1rem;\n    font-weight: 700;\n    font-variant-numeric: tabular-nums;\n}\n\n/* Playback speed: one line, dots, current speed highlighted */\n#app [class*=\"speed-menu-container\"] {\n    width: 36rem;\n}\n\n#app [class*=\"speed-menu-container\"] [class*=\"top-container\"] {\n    display: none !important;\n}\n\n#app [class*=\"speed-menu-container\"] [class*=\"options-container\"] {\n    position: relative;\n    display: flex !important;\n    justify-content: space-between;\n    padding: 1.25rem 1.5rem 1.6rem !important;\n    gap: 0 !important;\n}\n\n#app [class*=\"speed-menu-container\"] [class*=\"options-container\"]::before {\n    content: \"\";\n    position: absolute;\n    left: 2.75rem;\n    right: 2.75rem;\n    top: 2.05rem;\n    height: 2px;\n    background: rgba(255, 255, 255, 0.3);\n}\n\n#app [class*=\"speed-menu-container\"] [class*=\"speed-button\"] {\n    position: relative;\n    flex: 1 1 0;\n    display: flex;\n    flex-direction: column;\n    align-items: center;\n    gap: 0.9rem;\n    height: auto !important;\n    padding: 0 !important;\n    background: transparent !important;\n    border-radius: 0 !important;\n    font-size: 1rem;\n    font-weight: 500;\n    color: var(--dx-text-2);\n}\n\n#app [class*=\"speed-menu-container\"] [class*=\"speed-button\"]::before {\n    content: \"\";\n    order: -1;\n    width: 0.9rem;\n    height: 0.9rem;\n    margin: 0.35rem 0;\n    border-radius: 50%;\n    background: rgba(255, 255, 255, 0.55);\n    transition: transform 0.2s var(--dx-ease-out), background-color 0.2s;\n}\n\n#app [class*=\"speed-menu-container\"] [class*=\"speed-button\"]:hover::before,\n#app [class*=\"speed-menu-container\"] [class*=\"speed-button\"]:focus-visible::before {\n    transform: scale(1.3);\n    background: #fff;\n}\n\n#app [class*=\"speed-menu-container\"] [class*=\"speed-button\"][class*=\"active\"] {\n    color: #fff;\n    font-weight: 700;\n}\n\n#app [class*=\"speed-menu-container\"] [class*=\"speed-button\"][class*=\"active\"]::before {\n    transform: scale(1.75);\n    background: #fff;\n    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.25);\n}\n\n/* Stream info */\n#app [class*=\"statistics-menu-container\"] {\n    min-width: 24rem;\n    padding-bottom: 1rem;\n}\n\n#app [class*=\"statistics-menu-container\"] [class*=\"stats\"] {\n    padding: 0 1.5rem;\n    gap: 1.5rem;\n}\n\n#app [class*=\"statistics-menu-container\"] [class*=\"stat-\"] [class*=\"label\"],\n#app [class*=\"statistics-menu-container\"] [class*=\"detail\"] [class*=\"label\"] {\n    font-size: 0.78rem;\n    font-weight: 700;\n    letter-spacing: 0.08em;\n    text-transform: uppercase;\n    color: var(--dx-text-3);\n}\n\n#app [class*=\"statistics-menu-container\"] [class*=\"value\"] {\n    font-size: 1.15rem;\n    font-weight: 700;\n    color: #fff;\n}\n\n#app [class*=\"statistics-menu-container\"] [class*=\"detail\"] {\n    padding: 1rem 1.5rem 0;\n}\n\n#app [class*=\"statistics-menu-container\"] [class*=\"copyable-value\"] {\n    border-radius: var(--dx-radius);\n    background: rgba(255, 255, 255, 0.07) !important;\n}\n\n/* \"More\" options */\n#app [class*=\"options-menu-container\"] {\n    min-width: 17rem;\n    padding: 0.5rem 0;\n}\n\n#app [class*=\"options-menu-container\"] [class*=\"option-container\"] {\n    padding-left: 1.25rem !important;\n    gap: 0.9rem;\n}\n\n#app [class*=\"options-menu-container\"] [class*=\"option-container\"] svg {\n    width: 1.3rem;\n    height: 1.3rem;\n    color: var(--dx-text-2);\n}\n\n/* Episodes side drawer + its handle */\n#app [class*=\"player-container\"] [class*=\"side-drawer-button-layer\"] {\n    width: 2.5rem !important;\n    height: 6rem !important;\n    padding: 0 !important;\n    border-radius: 6px 0 0 6px !important;\n    background: rgba(38, 38, 38, 0.85) !important;\n    border: 0 !important;\n    box-shadow: none !important;\n    backdrop-filter: none !important;\n    transition: background-color 0.2s, width 0.2s;\n}\n\n#app [class*=\"player-container\"] [class*=\"side-drawer-button-layer\"]:hover,\n#app [class*=\"player-container\"] [class*=\"side-drawer-button-layer\"]:focus-visible {\n    width: 3rem !important;\n    background: rgba(60, 60, 60, 0.95) !important;\n}\n\n#app [class*=\"player-container\"] [class*=\"side-drawer-layer\"] {\n    background: rgba(24, 24, 24, 0.97) !important;\n    border-left: 1px solid rgba(255, 255, 255, 0.06) !important;\n    border-radius: 0 !important;\n    box-shadow: -20px 0 60px rgba(0, 0, 0, 0.5) !important;\n    backdrop-filter: none !important;\n}\n\n/* Buffering: a spinner instead of Stremio's title logo (the layer only exists while buffering) */\n#app [class*=\"player-container\"] [class*=\"buffering-layer\"] img,\n#app [class*=\"player-container\"] [class*=\"buffering-layer\"] [class*=\"image\"] {\n    display: none !important;\n}\n\n#app [class*=\"player-container\"] [class*=\"buffering-layer\"] {\n    display: flex !important;\n    align-items: center;\n    justify-content: center;\n    pointer-events: none;\n}\n\n#app [class*=\"player-container\"] [class*=\"buffering-layer\"]::before {\n    content: \"\";\n    width: 4.2rem;\n    height: 4.2rem;\n    border-radius: 50%;\n    border: 3px solid rgba(255, 255, 255, 0.14);\n    border-top-color: var(--dx-accent);\n    filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.6));\n    animation: dx-spin 0.85s linear infinite;\n}\n\n@keyframes dx-spin {\n    to { transform: rotate(360deg); }\n}\n\n/* Up next */\n#app [class*=\"next-video-popup-container\"] {\n    right: var(--dx-gutter) !important;\n    bottom: 8rem !important;\n    border-radius: 6px !important;\n    background: rgba(38, 38, 38, 0.97) !important;\n    border: 0;\n    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);\n    overflow: hidden;\n    animation: dx-panel 0.3s var(--dx-ease-out) both;\n}\n\n#app [class*=\"next-video-popup-container\"] [class*=\"play-button\"] {\n    background: #fff !important;\n    border-radius: var(--dx-radius) !important;\n}\n\n#app [class*=\"next-video-popup-container\"] [class*=\"play-button\"] * {\n    color: #000 !important;\n}\n\n/* =====================================================================\n   13. STREMIO ENHANCED'S OWN UI (themes/plugins list, alerts)\n   ===================================================================== */\n\n#enhanced [class*=\"option-\"] {\n    border-radius: var(--dx-radius);\n}\n\n#enhanced .install-button-container-yfcq5,\n#enhanced .uninstall-button-container-oV4Yo,\n#enhanced [id$=\".theme.css\"],\n#enhanced [id=\"Default\"] {\n    border-radius: var(--dx-radius) !important;\n}\n\n.toast-container,\n#enhanced-alert-container,\n[class*=\"enhanced-alert\"] {\n    border-radius: var(--dx-radius-l) !important;\n}\n\n/* =====================================================================\n   14. ACCESSIBILITY\n   ===================================================================== */\n\n/* Keyboard focus looks the same as pointing with the mouse (every hover style above also answers\n   to :focus-visible), never a square outline drawn around things */\n:focus-visible {\n    outline: none !important;\n}\n\n@media (prefers-reduced-motion: reduce) {\n    *,\n    *::before,\n    *::after {\n        animation-duration: 0.01ms !important;\n        animation-iteration-count: 1 !important;\n        transition-duration: 0.01ms !important;\n    }\n}\n\n/* =====================================================================\n   15. REFINEMENTS\n   ===================================================================== */\n\n/* Stock hover tooltips sit in the middle of posters — the preview card replaces them.\n   The plugin flags the tooltip box itself while a poster is pointed at: a body:has(...:hover) rule\n   (or any class on <html>/<body>) made the browser restyle the whole page on every hover. */\n.tooltips-items-container[data-dx-hide] {\n    display: none !important;\n}\n\n\n/* Wide card when no backdrop exists: blurred poster + sharp poster */\n.dx-wide-art.is-fallback {\n    background: var(--dx-surface-2) !important;\n}\n\n.dx-wide-blur {\n    position: absolute;\n    inset: -20px;\n    background-size: cover;\n    background-position: center;\n    filter: blur(22px) brightness(0.55) saturate(1.2);\n}\n\n.dx-wide-thumb {\n    position: absolute;\n    top: 0;\n    right: 0;\n    height: 100%;\n    aspect-ratio: 2 / 3;\n    object-fit: cover;\n    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 35%);\n    mask-image: linear-gradient(90deg, transparent 0%, #000 35%);\n}\n\n.dx-wide-art.is-fallback .dx-wide-name {\n    right: 40%;\n    white-space: normal;\n    display: -webkit-box;\n    -webkit-line-clamp: 2;\n    -webkit-box-orient: vertical;\n}\n\n/* Addons: actions readable; disabled stays dim */\n#app [class*=\"addon-container\"] [class*=\"uninstall-button-container\"] {\n    opacity: 1 !important;\n}\n\n#app [class*=\"addon-container\"] [class*=\"uninstall-button-container\"].disabled {\n    opacity: 0.35 !important;\n}\n\n#app [class*=\"addon-container\"] [class*=\"configure-button-container\"] {\n    background: var(--dx-surface-2) !important;\n    border: 1px solid var(--dx-line) !important;\n}\n\n#app [class*=\"addon-container\"] [class*=\"configure-button-container\"]:hover,\n#app [class*=\"addon-container\"] [class*=\"configure-button-container\"]:focus-visible {\n    background: var(--dx-surface-3) !important;\n}\n\n#app [class*=\"addon-container\"] [class*=\"configure-button-container\"] * {\n    color: var(--dx-text) !important;\n}\n\n/* Settings: links in white, not accent */\n#app [class*=\"settings-content\"] [class*=\"link-\"],\n#app [class*=\"settings-content\"] a {\n    color: var(--dx-text-2) !important;\n    transition: color 0.2s;\n}\n\n#app [class*=\"settings-content\"] [class*=\"link-\"]:hover,\n#app [class*=\"settings-content\"] a:hover,\n#app [class*=\"settings-content\"] [class*=\"link-\"]:focus-visible,\n#app [class*=\"settings-content\"] a:focus-visible {\n    color: #fff !important;\n    text-decoration: underline;\n    text-underline-offset: 3px;\n}\n\n#app [class*=\"settings-content\"] [class*=\"user-info-content\"] [class*=\"avatar\"] {\n    border: 0 !important;\n    box-shadow: 0 0 0 1px var(--dx-line-strong);\n}\n\n/* =====================================================================\n   16. COMMUNITY PLUGINS (Addon Manager, TheIntroDB, Enhanced Player)\n   ===================================================================== */\n\nhtml:root {\n    --am-accent: var(--dx-accent);\n    --am-bg: var(--dx-bg-raised);\n    --am-border-radius: var(--dx-radius-l);\n}\n\nbody .am-header-btn {\n    height: 2.5rem;\n    border-radius: var(--dx-radius);\n    border: 1px solid var(--dx-line-strong);\n    background: var(--dx-surface);\n    color: var(--dx-text);\n    font-size: 0.9rem;\n}\n\nbody .am-header-btn:hover,\nbody .am-header-btn:focus-visible {\n    background: var(--dx-surface-2);\n    transform: none;\n}\n\nbody .am-header-btn.active {\n    background: var(--dx-accent);\n    border-color: var(--dx-accent);\n    color: #fff;\n}\n\nbody .am-modal {\n    background: var(--dx-surface);\n    border: 1px solid var(--dx-line);\n    border-radius: var(--dx-radius-l);\n}\n\n/* Skip intro / recap button from TheIntroDB */\nbody #tidb-active-btn,\nbody #skiprange-active-btn,\nbody #skiprange-upgrade-btn {\n    padding: 0.85rem 1.5rem 0.85rem 1.25rem !important;\n    border-radius: var(--dx-radius) !important;\n    border: 1.5px solid rgba(255, 255, 255, 0.75) !important;\n    background: rgba(18, 18, 22, 0.72) !important;\n    backdrop-filter: blur(10px) !important;\n    font-family: \"Inter\", sans-serif !important;\n    font-size: 1rem !important;\n    font-weight: 700 !important;\n    letter-spacing: 0.01em;\n    box-shadow: var(--dx-shadow-2);\n}\n\nbody #tidb-active-btn:hover,\nbody #skiprange-active-btn:hover,\nbody #skiprange-upgrade-btn:hover,\nbody #tidb-active-btn:focus-visible,\nbody #skiprange-active-btn:focus-visible,\nbody #skiprange-upgrade-btn:focus-visible {\n    background: #fff !important;\n    color: #000 !important;\n    border-color: #fff !important;\n}\n\n\n/* Enhanced Player title above the seek bar */\n#app .custom-series-name {\n    font-size: 0.8rem;\n    font-weight: 700;\n    letter-spacing: 0.08em;\n    text-transform: uppercase;\n    color: var(--dx-text-2);\n}\n\n#app .custom-episode-title {\n    font-size: 1.05rem;\n    font-weight: 700;\n    color: #fff;\n}\n\n/* Plugin settings dialogs: label above its description, not squeezed beside it */\n[class*=\"modal-dialog-container\"] [class*=\"option-\"] > [class*=\"heading-\"] {\n    display: flex !important;\n    flex-direction: column !important;\n    align-items: flex-start !important;\n    justify-content: center;\n    gap: 0.2rem;\n}\n\n[class*=\"modal-dialog-container\"] [class*=\"option-\"] > [class*=\"heading-\"] > [class*=\"label-\"] {\n    font-weight: 600;\n    color: var(--dx-text);\n}\n\n[class*=\"modal-dialog-container\"] [class*=\"option-\"] > [class*=\"heading-\"] > div:not([class]) {\n    color: var(--dx-text-3) !important;\n    margin-top: 0 !important;\n}\n\n[class*=\"modal-dialog-container\"] select {\n    border-radius: var(--dx-radius) !important;\n    background-color: var(--dx-surface-2) !important;\n    border: 1px solid var(--dx-line) !important;\n}\n\n[class*=\"modal-dialog-container\"] [class*=\"buttons-container\"] [class*=\"action-button\"] {\n    border-radius: var(--dx-radius) !important;\n}\n\n[class*=\"modal-dialog-container\"] [class*=\"option-\"] > [class*=\"heading-\"] {\n    flex: 1 1 auto !important;\n    max-width: none !important;\n    width: auto !important;\n}\n\n[class*=\"modal-dialog-container\"] [class*=\"option-\"] > [class*=\"content-\"]:has([class*=\"toggle-container\"]) {\n    flex: 0 0 auto !important;\n    width: auto !important;\n    max-width: none !important;\n}\n\n#app [class*=\"subtitles-settings-container\"] [class*=\"stepper\"] + [class*=\"stepper\"] {\n    margin-top: 1rem !important;\n}\n\n#app [class*=\"subtitles-settings-container\"] [class*=\"stepper\"] [class*=\"header\"] {\n    margin-bottom: 0.45rem !important;\n}\n\n::-webkit-scrollbar-button {\n    display: none;\n    width: 0;\n    height: 0;\n}\n\n/* =====================================================================\n   17. CONTEXT MENU FIX compatibility\n   That plugin clones the account button (and other menus) into\n   .context-menu-portal outside #app, so give the clones the same look.\n   ===================================================================== */\n\n.context-menu-portal [class*=\"menu-button-container\"] {\n    display: flex !important;\n    align-items: center;\n    gap: 0.4rem;\n    height: 2.5rem !important;\n    padding: 0 0.4rem !important;\n    border-radius: var(--dx-radius) !important;\n    background: rgba(255, 255, 255, 0.08) !important;\n    overflow: visible !important;\n}\n\n.context-menu-portal [class*=\"menu-button-container\"] > [class*=\"avatar\"] {\n    flex: none;\n    width: 2rem !important;\n    height: 2rem !important;\n    border: 0 !important;\n    border-radius: var(--dx-radius-s) !important;\n    overflow: hidden;\n}\n\n.context-menu-portal [class*=\"menu-button-container\"] > [class*=\"avatar\"] img {\n    width: 100% !important;\n    height: 100% !important;\n    object-fit: cover;\n}\n\n.context-menu-portal [class*=\"menu-button-container\"] > svg {\n    flex: none;\n    width: 1.1rem !important;\n    height: 1.1rem !important;\n    color: var(--dx-text);\n}\n\n.context-menu-portal [class*=\"menu-container\"][class*=\"menu-direction\"],\n.context-menu-portal [class*=\"nav-menu-container\"] {\n    border-radius: var(--dx-radius-l) !important;\n    background: rgba(22, 22, 27, 0.97) !important;\n    border: 1px solid var(--dx-line-strong) !important;\n    box-shadow: var(--dx-shadow-2) !important;\n    overflow: hidden;\n}\n\n.context-menu-portal [class*=\"menu-container\"][class*=\"menu-direction\"] [class*=\"nav-menu-container\"] {\n    border: 0 !important;\n    box-shadow: none !important;\n}\n\n/* Account menu (both in-app and cloned) */\n[class*=\"nav-menu-container\"] [class*=\"user-info-container\"] [class*=\"avatar\"],\n[class*=\"nav-menu-container\"] [class*=\"avatar\"] {\n    border: 0 !important;\n    border-radius: var(--dx-radius) !important;\n    box-shadow: 0 0 0 1px var(--dx-line-strong);\n}\n\n[class*=\"nav-menu-container\"] [class*=\"nav-menu-option-container\"] {\n    border-radius: var(--dx-radius);\n    transition: background-color 0.15s;\n}\n\n[class*=\"nav-menu-container\"] [class*=\"nav-menu-option-container\"]:hover,\n[class*=\"nav-menu-container\"] [class*=\"nav-menu-option-container\"]:focus-visible {\n    background: rgba(255, 255, 255, 0.08) !important;\n}\n\n[class*=\"nav-menu-container\"] [class*=\"nav-menu-option-container\"] svg {\n    color: var(--dx-text-2);\n}\n\n\n/* =====================================================================\n   18. ENHANCED VIDEO PLAYER compatibility (subtitle style panel + title)\n   ===================================================================== */\n\n/* dx.bi shows the title in the control bar; hide the duplicate */\nbody[data-dx-ptitle] #app .custom-series-name,\nbody[data-dx-ptitle] #app .custom-episode-title {\n    display: none !important;\n}\n\n#app [class*=\"subtitles-menu-container\"] .enhanced-subtitle-customize-section {\n    width: 22rem;\n    max-height: 100%;\n    padding: 0 1.5rem 1.25rem;\n    overflow-y: auto;\n    border-left: 1px solid rgba(255, 255, 255, 0.08);\n    font-size: 0.9rem;\n    color: var(--dx-text-2);\n}\n\n#app .enhanced-subtitle-customize-header {\n    display: flex;\n    align-items: center;\n    padding: 1.35rem 0 0.75rem;\n    font-size: 0 !important;\n}\n\n#app .enhanced-subtitle-customize-header > * {\n    display: none !important;\n}\n\n#app .enhanced-subtitle-customize-header::after {\n    content: \"Style\";\n    font-size: 1.3rem;\n    font-weight: 700;\n    color: #fff;\n}\n\n#app .enhanced-subtitle-presets-bar {\n    display: flex;\n    flex-wrap: wrap;\n    gap: 0.4rem;\n    margin-bottom: 1rem;\n}\n\n#app .enhanced-subtitle-preset-btn {\n    height: 2rem;\n    padding: 0 0.85rem;\n    border-radius: 999px;\n    background: rgba(255, 255, 255, 0.07);\n    border: 1px solid transparent;\n    font-size: 0.82rem;\n    font-weight: 600;\n    color: var(--dx-text-2);\n    cursor: pointer;\n    transition: background-color 0.15s, color 0.15s;\n}\n\n#app .enhanced-subtitle-preset-btn:hover,\n#app .enhanced-subtitle-preset-btn:focus-visible {\n    background: rgba(255, 255, 255, 0.12);\n    color: #fff;\n}\n\n#app .enhanced-subtitle-preset-btn.selected {\n    background: #fff;\n    color: #000;\n}\n\n#app .enhanced-subtitle-preview-section {\n    margin-bottom: 1rem;\n}\n\n#app .enhanced-subtitle-preview-label,\n#app .enhanced-stepper-header,\n#app .enhanced-select-header,\n#app .enhanced-color-header,\n#app .enhanced-text-header {\n    margin-bottom: 0.4rem;\n    font-size: 0.72rem;\n    font-weight: 700;\n    letter-spacing: 0.08em;\n    text-transform: uppercase;\n    color: var(--dx-text-3);\n}\n\n#app .enhanced-subtitle-preview-box {\n    display: flex;\n    align-items: flex-end;\n    justify-content: center;\n    height: 5.5rem;\n    padding: 0.75rem;\n    border-radius: var(--dx-radius);\n    background:\n        linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.35)),\n        url(\"https://images.metahub.space/background/medium/tt1375666/img\") center / cover,\n        #333;\n    overflow: hidden;\n}\n\n#app .enhanced-subtitle-preview-text {\n    max-width: 100%;\n    text-align: center;\n    white-space: normal;\n}\n\n#app .enhanced-settings-grid {\n    display: grid;\n    grid-template-columns: 1fr 1fr;\n    gap: 0.85rem 0.75rem;\n}\n\n#app .enhanced-stepper-content {\n    display: flex;\n    align-items: center;\n    justify-content: space-between;\n    height: 2.5rem;\n    border-radius: var(--dx-radius);\n    background: rgba(255, 255, 255, 0.07);\n}\n\n#app .enhanced-stepper-button {\n    width: 2.5rem;\n    height: 2.5rem;\n    display: inline-flex;\n    align-items: center;\n    justify-content: center;\n    border-radius: var(--dx-radius);\n    background: transparent;\n    color: #fff;\n    cursor: pointer;\n}\n\n#app .enhanced-stepper-button:hover,\n#app .enhanced-stepper-button:focus-visible {\n    background: rgba(255, 255, 255, 0.1);\n}\n\n#app .enhanced-stepper-button svg {\n    width: 0.9rem;\n    height: 0.9rem;\n}\n\n#app .enhanced-stepper-value {\n    font-weight: 700;\n    font-variant-numeric: tabular-nums;\n    color: #fff;\n}\n\n#app .enhanced-select,\n#app .enhanced-text-input {\n    width: 100%;\n    height: 2.5rem;\n    padding: 0 0.75rem;\n    border-radius: var(--dx-radius);\n    background: rgba(255, 255, 255, 0.07);\n    border: 1px solid transparent;\n    color: #fff;\n    font-size: 0.85rem;\n    appearance: auto;\n}\n\n#app .enhanced-select:focus,\n#app .enhanced-text-input:focus {\n    border-color: rgba(255, 255, 255, 0.5);\n}\n\n#app .enhanced-select option {\n    background: #262626;\n    color: #fff;\n}\n\n#app .enhanced-color-content {\n    display: flex;\n    align-items: center;\n    gap: 0.6rem;\n    height: 2.5rem;\n    padding: 0 0.5rem;\n    border-radius: var(--dx-radius);\n    background: rgba(255, 255, 255, 0.07);\n}\n\n#app .enhanced-color-input {\n    width: 1.6rem;\n    height: 1.6rem;\n    padding: 0;\n    border: 0;\n    border-radius: 50%;\n    overflow: hidden;\n    cursor: pointer;\n    appearance: none;\n}\n\n#app .enhanced-color-input::-webkit-color-swatch-wrapper {\n    padding: 0;\n}\n\n#app .enhanced-color-input::-webkit-color-swatch {\n    border: 2px solid rgba(255, 255, 255, 0.5);\n    border-radius: 50%;\n}\n\n#app .enhanced-color-value {\n    font-size: 0.8rem;\n    font-variant-numeric: tabular-nums;\n    color: var(--dx-text-2);\n}\n\n/* =====================================================================\n   19. STREAM PLUGINS compatibility (Stream Keyword Filter, Stream Finder,\n   FilterStreams, Stream Quality Picker…). Anything a plugin inserts next to\n   the streams/episodes panel is stacked on top of it as one column.\n   ===================================================================== */\n\n#app [class*=\"metadetails-content\"]:has(> :not([class*=\"meta-preview\"]):not([class*=\"spacing\"]):not([class*=\"streams-list\"]):not([class*=\"videos-list\"])) {\n    display: grid !important;\n    grid-template-columns: minmax(0, 1fr) clamp(28rem, 31vw, 42rem);\n    grid-template-rows: auto auto auto minmax(0, 1fr);\n    column-gap: 1.5rem;\n    padding-right: var(--dx-gutter) !important;\n}\n\n#app [class*=\"metadetails-content\"]:has(> :not([class*=\"meta-preview\"]):not([class*=\"spacing\"]):not([class*=\"streams-list\"]):not([class*=\"videos-list\"])) > [class*=\"meta-preview\"] {\n    grid-column: 1;\n    grid-row: 1 / -1;\n    min-height: 0;\n}\n\n#app [class*=\"metadetails-content\"]:has(> :not([class*=\"meta-preview\"]):not([class*=\"spacing\"]):not([class*=\"streams-list\"]):not([class*=\"videos-list\"])) > [class*=\"spacing\"] {\n    display: none !important;\n}\n\n#app [class*=\"metadetails-content\"] > :not([class*=\"meta-preview\"]):not([class*=\"spacing\"]):not([class*=\"streams-list\"]):not([class*=\"videos-list\"]) {\n    grid-column: 2;\n    width: auto !important;\n    max-width: none !important;\n    margin: 0 !important;\n    padding: 0.85rem 1rem !important;\n    background: rgba(19, 19, 23, 0.86) !important;\n    border: 1px solid var(--dx-line);\n    border-bottom: 0;\n    backdrop-filter: blur(24px) saturate(140%);\n    z-index: 2;\n}\n\n#app [class*=\"metadetails-content\"] > :not([class*=\"meta-preview\"]):not([class*=\"spacing\"]):not([class*=\"streams-list\"]):not([class*=\"videos-list\"]):first-of-type,\n#app [class*=\"metadetails-content\"] > [class*=\"spacing\"] + :not([class*=\"streams-list\"]):not([class*=\"videos-list\"]) {\n    margin-top: 0.75rem !important;\n    border-radius: var(--dx-radius-l) var(--dx-radius-l) 0 0;\n}\n\n#app [class*=\"metadetails-content\"]:has(> :not([class*=\"meta-preview\"]):not([class*=\"spacing\"]):not([class*=\"streams-list\"]):not([class*=\"videos-list\"])) > [class*=\"streams-list\"],\n#app [class*=\"metadetails-content\"]:has(> :not([class*=\"meta-preview\"]):not([class*=\"spacing\"]):not([class*=\"streams-list\"]):not([class*=\"videos-list\"])) > [class*=\"videos-list\"] {\n    grid-column: 2;\n    grid-row: 4;\n    width: auto !important;\n    flex: none !important;\n    min-height: 0;\n    margin: 0 0 1.5rem 0 !important;\n    border-top-left-radius: 0 !important;\n    border-top-right-radius: 0 !important;\n    animation: none;\n}\n\n/* Chips / inputs that stream plugins add: match dx.bi */\n#app [class*=\"metadetails-content\"] [class*=\"chip\"]:not([class*=\"chips\"]) {\n    border-radius: 999px;\n}\n\n/* AniSkip shows its buttons inside Stremio's \"up next\" popup */\n#app [id^=\"skip-\"][id$=\"-button\"] {\n    border-radius: var(--dx-radius) !important;\n    background: #fff !important;\n}\n\n#app [id^=\"skip-\"][id$=\"-button\"] * {\n    color: #000 !important;\n}\n\n/* =====================================================================\n   19b. CLEAN STREAM LIST (plugin): one Netflix-style row per stream\n   ===================================================================== */\n\n#app [class*=\"streams-list-container\"] [class*=\"streams-container\"] > [data-dxv] {\n    position: relative;\n    margin: 0;\n    padding: 0.9rem 1.1rem !important;\n    display: flex !important;\n    align-items: center;\n    flex: none !important;\n    height: auto !important;\n    min-height: 5.5rem;\n    border-radius: 0;\n    border-bottom: 1px solid var(--dx-line);\n    --dxv-tile: rgba(255, 255, 255, 0.09);\n}\n\n#app [class*=\"streams-list-container\"] [class*=\"streams-container\"] > [data-dxv]:hover,\n#app [class*=\"streams-list-container\"] [class*=\"streams-container\"] > [data-dxv]:focus-visible {\n    background: rgba(255, 255, 255, 0.08);\n    transform: none;\n    --dxv-tile: var(--dx-accent);\n}\n\n/* Not drawn until dx.bi's row is ready, and loading rows match the finished ones */\nhtml[data-dx-rows] [class*=\"streams-container\"] > [class*=\"stream-container\"]:not([data-dxv]) {\n    visibility: hidden;\n}\n\nhtml[data-dx-rows] [class*=\"streams-list-container\"] [class*=\"stream-placeholder-container\"] {\n    min-height: 5.5rem;\n    margin: 0;\n    border-radius: 0;\n    border-bottom: 1px solid var(--dx-line);\n    background: none;\n}\n\nhtml[data-dx-rows] [class*=\"streams-list-container\"] [class*=\"stream-placeholder-container\"] > * {\n    visibility: hidden;\n}\n\n/* A title can have 500 streams but only a handful are on screen: off-screen rows skip style and\n   layout until they scroll into view (this cut the title page's longest freeze by most of a second).\n   A hovered or focused row renders fully, so its menu is never clipped. */\n[data-dxv] {\n    content-visibility: auto;\n    contain-intrinsic-size: auto 96px;\n}\n\n[data-dxv]:hover,\n[data-dxv]:focus-within {\n    content-visibility: visible;\n}\n\n[data-dxv] > :not(.dxv-row):not([class*=\"menu-container\"]):not(.dxd-stream) {\n    position: absolute !important;\n    width: 1px !important;\n    height: 1px !important;\n    overflow: hidden !important;\n    opacity: 0 !important;\n    pointer-events: none !important;\n}\n\n.dxv-row {\n    display: flex;\n    align-items: center;\n    gap: 1rem;\n    width: 100%;\n    min-width: 0;\n    pointer-events: none;\n}\n\n.dxv-q {\n    flex: none;\n    display: flex;\n    flex-direction: column;\n    align-items: center;\n    justify-content: center;\n    gap: 0.2rem;\n    width: 6.25rem;\n    height: 3.55rem;\n    border-radius: var(--dx-radius-s);\n    background: var(--dxv-tile);\n    transition: background-color 0.18s;\n}\n\n.dxv-q b {\n    font: 800 1.15rem/1 Inter, system-ui, sans-serif !important;\n    color: #fff;\n}\n\n.dxv-q i {\n    font: 600 0.66rem/1 Inter, system-ui, sans-serif !important;\n    color: rgba(255, 255, 255, 0.82);\n    white-space: nowrap;\n}\n\n.dxv-main {\n    flex: 1 1 0;\n    display: flex;\n    flex-direction: column;\n    gap: 0.22rem;\n    min-width: 0;\n}\n\n.dxv-main strong {\n    font: 700 1rem/1.25 Inter, system-ui, sans-serif !important;\n    color: var(--dx-text);\n}\n\n.dxv-top {\n    display: flex;\n    align-items: baseline;\n    justify-content: space-between;\n    gap: 0.75rem;\n    min-width: 0;\n}\n\n/* Seeds, provider and size are never cut off: they wrap instead */\n.dxv-main small {\n    font: 500 0.82rem/1.3 Inter, system-ui, sans-serif !important;\n    color: var(--dx-text-2);\n    overflow-wrap: anywhere;\n}\n\n.dxv-main u {\n    font: 400 0.72rem/1.3 Inter, system-ui, sans-serif !important;\n    color: var(--dx-text-3);\n    text-decoration: none;\n    overflow: hidden;\n    text-overflow: ellipsis;\n    white-space: nowrap;\n}\n\n.dxv-best {\n    display: none;\n    font: 800 0.68rem/1 Inter, system-ui, sans-serif !important;\n    letter-spacing: 0.04em;\n    text-transform: uppercase;\n    color: var(--dx-accent);\n}\n\n[data-dx-best] .dxv-best {\n    display: block;\n}\n\n.dxv-state {\n    flex: none;\n    font: 600 0.74rem/1 Inter, system-ui, sans-serif !important;\n    color: var(--dx-text-3);\n    white-space: nowrap;\n}\n\n.dxv-state.is-ready {\n    color: #46d369;\n}\n\n.dxq-play:not([data-dx-native]) {\n    display: inline-flex;\n    align-items: center;\n    gap: 0.5rem;\n    height: 3rem;\n    margin: 0 0.75rem 1rem 0;\n    padding: 0 1.75rem 0 1.25rem;\n    border: 0;\n    border-radius: var(--dx-radius);\n    background: #fff;\n    color: #000;\n    cursor: pointer;\n    transition: background-color 0.15s;\n}\n\n.dxq-play:not([data-dx-native]):hover,\n.dxq-play:not([data-dx-native]):focus-visible {\n    background: rgba(255, 255, 255, 0.78);\n}\n\n.dxq-play:not([data-dx-native]) svg {\n    width: 1.4rem;\n    height: 1.4rem;\n}\n\n.dxq-play:not([data-dx-native]) span {\n    font: 700 1rem/1 Inter, system-ui, sans-serif !important;\n}\n\n.dxq-status {\n    flex: none;\n    display: flex;\n    align-items: center;\n    justify-content: space-between;\n    gap: 1rem;\n    padding: 0.8rem 1.1rem;\n    border-bottom: 1px solid var(--dx-line);\n    font: 600 0.9rem/1.2 Inter, system-ui, sans-serif;\n    color: var(--dx-text);\n}\n\n.dxq-status button,\n.dxq-pill button {\n    border: 0;\n    background: none;\n    color: var(--dx-text-2);\n    font: 700 0.85rem/1 Inter, system-ui, sans-serif;\n    cursor: pointer;\n}\n\n.dxq-pill {\n    position: absolute;\n    left: 2rem;\n    top: 5rem;\n    z-index: 30;\n    display: flex;\n    align-items: center;\n    gap: 1rem;\n    padding: 0.7rem 1rem;\n    border-radius: var(--dx-radius);\n    background: rgba(0, 0, 0, 0.72);\n    color: #fff;\n    font: 600 0.9rem/1 Inter, system-ui, sans-serif;\n}\n\n.dxq-pill button {\n    color: #fff;\n    text-decoration: underline;\n}\n\n/* =====================================================================\n   20. STREAM SORT & FILTER BAR (plugin)\n   ===================================================================== */\n\n/* Sorting uses CSS order, so the list must be a flex column */\n#app [class*=\"streams-container\"].dx-sortable {\n    display: flex !important;\n    flex-direction: column;\n}\n\n/* Stremio's Install addons button stays after every stream, however they're sorted */\n#app [class*=\"streams-container\"].dx-sortable > :not([class*=\"stream-container\"]) {\n    order: 99999;\n}\n\n#app [class*=\"streams-container\"].dx-sortable > [data-dx-hide] {\n    display: none !important;\n}\n\n/* Streams that work: ✓ played on this device before, ✗ didn't (and dimmed, at the end of the list) */\n#app [data-dx-health]::after {\n    content: \"✓\";\n    flex: none;\n    align-self: center;\n    margin-left: 0.4rem;\n    font: 700 1rem Inter, system-ui, sans-serif;\n    color: #46d369;\n}\n\n#app [data-dx-health=\"fail\"]::after {\n    content: \"✗\";\n    color: #ff6b6b;\n}\n\n#app [data-dx-health=\"fail\"] {\n    opacity: 0.6;\n}\n\n/* Stremio's title page from November 2026: streams sit in addon groups inside a panel. The same\n   clean rows, and while sorted the groups run as one list (their headings hidden) */\n#app section[class*=\"streams-\"] [class*=\"group-\"] > [data-dxv] {\n    position: relative;\n    margin: 0;\n    padding: 0.9rem 1.1rem !important;\n    display: flex !important;\n    align-items: center;\n    height: auto !important;\n    min-height: 5.5rem;\n    border-radius: 0;\n    border-bottom: 1px solid var(--dx-line);\n    background: none;\n    --dxv-tile: rgba(255, 255, 255, 0.09);\n}\n\n#app section[class*=\"streams-\"] [class*=\"group-\"] > [data-dxv]:hover,\n#app section[class*=\"streams-\"] [class*=\"group-\"] > [data-dxv]:focus-visible {\n    background: rgba(255, 255, 255, 0.08);\n    transform: none;\n    --dxv-tile: var(--dx-accent);\n}\n\nhtml[data-dx-rows] section[class*=\"streams-\"] [class*=\"group-\"] > a[class*=\"stream-\"]:not([data-dxv]) {\n    visibility: hidden;\n}\n\n#app [class*=\"groups-\"].dx-sortable {\n    display: flex !important;\n    flex-direction: column;\n}\n\n#app [class*=\"groups-\"].dx-sortable > [class*=\"group-\"] {\n    display: contents;\n}\n\n#app [class*=\"groups-\"].dx-sortable.dx-sorted [class*=\"group-label\"] {\n    display: none;\n}\n\n#app [class*=\"groups-\"].dx-sortable > :not([class*=\"group-\"]) {\n    order: 99999;\n}\n\n#app [class*=\"groups-\"].dx-sortable [data-dx-hide] {\n    display: none !important;\n}\n\n/* the new panel's addon tabs and episode rows in dx.bi's accent */\n#app section[class*=\"panel-\"] [role=\"tab\"][class*=\"selected-\"] [class*=\"label-\"],\n#app section[class*=\"panel-\"] [role=\"tab\"][class*=\"selected-\"] [class*=\"count-\"] {\n    color: #fff;\n}\n\n#app section[class*=\"panel-\"] [role=\"tablist\"] [class*=\"indicator-\"] {\n    background: var(--dx-accent) !important;\n}\n\n.dx-tv #app section[class*=\"streams-\"] [class*=\"group-\"] > [data-dxv] {\n    content-visibility: auto;\n    contain-intrinsic-size: auto 5.5rem;\n}\n\n.dx-streambar {\n    flex: none;\n    padding: 0.85rem 0.85rem 0.75rem;\n    border-bottom: 1px solid var(--dx-line);\n    overflow: visible !important;\n}\n\n.dx-streambar[hidden] {\n    display: none;\n}\n\n.dx-sb-row {\n    display: flex;\n    flex-wrap: wrap;\n    align-items: center;\n    gap: 0.4rem;\n    overflow: visible !important;\n}\n\n.dx-sb-btn {\n    display: inline-flex;\n    align-items: center;\n    gap: 0.35rem;\n    height: 2rem;\n    padding: 0.12em 0.7rem 0 0.8rem;\n    border-radius: 999px;\n    background: rgba(255, 255, 255, 0.07);\n    border: 1px solid var(--dx-line);\n    color: var(--dx-text-2);\n    font-size: 0.82rem;\n    font-weight: 600;\n    line-height: 1;\n    white-space: nowrap;\n    cursor: pointer;\n    transition: background-color 0.15s, color 0.15s, border-color 0.15s;\n}\n\n.dx-sb-btn:hover,\n.dx-sb-btn:focus-visible {\n    background: rgba(255, 255, 255, 0.12);\n    color: #fff;\n}\n\n.dx-sb-btn svg {\n    width: 0.85rem;\n    height: 0.85rem;\n    flex: none;\n    margin-top: -0.12em;\n    transition: transform 0.2s var(--dx-ease-out);\n}\n\n.dx-sb-btn.is-open svg:last-child {\n    transform: rotate(180deg);\n}\n\n.dx-sb-btn.is-on {\n    background: #fff;\n    border-color: #fff;\n    color: #000;\n}\n\n.dx-sb-sort {\n    padding-left: 0.7rem;\n    color: #fff;\n}\n\n.dx-sb-sort svg:first-child {\n    width: 0.95rem;\n    height: 0.95rem;\n}\n\n.dx-sb-toggle {\n    padding-right: 0.8rem;\n}\n\n.dx-sb-div {\n    width: 1px;\n    height: 1.2rem;\n    margin: 0 0.15rem;\n    background: var(--dx-line-strong);\n}\n\n.dx-sb-count {\n    margin-left: auto;\n    padding-left: 0.5rem;\n    font-size: 0.78rem;\n    font-weight: 600;\n    font-variant-numeric: tabular-nums;\n    color: var(--dx-text-3);\n    white-space: nowrap;\n}\n\n.dx-sb-reset {\n    padding: 0.2rem 0.1rem;\n    background: none;\n    border: 0;\n    color: var(--dx-text-2);\n    font-size: 0.78rem;\n    font-weight: 700;\n    cursor: pointer;\n    text-decoration: underline;\n    text-underline-offset: 3px;\n}\n\n.dx-sb-reset:hover,\n.dx-sb-reset:focus-visible {\n    color: #fff;\n}\n\n/* The open menu unfolds in place (no clipping inside the panel) */\n.dx-sb-menu {\n    display: flex;\n    flex-wrap: wrap;\n    gap: 0.35rem;\n    margin-top: 0.65rem;\n    padding: 0.6rem;\n    border-radius: var(--dx-radius);\n    background: rgba(255, 255, 255, 0.04);\n    border: 1px solid var(--dx-line);\n    animation: dx-fade 0.18s ease both;\n}\n\n.dx-sb-opt {\n    display: inline-flex;\n    align-items: center;\n    gap: 0.4rem;\n    height: 2rem;\n    padding: 0.12em 0.75rem 0 0.55rem;\n    border-radius: var(--dx-radius-s);\n    background: transparent;\n    border: 1px solid transparent;\n    color: var(--dx-text-2);\n    font-size: 0.84rem;\n    font-weight: 500;\n    line-height: 1;\n    cursor: pointer;\n    transition: background-color 0.15s, color 0.15s;\n}\n\n.dx-sb-opt:hover,\n.dx-sb-opt:focus-visible {\n    background: rgba(255, 255, 255, 0.08);\n    color: #fff;\n}\n\n.dx-sb-opt.is-on {\n    background: rgba(255, 255, 255, 0.12);\n    border-color: rgba(255, 255, 255, 0.25);\n    color: #fff;\n    font-weight: 700;\n}\n\n/* the newer title page sets its own size on spans in its panel: keep the menu's */\n.dx-sb-menu .dx-sb-label,\n.dx-sb-menu .dx-sb-n {\n    font-size: inherit !important;\n}\n\n.dx-sb-menu .dx-sb-n {\n    font-size: 0.72rem !important;\n}\n\n.dx-sb-check {\n    display: inline-flex;\n    width: 0.95rem;\n    height: 0.95rem;\n    flex: none;\n    border-radius: 3px;\n    box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.35);\n    margin-top: -0.12em;\n}\n\n.dx-sb-opt.is-on .dx-sb-check {\n    background: var(--dx-accent);\n    box-shadow: none;\n    color: #fff;\n}\n\n.dx-sb-check svg {\n    width: 100%;\n    height: 100%;\n    padding: 1px;\n}\n\n.dx-sb-n {\n    font-size: 0.72rem;\n    font-weight: 700;\n    font-variant-numeric: tabular-nums;\n    color: var(--dx-text-3);\n}\n\n.dx-stream-empty {\n    display: flex;\n    flex-direction: column;\n    align-items: center;\n    gap: 0.75rem;\n    padding: 2.5rem 1rem;\n    color: var(--dx-text-2);\n    font-size: 0.95rem;\n    text-align: center;\n}\n\n.dx-stream-empty button {\n    height: 2.2rem;\n    padding: 0 1rem;\n    border-radius: var(--dx-radius);\n    background: #fff;\n    color: #000;\n    font-weight: 700;\n    cursor: pointer;\n}\n\n/* =====================================================================\n   21. SEEK BAR PREVIEW + NEXT EPISODE (plugin)\n   ===================================================================== */\n\n.dx-scrub {\n    position: absolute;\n    inset: 0;\n    z-index: 2;\n    pointer-events: none;\n    overflow: visible !important;\n}\n\n/* lighter fill from the playhead to the cursor */\n.dx-scrub-fill {\n    position: absolute;\n    top: 50%;\n    height: var(--track-size, 4px);\n    transform: translateY(-50%);\n    border-radius: 999px;\n    background: rgba(255, 255, 255, 0.35);\n    opacity: 0;\n    transition: opacity 0.15s;\n}\n\n.dx-scrub.is-on .dx-scrub-fill {\n    opacity: 1;\n}\n\n.dx-scrub-tip {\n    position: absolute;\n    bottom: calc(100% + 1.1rem);\n    display: flex;\n    flex-direction: column;\n    align-items: center;\n    gap: 0.45rem;\n    transform: translateX(-50%) translateY(6px);\n    opacity: 0;\n    transition: opacity 0.15s ease, transform 0.15s ease;\n}\n\n.dx-scrub.is-on .dx-scrub-tip {\n    opacity: 1;\n    transform: translateX(-50%);\n}\n\n.dx-scrub-frame {\n    display: none;\n    width: 16rem;\n    border: 2px solid rgba(255, 255, 255, 0.9);\n    border-radius: 6px;\n    background: #000;\n    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.7);\n    overflow: hidden !important;\n}\n\n.dx-scrub.has-frame .dx-scrub-frame,\n.dx-scrub.is-loading .dx-scrub-frame {\n    display: block;\n}\n\n/* loading: a 16:9 dark box with a soft moving sheen until the frame arrives */\n.dx-scrub.is-loading:not(.has-frame) .dx-scrub-frame {\n    position: relative;\n    aspect-ratio: 16 / 9;\n    background: #141414;\n}\n\n.dx-scrub.is-loading:not(.has-frame) .dx-scrub-frame canvas {\n    visibility: hidden;\n}\n\n.dx-scrub.is-loading:not(.has-frame) .dx-scrub-frame::after {\n    content: \"\";\n    position: absolute;\n    inset: 0;\n    background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.08) 50%, transparent 70%);\n    animation: dx-scrub-sheen 1.1s linear infinite;\n}\n\n@keyframes dx-scrub-sheen {\n    from { transform: translateX(-100%); }\n    to { transform: translateX(100%); }\n}\n\n.dx-scrub-frame canvas {\n    display: block;\n    width: 100%;\n    height: auto;\n}\n\n.dx-scrub-time {\n    padding: 0.3rem 0.6rem;\n    border-radius: 4px;\n    background: rgba(0, 0, 0, 0.75);\n    font-size: 0.95rem;\n    font-weight: 700;\n    font-variant-numeric: tabular-nums;\n    color: #fff;\n    white-space: nowrap;\n}\n\n/* Next Episode sits at the start of the right-hand group, like Netflix */\n#app [class*=\"player-container\"] [class*=\"control-bar-buttons-container\"] > [class*=\"spacing\"] {\n    order: 3;\n}\n\n#app [class*=\"player-container\"] [class*=\"control-bar-buttons-container\"] > .dx-next,\n#app [class*=\"player-container\"] [class*=\"control-bar-buttons-container\"] > .dx-pip,\n#app [class*=\"player-container\"] [class*=\"control-bar-buttons-container\"] > .dx-external {\n    order: 4;\n}\n\n#app [class*=\"player-container\"] [class*=\"control-bar-buttons-container\"] > [class*=\"control-bar-buttons-menu-container\"],\n#app [class*=\"player-container\"] [class*=\"control-bar-buttons-container\"] > [class*=\"control-bar-buttons-menu-button\"] {\n    order: 5;\n}\n\n/* Let the preview card rise above the bar (Stremio clips overflow on these) */\n#app [class*=\"player-container\"] [class*=\"control-bar-layer\"],\n#app [class*=\"player-container\"] [class*=\"control-bar-container\"],\n#app [class*=\"player-container\"] [class*=\"seek-bar-container\"],\n#app [class*=\"player-container\"] [class*=\"seek-bar-container\"] [class*=\"slider-wrapper\"],\n#app [class*=\"player-container\"] [class*=\"seek-bar-container\"] [class*=\"slider-container\"] {\n    overflow: visible !important;\n}\n\n/* dx.bi's card already shows the time — hide Stremio's small tooltip while it's there */\nbody[data-dx-route=\"player\"] > [class*=\"seek-tooltip\"] {\n    display: none !important;\n}\n\n/* =====================================================================\n   22. PICTURE ENHANCEMENT (plugin): upscaled canvas over the video\n   ===================================================================== */\n\n.dx-enhance {\n    position: absolute;\n    z-index: 0;\n    pointer-events: none;\n    image-rendering: auto;\n}\n\n/* The video's own subtitle lines would sit under the canvas — dx.bi redraws them on top */\n#app [class*=\"player-container\"] video[data-dx-enhanced]::cue {\n    visibility: hidden !important;\n}\n\n.dx-enhance-subs {\n    position: absolute;\n    z-index: 2;\n    display: flex;\n    flex-direction: column;\n    align-items: center;\n    gap: 0.15em;\n    pointer-events: none;\n    text-align: center;\n}\n\n.dx-enhance-cue {\n    display: inline-block;\n    max-width: 90%;\n    padding: 0.05em 0.35em;\n    line-height: 1.3;\n    white-space: pre-line;\n}\n\n.dx-enh-btn.is-on svg {\n    color: var(--dx-accent) !important;\n    filter: drop-shadow(0 0 6px color-mix(in srgb, var(--dx-accent) 60%, transparent));\n}\n\n.dx-player-toast {\n    position: absolute;\n    z-index: 6;\n    top: 6rem;\n    left: 50%;\n    padding: 0.6rem 1.1rem;\n    border-radius: 999px;\n    background: rgba(20, 20, 20, 0.85);\n    color: #fff;\n    font-size: 0.95rem;\n    font-weight: 600;\n    pointer-events: none;\n    opacity: 0;\n    transform: translate(-50%, -6px);\n    transition: opacity 0.2s ease, transform 0.2s ease;\n}\n\n.dx-player-toast.is-on {\n    opacity: 1;\n    transform: translate(-50%, 0);\n}\n\n/* =====================================================================\n   WINDOWS AND TV: no blurred glass behind scrolling panels\n   ===================================================================== */\n\n/* Chromium on Windows can leave stale copies of a scrolled panel on screen when it has a blurred\n   (backdrop-filter) background: the streams list then looks like rows drawn over each other.\n   Solid backgrounds instead (Hank's plugin adds .dx-win on Windows). TVs (.dx-tv, Hank TV) get the\n   same, since their graphics are far weaker than a computer's. */\n/* (keep this rule whole: in 2.24 another rule was dropped into the middle of its selector list, and\n   Windows and TVs got their blurs back, 39 TV badges each became a GPU layer of its own) */\n.dx-win #app *,\n.dx-win body > *,\n.dx-tv #app *,\n.dx-tv body > * {\n    backdrop-filter: none !important;\n}\n\n/* No big soft shadows on a TV: each is a blur painted again whenever what it surrounds changes, the\n   selected poster's at every press of the remote. A fine line instead (from Nathflix, by Lavagnou) */\nhtml.dx-tv {\n    --dx-shadow-1: 0 0 0 1px rgba(255, 255, 255, 0.06);\n    --dx-shadow-2: 0 0 0 1px rgba(255, 255, 255, 0.08);\n}\n\n.dx-tv body #app [class*=\"main-nav-bars-container\"] > nav[class*=\"horizontal-nav-bar\"][data-dx-scrolled] {\n    box-shadow: 0 1px 0 var(--dx-line);\n}\n\n.dx-tv .dx-btn:focus-visible,\n.dx-tv #app [class*=\"meta-item-container\"] [class*=\"dismiss-icon-layer\"] {\n    box-shadow: none;\n}\n\n.dx-tv .dx-hero-title,\n.dx-tv .dx-hero-desc {\n    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);\n}\n\n.dx-win #app [class*=\"metadetails-content\"] [class*=\"streams-list-container\"],\n.dx-tv #app [class*=\"metadetails-content\"] [class*=\"streams-list-container\"] {\n    background: rgb(19, 19, 23) !important;\n}\n\n.dx-win #app [class*=\"menu-container\"]:not([class*=\"buttons-menu-container\"]),\n.dx-win .context-menu-portal [class*=\"menu-container\"],\n.dx-tv #app [class*=\"menu-container\"]:not([class*=\"buttons-menu-container\"]) {\n    background: rgb(22, 22, 27) !important;\n}\n\n/* THE DX.BI APP: the top bar's fullscreen button repeats the window's own buttons (F11 still\n   toggles full screen, and the player keeps its fullscreen button) */\n.dx-app #app [class*=\"horizontal-nav-bar\"] [title*=\"ullscreen\"] {\n    display: none !important;\n}\n\n/* TV: what the remote is on must be plain to see from the sofa. A white ring on everything but\n   titles (they lift and open their card). See All always shows: it's at the end of each row. */\n.dx-tv #app :is(a, button, input, [tabindex]):not([class*=\"meta-item-link\"]):focus-visible {\n    outline: 3px solid var(--dx-focus, #fff) !important;\n    outline-offset: 3px;\n    /* the ring follows each control's own shape (pills stay pills) and shows at once: the controls'\n       own transitions faded it in, and a forced corner radius squared off the pills */\n    transition: none !important;\n    /* above its neighbours, so none of them paints over the ring (z-index needs no position here:\n       the controls are flex items) */\n    z-index: 2;\n}\n\n/* A dark band between the ring and the control: the white ring stays plain to see on white\n   buttons and on bright artwork */\n.dx-tv #app :is(a, button, input, [tabindex]):not([class*=\"meta-item-link\"]):focus-visible {\n    box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.85) !important;\n}\n\n/* Where a box around it would cut the ring off (the plugin's ringRoom marks those), the ring is\n   drawn just inside the control, with the dark band inside it */\n.dx-tv #app [data-dx-ring-in]:focus-visible {\n    outline-offset: -3px !important;\n    box-shadow: inset 0 0 0 6px rgba(0, 0, 0, 0.7) !important;\n}\n\n/* controls drawn square get softened corners, so their ring isn't boxy */\n.dx-tv #app :is([class*=\"nav-tab-button\"], [class*=\"horizontal-nav-bar\"] [class*=\"button-container\"], [class*=\"horizontal-nav-bar\"] [class*=\"submit-button-container\"], [class*=\"label-container\"]):focus-visible {\n    border-radius: var(--dx-radius-s);\n}\n\n/* the sort chips sit in a scroll box, which cut their ring off: room for it inside the box */\n.dx-tv #app [class*=\"selectable-inputs-container\"] [class*=\"horizontal-scroll\"] {\n    padding: 7px !important;\n    margin: -7px !important;\n}\n\n/* the billboard clips its text and buttons to its box: the ring may reach a little past it */\n.dx-tv .dx-hero-content,\n.dx-tv .dx-hero-actions {\n    overflow: clip !important;\n    overflow-clip-margin: 8px;\n}\n\n.dx-tv #app .dxl-tools {\n    padding-top: 7px !important;\n    margin-top: -7px !important;\n}\n\n.dx-tv #app [class*=\"meta-row\"] [class*=\"see-all-container\"] {\n    --dx-row-hot: 1;\n}\n\n/* TV titles: the selection moves at once, with a ring in the highlight colour. Lifts and zooms\n   that faded in and out left the last title looking selected for a moment on slower sticks. */\n.dx-tv #app [class*=\"meta-item-container\"],\n.dx-tv #app [class*=\"meta-item-container\"] [class*=\"poster-container\"],\n.dx-tv #app [class*=\"meta-item-container\"] [class*=\"poster-container\"]::after,\n.dx-tv #app [class*=\"meta-item-container\"] [class*=\"poster-image-layer\"] {\n    transition: none !important;\n}\n\n.dx-tv #app [class*=\"meta-item-container\"] [class*=\"poster-image-layer\"] {\n    transform: none !important;\n}\n\n/* the ring in the highlight colour with a dark band inside it, so it still shows on white or very\n   bright artwork */\n.dx-tv #app [class*=\"meta-item-container\"]:focus-within [class*=\"poster-container\"]::after,\n.dx-tv body #app [class*=\"discover-content\"] [class*=\"meta-item-container\"].selected:focus-within:not(.hovered):not(.active) [class*=\"poster-container\"]::after {\n    box-shadow: inset 0 0 0 3px var(--dx-focus, #fff), inset 0 0 0 6px rgba(0, 0, 0, 0.8);\n}\n\n/* TV title page: the genre and cast names, the IMDb score and the like / library buttons sit in\n   boxes that clip what spills out, which cut their rings off. Those boxes still clip, a ring's\n   width further out; the round buttons get a round ring just inside their own space. */\n.dx-tv #app [class*=\"metadetails-container\"] :is([class*=\"links-container\"], [class*=\"runtime-release-info-container\"]),\n.dx-tv #app [class*=\"meta-row\"] [class*=\"header-container\"],\n.dx-tv #app [class*=\"user-info-content\"],\n.dx-tv #app [class*=\"user-info-content\"] [class*=\"email-logout-container\"],\n.dx-tv #app [class*=\"user-info-content\"] [class*=\"buttons-container\"],\n.dx-tv #app [class*=\"session-actions\"] {\n    overflow: clip !important;\n    overflow-clip-margin: 8px;\n}\n\n.dx-tv #app [class*=\"metadetails-container\"] [class*=\"meta-info-container\"] {\n    padding-left: 8px !important;\n    margin-left: -8px !important;\n}\n\n.dx-tv #app [class*=\"metadetails-container\"] [class*=\"action-buttons-container\"] [class*=\"group-container\"] {\n    overflow: visible !important;\n}\n\n.dx-tv #app [class*=\"metadetails-container\"] [class*=\"group-container\"] > [class*=\"icon-container\"]:focus-visible {\n    border-radius: 50% !important;\n    outline-offset: -5px !important;\n    box-shadow: inset 0 0 0 8px rgba(0, 0, 0, 0.55) !important;\n}\n\n.dx-tv #app [class*=\"streams-list-container\"] [class*=\"streams-container\"] {\n    padding-top: 7px !important;\n}\n\n/* TV: the row the remote moves into settles just under the top bar (60px), heading and all (the\n   plugin's keyNav scrolls the row to its start) */\n.dx-tv #app :is([class*=\"board-row\"], [class*=\"search-row\"], [class*=\"meta-row-container\"]),\n.dx-tv .dxe-airing {\n    scroll-margin-top: 72px;\n}\n\n/* TV: a stick's graphics chip redraws whatever moves or is blurred, every frame, and the remote\n   waits behind it. The billboard's slow zoom, the rows' faded edges (each row drawn twice) and the\n   blurred Continue Watching backdrops are left out. */\n.dx-tv .dx-hero-backdrop {\n    animation: none !important;\n}\n\n/* TV: only the billboard picture on show (and one fading out) is kept on the graphics chip: each of\n   the others was a full-screen layer held in memory. The top bar turns solid at once, as its fade\n   was redrawn in full on every frame of the jump down into the rows. */\n.dx-tv .dx-hero-backdrop {\n    will-change: auto;\n}\n\n.dx-tv #app nav[class*=\"horizontal-nav-bar\"] {\n    transition: none !important;\n}\n\n/* TV: Home rows well out of view aren't drawn at all until you get near them. Every frame that\n   changed anything reworked all twenty-odd rows, which held the jump from row to row back. */\n.dx-tv #app [class*=\"board-content-\"]:not([class*=\"board-content-container\"]) > [class*=\"board-row\"] {\n    content-visibility: auto;\n    contain-intrinsic-size: auto 380px;\n}\n\n/* TV: the stream list. Stremio's own text in each row stays in the page under dx.bi's row (the\n   plugin reads it), but squeezed into a 1px box its long file names wrapped a letter to a line:\n   thousands of lines laid out again whenever the list changed, the freeze while streams arrive.\n   On a TV it isn't laid out at all, and rows out of view aren't drawn until they're near. */\n.dx-tv [data-dxv] > :not(.dxv-row):not([class*=\"menu-container\"]):not(.dxd-stream) {\n    display: none !important;\n}\n\n.dx-tv #app [class*=\"streams-list-container\"] [class*=\"streams-container\"] > [data-dxv] {\n    content-visibility: auto;\n    contain-intrinsic-size: auto 5.5rem;\n}\n\n.dx-tv #app [class*=\"meta-row\"] > [class*=\"meta-items-container\"] {\n    -webkit-mask-image: none !important;\n    mask-image: none !important;\n}\n\n/* TV: a title's lift (a 3D move) and the rows' rise kept every poster and row on a layer of its\n   own, well over 200 on Home, all reworked with each press: flat cards and rows instead (the\n   selected title keeps its ring) */\n.dx-tv #app .animation-fade-in {\n    animation: none !important;\n}\n\n.dx-tv #app [class*=\"meta-item-container\"] [class*=\"poster-container\"] {\n    transform: none !important;\n    scale: none !important;\n}\n\n/* TV: badges appear as they are, rather than fading in together (a row's worth at a time) */\n.dx-tv .dx-badge {\n    animation: none;\n}\n\n.dx-tv .dx-wide-blur {\n    filter: brightness(0.45);\n}\n\n/* TV: the page jumps instead of gliding, so the selection never waits off screen for a slow scroll\n   (rows still glide sideways: the plugin asks for that itself) */\n.dx-tv #app * {\n    scroll-behavior: auto !important;\n}\n\n/* TV: the hover card's glow and soft shadow are big blurred layers redrawn as it opens */\n.dx-tv .dx-preview-aura,\n.dx-tv .dx-preview::before {\n    display: none;\n}\n\n/* TV: the card fades and grows in place rather than unfolding from the poster's outline (a moving\n   clip the stick redrew in full on every frame), and its artwork holds still */\n.dx-tv .dx-preview {\n    scale: 0.94;\n    transition: scale 0.18s ease, opacity 0.18s ease, visibility 0s linear 0.18s;\n}\n\n.dx-tv .dx-preview.is-open {\n    scale: 1;\n    transition: scale 0.18s ease, opacity 0.18s ease, visibility 0s;\n}\n\n.dx-tv .dx-preview-inner {\n    clip-path: none !important;\n    transition: none;\n    will-change: auto;\n}\n\n.dx-tv .dx-preview-ghost {\n    display: none;\n}\n\n.dx-tv .dx-preview.is-open .dx-preview-media::before {\n    animation: none;\n}\n\n/* Kids profiles and hidden titles (plugin): titles that mustn't show, and rows left with none, are\n   out; titles still being checked keep their place but stay unseen. A kids profile has no Addons or\n   Settings tabs (the parental PIN opens them). */\n#app [data-dx-off] {\n    display: none !important;\n}\n\n#app [data-dx-pending] {\n    visibility: hidden !important;\n}\n\nbody[data-dx-kids] #app [class*=\"horizontal-nav-bar\"] a[href=\"#/addons\"],\nbody[data-dx-kids] #app [class*=\"horizontal-nav-bar\"] a[href=\"#/settings\"],\nbody[data-dx-kids] #app [class*=\"vertical-nav-bar\"] a[href=\"#/addons\"],\nbody[data-dx-kids] #app [class*=\"vertical-nav-bar\"] a[href=\"#/settings\"] {\n    display: none !important;\n}\n\n/* Phones held upright: laid out at the phone's own width, with the tabs in a bar under the thumb */\n.dx-upright #app [class*=\"main-nav-bars-container\"] > nav[class*=\"vertical-nav-bar\"],\n.dx-upright #app nav[class*=\"vertical-nav-bar\"] {\n    position: fixed !important;\n    inset: auto 0 0 0 !important;\n    z-index: 50 !important;\n    display: flex !important;\n    flex-direction: row !important;\n    justify-content: space-around !important;\n    align-items: stretch !important;\n    width: 100% !important;\n    max-width: none !important;\n    height: 3.75rem !important;\n    padding: 0 !important;\n    transform: none !important;\n    background: rgb(16, 16, 20) !important;\n    border-top: 1px solid rgba(255, 255, 255, 0.08) !important;\n}\n\n.dx-upright #app nav[class*=\"vertical-nav-bar\"] > * {\n    flex: 1 1 0 !important;\n    width: auto !important;\n    height: 100% !important;\n    margin: 0 !important;\n    min-width: 0 !important;\n}\n\n.dx-upright #app nav[class*=\"horizontal-nav-bar\"] {\n    padding: 0 0.75rem !important;\n}\n\n/* The billboard: a tall picture, with everything centred over the bottom of it */\n.dx-upright .dx-hero {\n    height: min(128vw, 68vh);\n    min-height: 0;\n    margin-bottom: 0.5rem;\n}\n\n.dx-upright .dx-hero-content {\n    position: absolute;\n    inset: auto 0 1.75rem 0 !important;\n    top: auto !important;\n    width: 100% !important;\n    max-width: none !important;\n    padding: 0 1.25rem !important;\n    align-items: center !important;\n    text-align: center;\n}\n\n.dx-upright .dx-hero-kicker,\n.dx-upright .dx-hero-desc {\n    display: none !important;\n}\n\n.dx-upright .dx-hero-content > .dx-hero-logo {\n    max-width: 70% !important;\n    max-height: 7rem !important;\n    margin: 0 auto 0.6rem !important;\n    object-position: center bottom !important;\n}\n\n.dx-upright .dx-hero-meta {\n    justify-content: center !important;\n    flex-wrap: wrap;\n}\n\n.dx-upright .dx-hero-actions {\n    width: 100% !important;\n    justify-content: center !important;\n    flex-wrap: nowrap !important;\n    gap: 0.6rem !important;\n    overflow: visible !important;\n}\n\n.dx-upright .dx-hero-actions > * {\n    flex: 1 1 0 !important;\n    min-width: 0 !important;\n    justify-content: center !important;\n    padding-left: 0.5rem !important;\n    padding-right: 0.5rem !important;\n    white-space: nowrap;\n}\n\n.dx-upright .dx-hero-dots {\n    left: 0 !important;\n    right: 0 !important;\n    bottom: 0.6rem !important;\n    justify-content: center !important;\n}\n\n.dx-upright #app [class*=\"board-content-\"]:not([class*=\"board-content-container\"]) {\n    scrollbar-width: none;\n}\n\n.dx-upright #app [class*=\"board-content-\"]:not([class*=\"board-content-container\"])::-webkit-scrollbar {\n    display: none;\n}\n\n/* Three titles across, as Android streaming apps have them */\n.dx-upright #app [class*=\"discover-content\"] [class*=\"meta-items-container\"],\n.dx-upright #app [class*=\"library-content\"] [class*=\"meta-items-container\"] {\n    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;\n    gap: 0.75rem 0.6rem !important;\n    padding: 0 0.75rem 1.5rem !important;\n}\n\n.dx-upright #app [class*=\"metadetails-container\"] [class*=\"runtime-release-info-container\"] {\n    flex-wrap: wrap !important;\n    justify-content: flex-start !important;\n    gap: 0.5rem 1rem !important;\n}\n\n/* Text sits on the picture: keep it readable over bright ones */\n.dx-upright #app [class*=\"metadetails-container\"] [class*=\"meta-preview-container\"]::before {\n    content: \"\";\n    position: fixed;\n    inset: 0;\n    z-index: 0;\n    background: rgba(0, 0, 0, 0.45);\n    pointer-events: none;\n}\n\n.dx-upright #app [class*=\"metadetails-container\"] [class*=\"meta-preview-container\"] > * {\n    position: relative;\n    z-index: 1;\n}\n\n/* A phone is touched, not steered: no remote rings */\n.dx-phone #app :is(a, button, input, [tabindex]):not([class*=\"meta-item-link\"]):focus-visible {\n    outline: none !important;\n}\n\n.dx-phone #app [class*=\"meta-item-container\"]:focus-within [class*=\"poster-container\"]::after {\n    box-shadow: none !important;\n}\n\n/* Phones on their side: the profile menu scrolls when it's taller than the screen */\n.dx-phone #app [class*=\"nav-menu-container\"] {\n    max-height: calc(100vh - 4.5rem) !important;\n    overflow-y: auto !important;\n}\n\n/* Addons page on a phone on its side: the search box gives way to the Order & backup button */\n.dx-phone .dxe-addon-btn {\n    flex: none;\n    white-space: nowrap;\n}\n\n/* =====================================================================\n   Phones held upright: the layout is one column, so what it needs is less\n   desktop spacing, a top bar that stays readable and the list closer to hand\n   ===================================================================== */\n@media only screen and (max-width: 640px) and (orientation: portrait) {\n    /* Stremio leaves room for its taller bottom bar: a band of nothing above this one */\n    :root {\n        --vertical-nav-bar-size: 3.7rem !important;\n    }\n\n    /* \"See All\" sits at the screen's edge and is always there: phones have no hover */\n    html body #app [class*=\"board-row\"] > [class*=\"header-container\"],\n    html body #app [class*=\"meta-row\"] > [class*=\"header-container\"],\n    html body #app [class*=\"meta-row\"]:has(> .dx-row-pages) > [class*=\"header-container\"] {\n        padding-right: 0.8rem !important;\n    }\n    #app .dx-row-pages {\n        display: none !important;\n    }\n    #app [class*=\"board-row\"] [class*=\"see-all-container\"],\n    #app [class*=\"meta-row\"] [class*=\"see-all-container\"] {\n        margin-left: auto !important;\n        opacity: 1 !important;\n        transform: none !important;\n    }\n\n    /* Movie and series pages: the bar stays readable over what scrolls under it */\n    #app [class*=\"metadetails-container\"] > nav[class*=\"nav-bar\"] {\n        background: linear-gradient(to bottom, rgba(10, 10, 12, 0.95) 55%, rgba(10, 10, 12, 0)) !important;\n        z-index: 3;\n    }\n    #app [class*=\"metadetails-content\"] {\n        padding-left: 0 !important;\n    }\n    #app [class*=\"metadetails-content\"] > [class*=\"meta-preview-container\"] {\n        width: 100% !important;\n        padding-top: 0 !important;\n        padding-bottom: 0.75rem !important;\n    }\n    #app [class*=\"metadetails-content\"] [class*=\"meta-info-container\"] {\n        padding: 0 1rem !important;\n    }\n    #app [class*=\"metadetails-content\"] [class*=\"meta-info-container\"] [class*=\"logo\"] {\n        max-height: 5.5rem !important;\n        margin: 0 auto 0.75rem 0 !important;\n        object-position: left center;\n    }\n    /* Genres and cast: one line each that slides, so the page isn't mostly labels */\n    #app [class*=\"metadetails-content\"] [class*=\"meta-links\"] {\n        margin-top: 0.75rem !important;\n    }\n    #app [class*=\"metadetails-content\"] [class*=\"meta-links\"] [class*=\"links-container\"] {\n        flex-wrap: nowrap !important;\n        max-height: none !important;\n        overflow-x: auto;\n        scrollbar-width: none;\n    }\n    #app [class*=\"metadetails-content\"] [class*=\"meta-links\"] [class*=\"links-container\"]::-webkit-scrollbar {\n        display: none;\n    }\n    #app [class*=\"metadetails-content\"] [class*=\"meta-links\"] [class*=\"link-container\"] {\n        flex: none !important;\n    }\n    #app [class*=\"metadetails-content\"] [class*=\"description-container\"] {\n        margin-top: 0.75rem !important;\n    }\n    #app [class*=\"metadetails-content\"] > [class*=\"meta-preview-container\"] > [class*=\"action-buttons-container\"] {\n        gap: 0.6rem !important;\n        margin-top: 0.9rem !important;\n        padding: 0 1rem !important;\n    }\n    #app [class*=\"metadetails-content\"] [class*=\"action-buttons-container\"] > * {\n        margin: 0 !important;\n    }\n    #app [class*=\"metadetails-content\"] [class*=\"videos-list\"],\n    #app [class*=\"metadetails-content\"] [class*=\"streams-list\"] {\n        width: auto !important;\n        margin: 0 0.5rem 1rem !important;\n    }\n\n    /* Search: the box gives way so the profile stays on screen */\n    #app nav[class*=\"horizontal-nav-bar\"] [class*=\"search-bar\"] {\n        flex: 1 1 auto !important;\n        width: auto !important;\n        min-width: 0 !important;\n        max-width: none !important;\n        margin: 0 !important;\n    }\n    #app nav[class*=\"horizontal-nav-bar\"] [class*=\"buttons-container\"] {\n        flex: none !important;\n    }\n\n    /* Discover: Filters clear of the edge */\n    #app [class*=\"discover-content\"] {\n        padding-right: 0.5rem !important;\n    }\n}\n";
   }
 
   function introVideoData() {

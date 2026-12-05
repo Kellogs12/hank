@@ -58,7 +58,7 @@ final class Page: NSObject {
         super.init()
         let controller = config.userContentController
         controller.add(WeakHandler(self), name: "dxbi")
-        controller.addUserScript(WKUserScript(source: startScript(), injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        installStartScript()
         webView.navigationDelegate = self
         webView.isOpaque = false
         webView.backgroundColor = .black
@@ -96,6 +96,13 @@ final class Page: NSObject {
 
     private var savedSettings: JSON {
         (settings.string(forKey: "plugin-settings")).flatMap { Json.decode($0) as? JSON } ?? [:]
+    }
+
+    /** The script each page load starts with, holding the settings as saved now (not as they were at launch) */
+    private func installStartScript() {
+        let controller = webView.configuration.userContentController
+        controller.removeAllUserScripts()
+        controller.addUserScript(WKUserScript(source: startScript(), injectionTime: .atDocumentStart, forMainFrameOnly: true))
     }
 
     private func startScript() -> String {
@@ -230,14 +237,16 @@ final class Page: NSObject {
 
     fileprivate func received(_ message: WKScriptMessage) {
         // Only Stremio's own page, not a trailer or anything else it embeds
-        guard message.frameInfo.isMainFrame, message.frameInfo.securityOrigin.host == "web.stremio.com",
+        guard message.frameInfo.isMainFrame, message.frameInfo.securityOrigin.protocol == "https",
+              message.frameInfo.securityOrigin.host == "web.stremio.com",
               let body = message.body as? JSON else { return }
         switch body.string("op") {
         case "engine": engineMessage(body.string("json"))
         case "play": onPlay?(body.string("json"))
         case "control": if let c = Json.decode(body.string("json")) as? JSON { onControl?(c) }
         case "saveSetting": saveSetting(plugin: body.string("plugin"), key: body.string("key"), valueJson: body.string("value"))
-        case "openExternal": if let url = URL(string: body.string("url")) { UIApplication.shared.open(url) }
+        // (web and stremio: links only: an addon's link can't start a Shortcut or another app)
+        case "openExternal": if let url = URL(string: body.string("url")), ["http", "https", "stremio"].contains(url.scheme?.lowercased() ?? "") { UIApplication.shared.open(url) }
         case "toast": onToast?(body.string("text"))
         case "serverUp":
             let id = body.int("id")
@@ -257,7 +266,7 @@ extension Page: WKNavigationDelegate {
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
         guard let url = action.request.url else { return .allow }
         // Embedded trailers stay in the page
-        if action.targetFrame?.isMainFrame == false || url.host == "web.stremio.com" || url.scheme == "about" { return .allow }
+        if action.targetFrame?.isMainFrame == false || (url.scheme == "https" && url.host == "web.stremio.com") || url.scheme == "about" { return .allow }
         if url.scheme == "stremio" { return .cancel }
         // Everything else leaves the app (sign-in pages, links in descriptions…)
         await UIApplication.shared.open(url)
@@ -269,6 +278,7 @@ extension Page: WKNavigationDelegate {
         for (_, answer) in pending { answer.resume(throwing: Failure(message: "The page restarted")) }
         pending.removeAll()
         onGone?()
+        installStartScript()
         webView.load(URLRequest(url: Self.home))
     }
 }

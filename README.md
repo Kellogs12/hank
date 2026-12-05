@@ -33,7 +33,7 @@
 > Hank doesn't provide any movies, shows or streams. Everything comes from the Stremio addons you install, and what you watch is your responsibility. Hank isn't affiliated with Netflix, Stremio, Stremio Enhanced or dx.bi.
 
 > [!NOTE]
-> **Hank's first own build is 2.39.0** (see the [roadmap](ROADMAP.md)). Until it's published, the download links below won't find a release. Hank builds on dx.bi 2.38.8, so everything listed here is already in the app.
+> **Hank 3.0 is the first Hank release.** It brings everything from the 17-week [roadmap](ROADMAP.md) on top of dx.bi 2.38.9. Until it's published, the download links below won't find a release.
 
 ## Highlights
 
@@ -45,6 +45,9 @@
 | 📱 **Phones** | Native Android and iPhone apps with a touch player, downloads, picture-in-picture, and Chromecast on Android. |
 | 🎌 **Anime** | Filler guide, Kitsu and AniList scores, AniSkip, and an "Airing this week" row. |
 | 🔎 **Streams** | Sort and filter by quality, size, seeds, language, source, provider, cached and HDR. Reorder and back up your addons. |
+| ✅ **Tracking** | Scrobbling to Trakt, Simkl, AniList and MyAnimeList, with what's watched there marked here. Import Trakt, Simkl and Letterboxd history. |
+| ⚡ **Debrid** | Optional Real-Debrid, TorBox, AllDebrid and Premiumize keys: "Caching 42%" or "Add to my debrid" on uncached releases, and ✓ or ✗ on releases that played or failed. |
+| 📚 **Library** | Folders for each viewer, with every title marked watched or unwatched at once. "Remind me" when a show's new episode is out. Top 10 rows, Surprise me, a sleep timer and "Are you still watching?". |
 | 👥 **Together** | End-to-end encrypted watch parties with chat, Discord status, multiple viewers, kids profiles with a PIN, and watch stats. |
 
 <table>
@@ -136,17 +139,17 @@ Hank's plugin uses the same file name as dx.bi's, so it replaces it.
 
 ## Roadmap
 
-Hank ships **one release a week** for 17 weeks, building on the current app up to **Hank 3.0**. The full week-by-week plan, with effort, priority and dependencies, is in **[ROADMAP.md](ROADMAP.md)**.
+Hank 3.0 is the result of 17 weekly steps on top of dx.bi. What each one added is in the [CHANGELOG](CHANGELOG.md). The full week-by-week plan, with effort, priority and dependencies, is in **[ROADMAP.md](ROADMAP.md)**.
 
 | Weeks | Focus | Headline releases |
 |---|---|---|
 | 1–2 | Make it Hank | Own update channel and builds, own sync server, CI tests, weekly upstream sync |
 | 3–5 | Quick wins | Volume %, Surprise me, Top 10 rows, sleep timer and "Still watching?", remembered audio and subtitle tracks |
-| 6–11 | Tracking | AniList/MAL sync, Simkl/Trakt\*, history import, ✓/✗ for streams that worked |
+| 6–11 | Tracking | AniList/MAL sync, Simkl/Trakt, history import, ✓/✗ for streams that worked |
 | 12–16 | Debrid and library | Debrid caching progress, library folders, Remind me |
 | 17 | **Hank 3.0** | Full regression and refresh |
 
-<sub>\* Trakt depends on a week 5 check that its API is still open to third-party apps.</sub>
+What's next, after 3.0, is in the roadmap's [backlog](ROADMAP.md#backlog-after-30).
 
 ## FAQ
 
@@ -165,7 +168,7 @@ Usually Stremio's streaming server isn't running (check *Settings → Streaming*
 <details>
 <summary><b>A green screen says "Torrent is being downloaded to debrid…"</b></summary>
 
-That release isn't cached on your debrid service yet. Pick one marked as cached or instant. Showing caching progress here is planned for week 13.
+That release isn't cached on your debrid service yet. Pick one marked as cached or instant, or add your key under *Debrid accounts* (profile menu): uncached releases then say *Add to my debrid* or *Caching 42%* instead, and *Cached: play* once they're ready. Real-Debrid and TorBox work this way in the desktop app only, for now.
 </details>
 
 <details>
@@ -188,8 +191,10 @@ No tracking, no analytics and no Hank accounts. Hank only asks public services a
 - **Skip times:** TheIntroDB, AniSkip
 - **Trailers:** YouTube, in privacy-enhanced mode
 - **Optional, with your own key:** TMDB, MDBList
+- **Optional, only once you connect them:** Trakt, Simkl, AniList and MyAnimeList (what you watch). MyAnimeList and the TV and phone sign-ins go through Hank's own relay.
+- **Optional debrid keys:** Real-Debrid, TorBox, AllDebrid and Premiumize. A key stays on the device and only goes to its own service.
 
-Viewer sync across devices is **off by default**. From 2.40.0 it uses Hank's own server.
+Viewer sync across devices is **off by default**, and uses Hank's own server.
 
 ## Contributing
 

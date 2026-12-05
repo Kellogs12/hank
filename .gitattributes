@@ -1,0 +1,4 @@
+# LF on every OS: tests slice dxbi.plugin.js on "\n", and Windows CI checked files out as CRLF
+* text=auto eol=lf
+*.bat text eol=crlf
+*.ps1 text eol=crlf

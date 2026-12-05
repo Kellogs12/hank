@@ -1,5 +1,44 @@
 # Changelog
 
+## 3.0.0
+
+The first Hank release: everything from the 17-week [roadmap](ROADMAP.md), on top of dx.bi 2.38.9. Settings, viewers and app IDs carry over from dx.bi, so nothing resets.
+
+**Hank's own app**
+- **Named Hank, and updates come from Hank.** The apps, installers and About screen say Hank, and every update channel points at `Kellogs12/hank`, so Hank no longer updates itself back into dx.bi.
+- **Hank's own servers.** Viewer sync and problem reports go to Hank's own servers. Plugin updates are signed. Kids profiles can have a PIN that syncs.
+
+**Browsing and playing**
+- **Surprise me** on Discover picks a random title that matches your filters.
+- **Top 10 rows** show their ranks.
+- **Fit, Crop or Stretch is remembered** for each viewer.
+- **Audio and subtitle languages are remembered** between the episodes of a show, for each viewer.
+- **A sleep timer, and "Are you still watching?"** in every player: desktop, web, TV and phones. (Not during a watch party.)
+
+**Tracking**
+- **AniList and MyAnimeList**: anime progress updates as you watch, on every platform. TVs sign in with a QR code.
+- **Trakt and Simkl**: scrobbling, and what you watched there is marked here. One Tracking panel covers all four services.
+- **Import history** from Trakt and Simkl exports and Letterboxd CSVs.
+
+**Streams and debrid**
+- **Streams that work**: releases that played or failed on this device are marked ✓ or ✗. Failed ones go last, and Just press Play skips them.
+- **Debrid accounts**: optional Real-Debrid, TorBox, AllDebrid and Premiumize keys. They stay on the device and only go to their own service. Real-Debrid and TorBox need the desktop app for now.
+- **Caching progress**: an uncached debrid release says "Add to my debrid", "Caching 42%" or "Cached: play" instead of the green "being downloaded" clip. A torrent that's dead on the service says so.
+
+**Library**
+- **Library folders** for each viewer, synced, with every title in one marked watched or unwatched at once.
+- **Remind me** on a show's page: you're told when a new episode is out, with a notification on desktop and web and a message on the TV. It works while Hank is open.
+
+**Fixes**
+- HEVC on Apple Silicon: no seek-bar previews while a video is being converted (dx.bi #110).
+- Movies that wouldn't play: when a pick fails, its second spare is a step down in quality, so it's more likely to play (dx.bi #115).
+- Tests pass on Windows (LF line endings everywhere), and the tests run on every pull request.
+
+## 2.38.9
+
+- **Phones: bigger posters that are easier to tap.** Held upright, a phone showed four posters across each row, each only about as wide as a thumb, so it was easy to open the wrong title. Rows now show about two and three-quarter posters across, as in Stremio's own phone app and on dxbi.zip, and Continue Watching cards are bigger too. This applies to the phone app, to the TV app on a phone, and to dx.bi in a phone's browser.
+- **Phone app: clearer row headings.** Row titles are larger, with a "SEE ALL" link that's easier to hit. The Discover and search grids keep three posters across, with a little more space between them and rounder corners.
+
 ## 2.38.8
 
 - **Stremio Enhanced: dx.bi's settings are back.** Stremio's redesigned Settings has no room for Stremio Enhanced's Themes/Plugins section, so plugin users had no way to change dx.bi's options. dx.bi now adds its own "dx.bi" page to Settings there, as it does on TVs and in browsers, saved by Stremio Enhanced. (Themes and plugins themselves can still be added in Enhanced's themes and plugins folders.)

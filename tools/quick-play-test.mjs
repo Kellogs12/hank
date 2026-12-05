@@ -76,6 +76,8 @@ assert.deepEqual(labels(streamChoice.spares([spareA, sameRelease, spareB], spare
 assert.equal(streamChoice.spares([cached4k, cachedDv, cached1080, remux, spareB], cached4k).length, 2, "two tries at most");
 assert.deepEqual(labels(streamChoice.spares([cached4k, cachedDv, cached1080], cached4k)), [cached1080.label, cachedDv.label], "Dolby Vision is the last resort");
 assert.deepEqual(labels(streamChoice.spares([cached4k, cachedDv], cached4k)), [cachedDv.label], "but still tried when it's all there is");
+const other4k = item("[RD+] Comet\n4k", "Other.2160p.WEB.HDR 💾 15 GB", { infoHash: "o" });
+assert.deepEqual(labels(streamChoice.spares([cached4k, other4k, remux, cached1080], cached4k)), [other4k.label, cached1080.label], "the second try a quality step down");
 console.log("PASS a failed pick moves on to a different safe release");
 
 const upscaled = item("[RD+] Torrentio\n4k", "Breaking Bad. S01. 2008 2160P.Ai Upscaled.BluRay.60FPS.H265");

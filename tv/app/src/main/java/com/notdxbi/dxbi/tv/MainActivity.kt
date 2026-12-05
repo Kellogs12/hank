@@ -137,7 +137,7 @@ class MainActivity : AppCompatActivity() {
                     return true
                 }
                 // Everything else leaves the app (sign-in pages, links in descriptions…) if something can open it
-                openExternal(url.toString())
+                openWebLink(url.toString())
                 return true
             }
         }
@@ -252,6 +252,11 @@ class MainActivity : AppCompatActivity() {
         // (the phone app can send it to another app, a Chromecast or a download instead)
         if (Phone.play(this, json)) return
         startActivity(Intent(this, PlayerActivity::class.java).putExtra(PlayerActivity.EXTRA_STREAM, json))
+    }
+
+    /** A link from the page or an addon: web and stremio: links only (not intent:, tel: or another app's) */
+    fun openWebLink(url: String) {
+        if (Uri.parse(url).scheme?.lowercase() in setOf("http", "https", "stremio")) openExternal(url)
     }
 
     fun openExternal(url: String) {

@@ -34,6 +34,9 @@ object Cast {
     private var lastMs = 0L
     private var durationMs = 0L
     private var casting = false
+    // the video now casting's own watchers: a new video's load takes the last one's off first
+    private var watching: Pair<RemoteMediaClient, RemoteMediaClient.Callback>? = null
+    private var progress: RemoteMediaClient.ProgressListener? = null
 
     fun context(context: Context): CastContext? = try {
         @Suppress("DEPRECATION") CastContext.getSharedInstance(context)
@@ -107,22 +110,30 @@ object Cast {
         lastMs = stream.optLong("startMs", 0L)
         durationMs = 0L
         casting = true
+        watching?.let { (client, callback) -> client.unregisterCallback(callback) }
+        progress?.let { remote.removeProgressListener(it) }
         remote.load(MediaLoadRequestData.Builder().setMediaInfo(info).setAutoplay(true).setCurrentTime(lastMs).build())
-        remote.addProgressListener({ position, duration ->
-            if (!casting) return@addProgressListener
+        val listener = RemoteMediaClient.ProgressListener { position, duration ->
+            if (!casting || remote.mediaInfo?.contentId.let { it != null && it != url }) return@ProgressListener
             if (position > 0) lastMs = position
             if (duration > 0) durationMs = duration
             PlaybackBus.listener?.onProgress(lastMs, durationMs, !remote.isPlaying)
-        }, 5000)
-        remote.registerCallback(object : RemoteMediaClient.Callback() {
+        }
+        progress = listener
+        remote.addProgressListener(listener, 5000)
+        val callback = object : RemoteMediaClient.Callback() {
             override fun onStatusUpdated() {
                 val status = remote.mediaStatus ?: return
+                // (the video before this one stopping for it says "interrupted": that's not this one ending)
+                if (status.mediaInfo?.contentId.let { it != null && it != url }) return
                 if (casting && status.playerState == MediaStatus.PLAYER_STATE_IDLE && status.idleReason != MediaStatus.IDLE_REASON_NONE) {
                     remote.unregisterCallback(this)
                     finish(ended = status.idleReason == MediaStatus.IDLE_REASON_FINISHED, error = if (status.idleReason == MediaStatus.IDLE_REASON_ERROR) "the cast device couldn't play it (it may not support this file's format)" else null)
                 }
             }
-        })
+        }
+        watching = remote to callback
+        remote.registerCallback(callback)
         context.startActivity(Intent(context, ExpandedControllerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 

@@ -22,6 +22,9 @@ struct PlayerScreen: View {
     @State private var level: (icon: String, value: Double, left: Bool)?
     @State private var scrubbing: Double?
     @State private var now = Date()
+    @State private var asking: (title: String, text: String, resume: String)?
+    @State private var checked = false
+    private let sleep = SleepTimer.shared
 
     private let clock = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
@@ -37,22 +40,31 @@ struct PlayerScreen: View {
         .statusBarHidden(true)
         .persistentSystemOverlays(.hidden)
         .animation(.easeOut(duration: 0.2), value: visible)
-        .onReceive(clock) { now = $0 }
+        .onReceive(clock) {
+            now = $0
+            checkSleep()
+        }
         // (PlayerHost turns the screen sideways)
         .onAppear {
+            sleep.opened()
+            // (showing the controls isn't someone pressing anything: the next episode carrying on keeps the time)
+            let lastInput = sleep.lastInput
             poke()
+            sleep.lastInput = lastInput
             SystemVolume.prepare()
         }
     }
 
     /** A menu is open: the controls stay until the screen is tapped */
     private func hold() {
+        sleep.lastInput = Date()
         visible = true
         hideTask?.cancel()
     }
 
     /** Shows the controls, and hides them again after a few seconds of playing */
     private func poke() {
+        sleep.lastInput = Date()
         visible = true
         hideTask?.cancel()
         hideTask = Task {
@@ -66,6 +78,7 @@ struct PlayerScreen: View {
     private var gestures: Gestures.Handler {
         var h = Gestures.Handler()
         h.tap = { x, width in
+            sleep.lastInput = Date()
             if locked {
                 unlockShown = true
                 Task { try? await Task.sleep(for: .seconds(3)); unlockShown = false }
@@ -230,6 +243,20 @@ struct PlayerScreen: View {
                 // clock every second, which made open menus jump and miss taps)
                 // (opening a menu keeps the controls up until the screen is tapped: they hid, and took
                 // the open menu with them)
+                if playback.sleepTimer {
+                    Button {
+                        sleep.cycle(on: playback.id)
+                        poke()
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: sleep.mode == 0 ? "moon" : "moon.fill")
+                            if let left = sleep.label(now) { Text(left).monospacedDigit() }
+                        }
+                        .frame(height: 24)
+                    }
+                    .dxGlassButton()
+                    .accessibilityLabel(sleep.label(now).map { "Sleep timer: \($0)" } ?? "Sleep timer")
+                }
                 SpeedMenu(playback: playback, onOpen: hold)
                 TracksMenu(playback: playback, onOpen: hold)
                 Button { stremio.playExternally(playback) } label: { Image(systemName: "arrow.up.forward.app").frame(width: 24, height: 24) }
@@ -315,8 +342,56 @@ struct PlayerScreen: View {
                 .padding(.horizontal, 24)
                 .padding(.vertical, 14)
             }
+            if let asking { prompt(asking) }
         }
         .animation(.easeOut(duration: 0.2), value: playback.flash)
+    }
+
+    // MARK: - Sleep timer and "Are you still watching?"
+
+    /** Every second: the sleep timer ran out, or a new episode started with nobody touching anything for 90 minutes */
+    private func checkSleep() {
+        guard asking == nil, playback.position > 0 else { return }
+        if sleep.due(on: playback.id, now: now) {
+            sleep.cancel()
+            ask("Sleep timer", "Paused. Sleep well.", "Keep watching")
+        } else if !checked {
+            checked = true
+            // (not in a watch party: the pause would stop everyone's)
+            if playback.stillWatching && playback.party == nil && now.timeIntervalSince(sleep.lastInput) > SleepTimer.stillAfter {
+                ask("Are you still watching?", "", "Continue watching")
+            }
+        }
+    }
+
+    private func ask(_ title: String, _ text: String, _ resume: String) {
+        playback.mpv.pause()
+        locked = false
+        visible = false
+        asking = (title, text, resume)
+    }
+
+    private func prompt(_ a: (title: String, text: String, resume: String)) -> some View {
+        ZStack {
+            Color.black.opacity(0.78).ignoresSafeArea()
+            VStack(spacing: 16) {
+                Text(a.title).font(.title2.weight(.heavy))
+                if !a.text.isEmpty { Text(a.text).foregroundStyle(Dx.muted) }
+                HStack(spacing: 12) {
+                    Button {
+                        asking = nil
+                        playback.mpv.play()
+                        poke()
+                    } label: { Text(a.resume).font(.headline).padding(.horizontal, 8).frame(height: 30) }
+                        .dxGlassProminentButton()
+                        .tint(.white)
+                        .foregroundStyle(.black)
+                    Button { playback.finish(ended: false) } label: { Text("Back to browsing").font(.headline).padding(.horizontal, 8).frame(height: 30) }
+                        .dxGlassButton()
+                }
+            }
+        }
+        .accessibilityAddTraits(.isModal)
     }
 
     private func upNext(_ next: String) -> some View {
@@ -558,20 +633,20 @@ private struct TracksMenu: View {
         Menu {
             let subs = playback.subtitleTracks
             Section("Subtitles") {
-                Button { playback.mpv.select("sub", nil) } label: { check("Off", on: !subs.contains(where: \.selected)) }
+                Button { playback.choose("sub", nil) } label: { check("Off", on: !subs.contains(where: \.selected)) }
             }
             ForEach([("video", "In the Video"), ("stream", "With This Stream"), ("addon", "From Subtitle Addons · may not match")], id: \.0) { source, heading in
                 let group = subs.filter { playback.source(of: $0) == source }
                 if !group.isEmpty {
                     Section(heading) {
-                        ForEach(group) { t in Button { playback.mpv.select("sub", t.id) } label: { check(trackName(t), on: t.selected) } }
+                        ForEach(group) { t in Button { playback.choose("sub", t) } label: { check(trackName(t), on: t.selected) } }
                     }
                 }
             }
             if playback.audioTracks.count > 1 {
                 Section("Audio") {
                     ForEach(playback.audioTracks) { t in
-                        Button { playback.mpv.select("audio", t.id) } label: { check(trackName(t) + (t.codec.isEmpty ? "" : " · \(t.codec.uppercased())"), on: t.selected) }
+                        Button { playback.choose("audio", t) } label: { check(trackName(t) + (t.codec.isEmpty ? "" : " · \(t.codec.uppercased())"), on: t.selected) }
                     }
                 }
             }

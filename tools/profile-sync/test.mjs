@@ -60,7 +60,7 @@ check(r.json.entries.some((e) => e.k === "homeLayout:v2"), "since: later changes
 r = await sync("key-u1", { since: 0, entries: [{ k: "libraryOwners", t: Date.now(), v: { tt1: ["v2"] } }] });
 check(r.status === 200, "who owns a title is kept (libraryOwners)");
 r = await sync("key-u1", { since: 0, entries: [{ k: "parentPin", t: Date.now(), v: "hash" }] });
-check(r.status === 400, "the parental PIN is refused: it stays on each device");
+check(r.status === 200, "the parental PIN (its hash) is kept, so every device asks for it");
 r = await sync("key-u1", { since: 0, entries: [{ k: "dxbi.meta.tt1", t: Date.now(), v: {} }] });
 check(r.status === 400, "keys dx.bi doesn't sync are refused");
 r = await sync("key-u1", { since: 0, entries: [{ k: "hidden:v2", t: Date.now(), v: "x".repeat(110 * 1024) }] });
@@ -74,8 +74,23 @@ check((await sync("key-u2", { since: 0, entries: [] })).status === 200, "an acco
 check((await sync("key-u2", { since: 0, entries: [{ k: "hidden:c", t: Date.now(), v: "more" }] })).status === 413, "…but can't grow");
 check((await sync("key-u2", { since: 0, entries: [{ k: "hidden:a", t: Date.now(), v: [] }] })).status === 200, "…and can shrink");
 await env.DB.prepare("DELETE FROM entries WHERE account = ?").bind("u2").run();
-r = await sync("key-u1", { since: 0, entries: [{ k: "kidsAllow", t: Date.now() + 3 * 86400000, v: [] }] });
-check(r.status === 400, "a time far in the future is refused");
+// A device whose clock is days ahead can't win ahead of time: its time counts as now
+r = await sync("key-u1", { since: 0, entries: [{ k: "kidsAllow", t: Date.now() + 3 * 86400000, v: ["fast"] }] });
+check(r.status === 200, "a time far in the future is taken as now");
+await new Promise((res) => setTimeout(res, 5));
+r = await sync("key-u1", { since: Date.now(), entries: [{ k: "kidsAllow", t: Date.now(), v: ["honest"] }] });
+r = await sync("key-u1", { since: 0, entries: [] });
+check(JSON.stringify(r.json.entries.find((e) => e.k === "kidsAllow").v) === '["honest"]', "…so a later write from a device with the right time still wins");
+// A row saved before times were capped counts from when it arrived
+await env.DB.prepare("UPDATE entries SET t = ? WHERE account = ? AND k = ?").bind(Date.now() + 86400000, "u1", "kidsAllow").run();
+await new Promise((res) => setTimeout(res, 5));
+await sync("key-u1", { since: Date.now(), entries: [{ k: "kidsAllow", t: Date.now(), v: ["after"] }] });
+r = await sync("key-u1", { since: 0, entries: [] });
+check(JSON.stringify(r.json.entries.find((e) => e.k === "kidsAllow").v) === '["after"]', "…including over a future time stored earlier");
+// A device whose write loses hears what beat it, even when that came long before its last sync
+r = await sync("key-u1", { since: Date.now() + 1000, entries: [{ k: "kidsAllow", t: 1000, v: ["slow"] }] });
+const won = r.json.entries.find((e) => e.k === "kidsAllow");
+check(won && JSON.stringify(won.v) === '["after"]', "a write that loses gets the winning copy back");
 
 const callsBefore = stremioCalls;
 await sync("key-u1", { since: 0, entries: [] });

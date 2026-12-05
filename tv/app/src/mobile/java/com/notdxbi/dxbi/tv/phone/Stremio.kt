@@ -247,11 +247,6 @@ class Stremio(context: Context, val engine: Engine, private val scope: Coroutine
         answer.optJSONObject("stream") ?: error(answer.optString("error").ifEmpty { "Couldn't find a stream to download." })
     }
 
-    /** Plays through Stremio's player route, which dxbi-tv.js hands to the native player */
-    fun play(stream: Stream) = scope.launch {
-        stream.play?.let { ask("play", JSONObject().put("link", it)) }
-    }
-
     // ---------------------------------------------------------------------------------------------
     // Search and See All
 
@@ -418,6 +413,9 @@ class Stremio(context: Context, val engine: Engine, private val scope: Coroutine
 
     /** Your stats (dx.bi's Watch stats), or null when they're switched off */
     suspend fun stats(): JSONObject? = dx("phone.stats") as? JSONObject
+
+    /** Tracking (dx.bi's phone.tracking): "state", "connect" (gives the sign-in link), "cancel", "disconnect" */
+    suspend fun tracking(op: String, vararg args: Any?): Any? = dx("phone.tracking.$op", *args)
 
     suspend fun saveSetting(key: String, value: Any?) {
         ask("saveSetting", JSONObject().put("key", key).put("value", value ?: JSONObject.NULL))
