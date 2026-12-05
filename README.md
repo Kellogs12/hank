@@ -33,7 +33,7 @@
 > Hank doesn't provide any movies, shows or streams. Everything comes from the Stremio addons you install, and what you watch is your responsibility. Hank isn't affiliated with Netflix, Stremio, Stremio Enhanced or dx.bi.
 
 > [!NOTE]
-> **Hank's first own build is 2.39.0** (see the [roadmap](ROADMAP.md)). Until it's published, the download links below won't find a release. Hank builds on dx.bi 2.38.8, so everything listed here is already in the app.
+> **Hank's first own build is 2.39.0** (see the [roadmap](ROADMAP.md)). Until it's published, the download links below won't find a release. Hank builds on dx.bi 2.38.9, so everything listed here is already in the app.
 
 ## Highlights
 
