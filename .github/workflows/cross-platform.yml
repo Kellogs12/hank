@@ -52,6 +52,8 @@ jobs:
         run: node tools/metadata-language-test.mjs
 
       - name: Check viewer sync
+        # bash stops at the first failing test; Windows' default PowerShell only checks the last one
+        shell: bash
         run: |
           node tools/viewer-merge-test.mjs
           node tools/viewer-claim-test.mjs
@@ -61,6 +63,7 @@ jobs:
           node tools/report-relay/test.mjs
           node tools/plugin-signature-test.mjs
           node tools/kids-pin-test.mjs
+          node tools/cache-prune-test.mjs
 
       - name: Check watch party roles
         run: node tools/party-roles-test.mjs
@@ -104,10 +107,9 @@ jobs:
         run: irm https://github.com/Kellogs12/hank/releases/latest/download/install.ps1 | iex
       - name: Published installer (bash)
         if: runner.os != 'Windows' && steps.release.outputs.published == 'yes'
-        # (pipefail: without it a failed download pipes nothing into bash, which passes)
-        run: |
-          set -o pipefail
-          curl -fsSL https://github.com/Kellogs12/hank/releases/latest/download/install.sh | bash
+        # an explicit bash runs with pipefail, so a failed download fails the step
+        shell: bash
+        run: curl -fsSL https://github.com/Kellogs12/hank/releases/latest/download/install.sh | bash
 
       # Then this commit's installers and plugin, served locally
       - name: Serve this commit

@@ -140,6 +140,12 @@ object TorrentEngine {
             val pick = if (fileIdx in 0 until files.numFiles()) fileIdx else chooseFile(info, nameHint)
             // only the file being watched is downloaded
             val priorities = Array(files.numFiles()) { if (it == pick) Priority.DEFAULT else Priority.IGNORE }
+            // a stick fills up quietly otherwise, and the player just sits at 0 MB/s
+            val needed = files.fileSize(pick) - File(dir, files.filePath(pick)).length()
+            if (needed > dir.usableSpace) {
+                failure = "Not enough space for this stream: it needs %.1f GB. Try a smaller one.".format(needed / 1e9)
+                return
+            }
             s.download(info, dir, null, priorities, null, TorrentFlags.SEQUENTIAL_DOWNLOAD)
             val handle = s.find(Sha1Hash.parseHex(hash)) ?: run { failure = "Couldn't start the torrent."; return }
             handle.setFlags(TorrentFlags.SEQUENTIAL_DOWNLOAD)
@@ -234,6 +240,9 @@ object TorrentEngine {
             val pick = if (fileIdx in 0 until files.numFiles()) fileIdx else chooseFile(info, uri.getQueryParameter("n").orEmpty())
             val priorities = Array(files.numFiles()) { if (it == pick) Priority.DEFAULT else Priority.IGNORE }
             val data = File(dir, hash)
+            // the torrent's pieces and the finished copy are both kept until it's done: about twice the file
+            val needed = 2 * (files.fileSize(pick) - File(data, files.filePath(pick)).length())
+            if (needed > dir.usableSpace) throw IOException("Not enough space: it needs %.1f GB.".format(needed / 1e9))
             // (what's already in the folder from before is checked and kept)
             s.download(info, data, null, priorities, null, TorrentFlags.SEQUENTIAL_DOWNLOAD)
             val handle = s.find(Sha1Hash.parseHex(hash)) ?: throw IOException("Couldn't start the torrent")
@@ -377,8 +386,15 @@ object TorrentEngine {
             val ranged = range != null && range.startsWith("bytes=")
             if (ranged) {
                 val parts = range!!.removePrefix("bytes=").split("-")
-                start = parts[0].toLongOrNull() ?: 0L
-                end = parts.getOrNull(1)?.toLongOrNull()?.coerceAtMost(size - 1) ?: (size - 1)
+                val suffix = parts[0].isEmpty() && parts.getOrNull(1)?.toLongOrNull() != null
+                if (suffix) {
+                    // "bytes=-N" is the last N bytes (players read an MP4's index there)
+                    start = (size - parts[1].toLong()).coerceAtLeast(0L)
+                    end = size - 1
+                } else {
+                    start = parts[0].toLongOrNull() ?: 0L
+                    end = parts.getOrNull(1)?.toLongOrNull()?.coerceAtMost(size - 1) ?: (size - 1)
+                }
                 if (start >= size) {
                     return newFixedLengthResponse(Response.Status.RANGE_NOT_SATISFIABLE, MIME_PLAINTEXT, "").apply { addHeader("Content-Range", "bytes */$size") }
                 }

@@ -65,3 +65,28 @@ location.hash = "#/settings";
 await restrict.guard();
 assert.equal(location.hash, "#/", "the next visit asks again");
 console.log("PASS the PIN opens Settings and Addons, and nothing else");
+
+// Guessing: after 5 wrong PINs even the right one waits, and the wait survives a reload (it's in the store)
+data.delete("parentPinFails");
+for (let i = 0; i < 5; i++) assert.equal(await parentPin.check("", "000" + i), false);
+assert.equal(await parentPin.check("", "1234"), false, "locked: the right PIN waits too");
+assert.ok(parentPin.lockedFor() > 25000 && parentPin.lockedFor() <= 30000, "the first wait is 30 s");
+const fails = data.get("parentPinFails");
+data.set("parentPinFails", { ...fails, at: Date.now() - 31000 });
+assert.equal(await parentPin.check("", "1234"), true, "after the wait the right PIN works");
+assert.equal(data.get("parentPinFails"), null, "and the count starts again");
+data.set("parentPinFails", { n: 8, at: Date.now() });
+assert.ok(parentPin.lockedFor() > 230000, "each miss after that doubles the wait");
+data.set("parentPinFails", { n: 40, at: Date.now() });
+assert.ok(parentPin.lockedFor() <= 3600000, "never more than an hour");
+data.delete("parentPinFails");
+console.log("PASS the parental PIN can't be guessed quickly");
+
+// Two viewers with one name would be merged by sync: one device never has two
+store.set("viewers", { list: [{ id: "mum", name: "Mum" }, { id: "dad", name: "Dad" }], current: "mum" });
+assert.equal(viewers.add(" dad "), null, "a second Dad isn't added");
+assert.equal(viewers.rename("mum", "DAD"), false, "or made by a rename");
+assert.equal(viewers.list().list.find((v) => v.id === "mum").name, "Mum");
+assert.equal(viewers.rename("dad", "Dad "), true, "a viewer keeps their own name");
+assert.ok(viewers.add("Gran"), "a new name is fine");
+console.log("PASS no two viewers share a name");

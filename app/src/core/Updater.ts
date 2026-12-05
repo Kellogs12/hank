@@ -1,6 +1,7 @@
 import { homedir } from "os";
 import { shell, ipcRenderer } from "electron"
 import { readFileSync, writeFileSync } from "fs";
+import { createHash } from "crypto";
 import { getLogger } from "../utils/logger";
 import { join } from "path";
 import { getUpdateModalTemplate } from "../components/update-modal/updateModal";
@@ -89,7 +90,7 @@ class Updater {
     /**
      * The latest published release: its version, notes and downloads
      */
-    public static async getLatestRelease(): Promise<{ version: string, notes: string, assets: { name: string, browser_download_url: string }[] }> {
+    public static async getLatestRelease(): Promise<{ version: string, notes: string, assets: { name: string, browser_download_url: string, digest?: string }[] }> {
         const response = await fetch(URLS.RELEASES_API);
         
         if (!response.ok) {
@@ -142,6 +143,9 @@ class Updater {
             if (!response.ok) throw new Error(`Download failed: ${response.statusText}`);
             
             const buffer = Buffer.from(await response.arrayBuffer());
+            // GitHub keeps each release file's sha256: an installer that doesn't match is never opened
+            const sha = "sha256:" + createHash("sha256").update(buffer).digest("hex");
+            if (!asset.digest || asset.digest !== sha) throw new Error(`${asset.name} didn't match its published checksum.`);
             writeFileSync(filePath, buffer);
 
             this.logger.info(`Download complete: ${filePath}`);
@@ -164,11 +168,11 @@ class Updater {
         }
     }
 
-    private static async getDownloadUrl(): Promise<{ url: string, name: string } | null> {
+    private static async getDownloadUrl(): Promise<{ url: string, name: string, digest?: string } | null> {
         try {
             const release = await this.getLatestRelease();
             const targetAsset = this.findAsset(release.assets);
-            return targetAsset ? { url: targetAsset.browser_download_url, name: targetAsset.name } : null;
+            return targetAsset ? { url: targetAsset.browser_download_url, name: targetAsset.name, digest: targetAsset.digest } : null;
         } catch (error) {
             this.logger.error(`Failed to fetch release assets: ${(error as Error).message}`);
             return null;
@@ -176,7 +180,7 @@ class Updater {
     }
 
     // The download for this computer among a release's files
-    private static findAsset(assets: { name: string, browser_download_url: string }[]) {
+    private static findAsset(assets: { name: string, browser_download_url: string, digest?: string }[]) {
         const arm = process.arch === "arm64";
         if (process.platform === "win32") {
             return assets.find((a) => a.name.includes("Setup") && a.name.endsWith(".exe"))

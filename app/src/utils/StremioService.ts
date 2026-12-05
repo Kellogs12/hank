@@ -1,6 +1,7 @@
 import { getLogger } from "./logger";
 import { basename, dirname, join, resolve } from "path";
-import { existsSync, unlinkSync } from "fs";
+import { createReadStream, existsSync, unlinkSync } from "fs";
+import { createHash } from "crypto";
 import { execFile, spawn } from "child_process";
 import { promisify } from "util";
 import * as process from 'process';
@@ -69,13 +70,19 @@ class StremioService {
                 return;
             }
             
-            const { url: assetUrl, isZip } = assetInfo;
+            const { url: assetUrl, isZip, digest } = assetInfo;
             const tempDir = app.getPath("temp");
             const fileName = basename(assetUrl);
             const destPath = join(tempDir, fileName);
 
             this.logger.info(`Downloading latest Stremio Service (${release.tag_name}) in ${destPath}`);
             await this.downloadFile(assetUrl, destPath);
+            // GitHub keeps each release file's sha256: an installer that doesn't match is never run
+            if (!digest || (await this.sha256(destPath)) !== digest) {
+                this.logger.error(`Stremio Service download didn't match its published checksum; not installing.`);
+                try { unlinkSync(destPath); } catch { /* already gone */ }
+                return;
+            }
             this.logger.info("Download complete. Installing...");
 
             switch (platform) {
@@ -128,16 +135,23 @@ class StremioService {
         });
     }
     
-    private static getAssetInfoForPlatform(release: any, platform: string): { url: string, isZip?: boolean } | null {
+    private static sha256(path: string): Promise<string> {
+        return new Promise((resolve, reject) => {
+            const hash = createHash("sha256");
+            createReadStream(path).on("data", (chunk) => hash.update(chunk)).on("end", () => resolve("sha256:" + hash.digest("hex"))).on("error", reject);
+        });
+    }
+
+    private static getAssetInfoForPlatform(release: any, platform: string): { url: string, isZip?: boolean, digest?: string } | null {
         if (!release.assets || !Array.isArray(release.assets)) return null;
         
         // For windows, check if a .exe setup file is available, if not fallback to zip archive
         if (platform === "win32") {
             let asset = release.assets.find((a: any) => /\.exe$/i.test(a.name));
-            if (asset) return { url: asset.browser_download_url, isZip: false };
+            if (asset) return { url: asset.browser_download_url, isZip: false, digest: asset.digest };
             
             asset = release.assets.find((a: any) => /-windows\.zip$/i.test(a.name));
-            if (asset) return { url: asset.browser_download_url, isZip: true };
+            if (asset) return { url: asset.browser_download_url, isZip: true, digest: asset.digest };
             
             return null;
         }
@@ -151,7 +165,7 @@ class StremioService {
         if (!pattern) return null;
         
         const asset = release.assets.find((a: any) => pattern.test(a.name));
-        return asset ? { url: asset.browser_download_url } : null;
+        return asset ? { url: asset.browser_download_url, digest: asset.digest } : null;
     }
     
     // Checks the HTTP status and follows every redirect, so an error page is never saved as the installer
