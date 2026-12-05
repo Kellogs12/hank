@@ -6,7 +6,7 @@ name: Android apps
 #
 # Release builds are signed with dx.bi TV's key, kept in the repository's secrets:
 #   DXBI_TV_KEYSTORE_B64       the keystore, base64-encoded
-#   DXBI_TV_KEYSTORE_PASSWORD  its password (the key uses the same one; alias dxbi-tv)
+#   DXBI_TV_KEYSTORE_PASSWORD  its password (the key uses the same one; alias hank-tv)
 # Without them the apps are only compiled and tested, never signed or attached, so a release never gets a differently signed APK
 # (Android would refuse to install it over the real one).
 on:
@@ -64,7 +64,7 @@ jobs:
         env:
           DXBI_TV_KEYSTORE: ${{ runner.temp }}/dxbi-tv.jks
           DXBI_TV_KEYSTORE_PASSWORD: ${{ secrets.DXBI_TV_KEYSTORE_PASSWORD }}
-          DXBI_TV_KEY_ALIAS: dxbi-tv
+          DXBI_TV_KEY_ALIAS: hank-tv
           DXBI_TV_KEY_PASSWORD: ${{ secrets.DXBI_TV_KEYSTORE_PASSWORD }}
 
       - uses: actions/upload-artifact@v4
