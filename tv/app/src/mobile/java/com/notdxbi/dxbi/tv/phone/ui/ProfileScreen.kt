@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material.icons.filled.Person
@@ -58,6 +59,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -82,6 +84,7 @@ import com.notdxbi.dxbi.tv.phone.Title
 import com.notdxbi.dxbi.tv.phone.Viewer
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.json.JSONArray
 import org.json.JSONObject
 
 // ---------------------------------------------------------------------------------------------------
@@ -107,6 +110,8 @@ fun ProfileScreen(
     if (reporting) ReportDialog(stremio) { reporting = false }
     var tracking by rememberSaveable { mutableStateOf(false) }
     if (tracking) TrackingDialog(stremio) { tracking = false }
+    var debrid by rememberSaveable { mutableStateOf(false) }
+    if (debrid) DebridDialog(stremio) { debrid = false }
     LazyColumn(
         Modifier.fillMaxSize().background(Dx.Background).windowInsetsPadding(WindowInsets.safeDrawing),
         contentPadding = PaddingValues(bottom = 24.dp + LocalBarSpace.current),
@@ -134,6 +139,7 @@ fun ProfileScreen(
                 Line(Icons.Filled.Download, "Downloads", "Films and episodes saved to watch offline", onClick = onDownloads)
                 Line(Icons.Filled.BarChart, "Your stats", "How long you've watched, what and when", onClick = onStats)
                 Line(Icons.Filled.Checklist, "Tracking", "AniList, MyAnimeList, Trakt and Simkl") { tracking = true }
+                Line(Icons.Filled.Key, "Debrid accounts", "Real-Debrid, TorBox, AllDebrid and Premiumize, for caching progress") { debrid = true }
                 Line(Icons.Filled.Tune, "Customise Home", "Order and hide Home's rows", onClick = onCustomiseHome)
                 Line(Icons.Filled.Settings, "Hank settings", "Rows, reviews, skipping, watch party and more", onClick = onSettings)
                 Line(Icons.Filled.Subtitles, "Playback & subtitles", "Languages, subtitles, next episode, streaming server", onClick = onStremioSettings)
@@ -293,6 +299,72 @@ private fun TrackingDialog(stremio: Stremio, onClose: () -> Unit) {
                     }
                 }
                 s.optString("last").takeIf { it.isNotEmpty() }?.let { Text(it, color = Color(0xFF8EE59A), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 12.dp)) }
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text("Done") } },
+    )
+}
+
+/** Debrid accounts (dx.bi's own, as on the desktop and TV): keys stay on this phone and only go to their own service */
+@Composable
+private fun DebridDialog(stremio: Stremio, onClose: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var services by remember { mutableStateOf<JSONArray?>(null) }
+    var checking by remember { mutableStateOf<String?>(null) }
+    // (typed keys live only here, never saved by Compose's state across restarts)
+    val typed = remember { mutableStateMapOf<String, String>() }
+    LaunchedEffect(Unit) {
+        services = stremio.debrid("state") as? JSONArray
+        (stremio.debrid("refresh") as? JSONArray)?.let { services = it }
+    }
+    fun act(id: String, op: String, vararg args: Any?) = scope.launch {
+        checking = id
+        (stremio.debrid(op, id, *args) as? JSONArray)?.let { services = it }
+        checking = null
+        typed.remove(id)
+    }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("Debrid accounts") },
+        text = {
+            val list = services
+            if (list == null) CircularProgressIndicator()
+            else Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text("Optional. Keys stay on this phone: they aren't synced, and each goes only to its own service. Your addons keep their own debrid settings.", color = Dx.Muted, style = MaterialTheme.typography.bodySmall)
+                for (i in 0 until list.length()) {
+                    val a = list.getJSONObject(i)
+                    val id = a.optString("id")
+                    val name = a.optString("name")
+                    val busy = checking == id
+                    Column(Modifier.fillMaxWidth().padding(top = 14.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(name, color = Dx.Text, style = MaterialTheme.typography.titleSmall)
+                                Text(if (busy) "Checking with $name…" else a.optString("status"), color = Dx.Faint, style = MaterialTheme.typography.bodySmall)
+                            }
+                            if (a.optBoolean("usable") && a.optBoolean("added") && !busy) TextButton(onClick = { act(id, "remove") }) { Text("Remove") }
+                        }
+                        if (a.optBoolean("usable") && !a.optBoolean("added") && !busy) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                OutlinedTextField(
+                                    value = typed[id].orEmpty(),
+                                    onValueChange = { typed[id] = it.trim() },
+                                    placeholder = { Text("API key") },
+                                    singleLine = true,
+                                    visualTransformation = PasswordVisualTransformation(),
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
+                                    modifier = Modifier.weight(1f),
+                                )
+                                TextButton(enabled = typed[id].orEmpty().isNotEmpty(), onClick = { act(id, "add", typed[id].orEmpty()) }) { Text("Add") }
+                            }
+                            a.optString("page").takeIf { it.startsWith("https://") }?.let { page ->
+                                TextButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page))) }) { Text("Get your key") }
+                            }
+                        }
+                        a.optString("note").takeIf { it.isNotEmpty() }?.let { Text(it, color = Dx.Accent, style = MaterialTheme.typography.bodySmall) }
+                    }
+                }
             }
         },
         confirmButton = { TextButton(onClick = onClose) { Text("Done") } },

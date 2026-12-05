@@ -311,7 +311,7 @@ fun DetailScreen(stremio: Stremio, type: String, id: String, preview: Title?, pl
                             Spacer(Modifier.width(8.dp))
                             Text("Episodes", color = Dx.Text, style = MaterialTheme.typography.labelLarge)
                         }
-                        StreamPicker(current, if (episodic) episodeLine else "Streams", if (downloadMode) "Tap a stream to download it" else null, onPlay = { play(it) }, modifier = Modifier.fillMaxSize(), onPlayIn = ::play, downloading = downloadMode)
+                        StreamPicker(current, if (episodic) episodeLine else "Streams", if (downloadMode) "Tap a stream to download it" else null, onPlay = { play(it) }, modifier = Modifier.fillMaxSize(), onPlayIn = ::play, downloading = downloadMode, stremio = stremio)
                     }
                 }
             }
@@ -343,6 +343,7 @@ fun DetailScreen(stremio: Stremio, type: String, id: String, preview: Title?, pl
                 onPlay = { play(it) },
                 onPlayIn = ::play,
                 downloading = downloadMode,
+                stremio = stremio,
                 modifier = Modifier.fillMaxWidth().heightIn(max = 680.dp),
                 bottom = 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
             )

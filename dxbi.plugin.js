@@ -13232,7 +13232,7 @@
 
     status(id, acc, now = Date.now()) {
       const p = DEBRID_ACCOUNTS[id];
-      if (!this.usable(id)) return "Works in the Hank desktop and Android TV apps";
+      if (!this.usable(id)) return "Works in the Hank desktop and Android apps";
       if (this.busy === id) return `Checking with ${p.name}…`;
       if (!acc) return "Not added";
       if (acc.refused) return `${p.name} no longer accepts this key: add it again`;
@@ -13431,7 +13431,11 @@
     // { state: "add" | "caching" | "ready" | "failed", label } for a row, or null when Hank leaves it alone.
     // A failed one isn't added again: picking it does what the addon does.
     stateOf(el) {
-      const r = this.rows.get(webTorrents.norm(el.getAttribute("href")));
+      return this.stateFor(el.getAttribute("href"));
+    },
+    // (the same, for a stream's player address: the phone's own list)
+    stateFor(link) {
+      const r = this.rows.get(webTorrents.norm(link));
       if (!r) return null;
       const k = `${r.site}|${r.hash}`;
       const t = this.lists.get(r.site)?.map.get(r.hash);
@@ -19577,6 +19581,42 @@
         connect: (site) => animeSync.connectAny(site),
         cancel: () => { animeSync.cancel(); return animeSync.state(); },
         disconnect: (site) => { animeSync.disconnectAny(site); return animeSync.state(); },
+      },
+      // Debrid accounts and caching progress (the phones' own screens). Keys go in and never come
+      // back out: state says only whether one is there and what the service said about it
+      debrid: {
+        state() {
+          const a = debridAccounts.all();
+          return Object.keys(DEBRID_ACCOUNTS).map((id) => ({
+            id,
+            name: DEBRID_ACCOUNTS[id].name,
+            page: DEBRID_ACCOUNTS[id].page,
+            usable: debridAccounts.usable(id),
+            added: !!(a[id] && !a[id].refused),
+            busy: debridAccounts.busy === id,
+            status: debridAccounts.status(id, a[id]),
+            note: debridAccounts.notes[id] || "",
+          }));
+        },
+        async add(id, key) { await debridAccounts.add(id, key); return this.state(); },
+        remove(id) { debridAccounts.remove(id); return this.state(); },
+        async refresh() { await debridAccounts.refresh(); return this.state(); },
+        // { player address: { state, label } } for the open title's uncached debrid streams
+        async cache() {
+          if (!debridAccounts.keys().length) return {};
+          await debridCache.refresh();
+          await debridCache.poll();
+          const out = {};
+          // (keyed by the address phone.streams gave, as the phone has it)
+          for (const x of (phoneStreams ? phoneStreams.items : [])) { const link = x.st.deepLinks.player; const st = debridCache.stateFor(link); if (st) out[link] = st; }
+          return out;
+        },
+        // Picking one that isn't ready: adds it to the account, as the computer does
+        async addStream(link) {
+          const r = debridCache.rows.get(webTorrents.norm(link));
+          if (r) await debridCache.add(r);
+          return this.cache();
+        },
       },
       // Downloads (Downloads.kt): the stream to save for one film or episode in a quality ("best",
       // "2160", "1080", "720", "small"), picked straight from the addons as the computer does, in

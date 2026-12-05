@@ -417,6 +417,9 @@ class Stremio(context: Context, val engine: Engine, private val scope: Coroutine
     /** Tracking (dx.bi's phone.tracking): "state", "connect" (gives the sign-in link), "cancel", "disconnect" */
     suspend fun tracking(op: String, vararg args: Any?): Any? = dx("phone.tracking.$op", *args)
 
+    /** Debrid (dx.bi's phone.debrid): "state", "add", "remove", "refresh"; "cache" and "addStream" for the open title's streams */
+    suspend fun debrid(op: String, vararg args: Any?): Any? = dx("phone.debrid.$op", *args)
+
     suspend fun saveSetting(key: String, value: Any?) {
         ask("saveSetting", JSONObject().put("key", key).put("value", value ?: JSONObject.NULL))
         refreshExtras()

@@ -80,6 +80,7 @@ jobs:
           node tools/caching-progress-test.mjs
           node tools/library-folders-test.mjs
           node tools/remind-me-test.mjs
+          node tools/phone-debrid-test.mjs
           node tools/engine-test.mjs
           node tools/engine-contract-test.mjs
           node tools/anime-relay/test.mjs
