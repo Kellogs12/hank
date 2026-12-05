@@ -8122,7 +8122,7 @@
     steps.push(() => { quickPlay.note().catch(() => { /* next sync */ }); }, () => { streamHealth.ensure().catch(() => { /* next sync */ }); });
     steps.push(() => reviews.ensure(), () => hideButton.ensure(), () => { endsAt.ensure().catch(() => { /* next sync */ }); }, () => { calendarFill.ensure().catch(() => { /* next sync */ }); }, () => { restrict.guard().catch(() => { /* next sync */ }); });
     if (currentRoute() !== "player") {
-      steps.push(() => cloudSync.watch(), () => hero.ensure(), filterRows, () => homeLayout.ensure(), () => myList.ensure(), () => forYou.ensure(), updateAllArrows, syncCards, () => librarySort.ensure(), () => libraryWatched.ensure(), applyWatchedTitles);
+      steps.push(() => cloudSync.watch(), () => hero.ensure(), filterRows, () => homeLayout.ensure(), () => myList.ensure(), () => forYou.ensure(), updateAllArrows, syncCards, () => librarySort.ensure(), () => libraryWatched.ensure(), () => libraryFolders.ensure(), applyWatchedTitles);
     }
     // One failing step must never stop the others
     for (const step of steps) {
@@ -8137,7 +8137,7 @@
       scheduleSync();
       // Library's watched filters hide titles in the same frame Stremio draws them (a whole sync
       // later, the wrong titles were on screen for a moment)
-      if (currentRoute() === "library") { try { libraryWatched.ensure(); } catch (_) { /* next sync */ } }
+      if (currentRoute() === "library") { try { libraryWatched.ensure(); libraryFolders.ensure(); } catch (_) { /* next sync */ } }
       // Streams get their dx.bi rows before the browser paints, so Stremio's own never show
       if (currentRoute() === "detail" && streamRows.waiting()) {
         try { streamTools.ensure(); streamRows.ensure(); } catch (_) { /* next sync */ }
@@ -8580,7 +8580,16 @@
   #app .dxl-sorted [class*="selectable-inputs-container"] [class*="chip"][class*="active"] { background: transparent !important; border-color: rgba(255,255,255,.14) !important; color: rgba(255,255,255,.6) !important; }
   .dxl-opt { height: 2.3rem; padding: 0 1rem; border-radius: 1.15rem; font-size: .84rem !important; }
   .dxl-select { height: 2.3rem; border-radius: 1.15rem; }
-  .dxl-off, .dxl-watch-off { display: none !important; }
+  .dxl-off, .dxl-watch-off, .dxl-folder-off { display: none !important; }
+  .dxl-folders { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; padding: 0 1.5rem .9rem; }
+  .dxl-folders > * { flex: none; }
+  .dxl-folders::before { content: "Folders"; margin-right: .35rem; color: rgba(255,255,255,.45); font: 600 .8rem Inter, system-ui, sans-serif; }
+  .dxl-sep { width: 1px; height: 1.4rem; margin: 0 .3rem; background: rgba(255,255,255,.16); }
+  .dxl-note { color: rgba(255,255,255,.6); font: 500 .8rem Inter, system-ui, sans-serif; }
+  .dxl-picking [class*="meta-item-container"] { cursor: copy; }
+  .dxl-picking [class*="meta-item-container"]:not(.dxl-in-folder) { opacity: .5; }
+  .dxl-in-folder { position: relative; }
+  .dxl-in-folder::after { content: "✓"; position: absolute; top: .5rem; right: .5rem; width: 1.8rem; height: 1.8rem; display: grid; place-items: center; border-radius: 50%; background: var(--dx-accent, #e50914); color: #fff; font: 700 1rem Inter, system-ui, sans-serif; pointer-events: none; }
   .dxl-empty { padding: 3rem var(--dx-gutter, 4%); color: var(--dx-text-2, #a3a3ab); font-size: 1.05rem; }
 
   body.dx-watched-dim:is([data-dx-route="discover"], [data-dx-route="search"], [data-dx-route="board"]) #app [data-dx-watched] { opacity: .38; transition: opacity .2s ease; }
@@ -10230,7 +10239,7 @@
 
   // Hank's own sync server (tools/profile-sync); empty turns viewer sync off
   const SYNC_ENDPOINT = "https://hank-sync.keeganlabutte77.workers.dev/sync";
-  const SYNCED = /^(viewers|libraryOwners|kidsAllow|(homeLayout|hidden|cwDismissed|progress):[\w-]{1,40})$/;
+  const SYNCED = /^(viewers|libraryOwners|kidsAllow|(homeLayout|hidden|cwDismissed|progress|folders):[\w-]{1,40})$/;
   const SYNC_MAX_VALUE = 100 * 1024;
 
   // Two copies of the same thing, from two devices. Nothing here touches the page or the store.
@@ -17450,6 +17459,213 @@
       }).catch(() => { /* core busy: next sync */ }).finally(() => { this.busy = false; });
     },
   };
+
+  // ---------------------------------------------------------------------------
+  // Library folders: each viewer's own folders of library titles (synced as folders:<viewer>), shown
+  // as a row under the library's filters, with every title in one marked watched or unwatched at once.
+  // ---------------------------------------------------------------------------
+
+  const FOLDERS_MAX = 50;
+  const FOLDER_ITEMS_MAX = 2000; // (all of them stay well under the sync service's 100 KB a value)
+
+  // A viewer's folders as saved, with anything malformed or over the limits left out
+  function cleanFolders(v) {
+    const list = Array.isArray(v && v.list) ? v.list : [];
+    return list
+      .filter((f) => f && typeof f.id === "string" && typeof f.name === "string" && Array.isArray(f.items))
+      .slice(0, FOLDERS_MAX)
+      .map((f) => ({ id: f.id.slice(0, 20), name: f.name.trim().slice(0, 40) || "Folder", items: [...new Set(f.items.filter((x) => typeof x === "string" && x.length <= 200))].slice(0, FOLDER_ITEMS_MAX) }));
+  }
+
+  const libraryFolders = {
+    pick: "", // the folder shown ("": all of the library)
+    editing: false, // picking which titles are in it
+    asking: "", // "new" or "rename" while the name field shows
+    confirming: "", // "watched", "unwatched" or "delete": waiting for the second press
+    confirmTimer: null,
+    busy: false,
+    note: "",
+    sig: "",
+    wired: false,
+
+    list() {
+      return cleanFolders(store.get(viewers.key("folders"), null));
+    },
+    save(list) {
+      store.set(viewers.key("folders"), { list: cleanFolders({ list }) });
+      this.sig = "";
+      scheduleSync();
+    },
+    current() {
+      return this.list().find((f) => f.id === this.pick) || null;
+    },
+
+    create(name) {
+      const list = this.list();
+      if (list.length >= FOLDERS_MAX) { this.note = `${FOLDERS_MAX} folders at most`; return; }
+      const id = `f${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+      this.save([...list, { id, name, items: [] }]);
+      this.pick = id;
+      this.editing = true; // a new folder starts with picking what goes in it
+    },
+    rename(name) {
+      this.save(this.list().map((f) => (f.id === this.pick ? { ...f, name } : f)));
+    },
+    remove() {
+      this.save(this.list().filter((f) => f.id !== this.pick));
+      this.pick = "";
+      this.editing = false;
+    },
+    toggle(itemId) {
+      this.save(this.list().map((f) => {
+        if (f.id !== this.pick) return f;
+        const has = f.items.includes(itemId);
+        if (!has && f.items.length >= FOLDER_ITEMS_MAX) { this.note = `${FOLDER_ITEMS_MAX} titles a folder at most`; return f; }
+        return { ...f, items: has ? f.items.filter((x) => x !== itemId) : [...f.items, itemId] };
+      }));
+    },
+
+    // Every title of the folder that's still in the library, through Stremio's own Mark as watched
+    async mark(watched) {
+      const f = this.current();
+      const { getState, dispatch } = core();
+      if (!f || !dispatch || this.busy) return;
+      this.busy = true;
+      try {
+        const state = getState && await getState("library").catch(() => null);
+        const inLibrary = new Set(((state && state.catalog) || []).map((x) => x._id));
+        const ids = f.items.filter((id) => inLibrary.has(id));
+        for (const id of ids) await dispatch({ action: "Ctx", args: { action: "LibraryItemMarkAsWatched", args: { id, is_watched: watched } } });
+        this.note = `${ids.length} title${ids.length === 1 ? "" : "s"} marked ${watched ? "watched" : "unwatched"}`;
+        libraryWatched.at = 0; // (its watched filter asks Stremio again)
+      } finally {
+        this.busy = false;
+        this.sig = "";
+        scheduleSync();
+      }
+    },
+
+    // Bulk changes and deleting take a second press within 4 s
+    confirm(what, run) {
+      if (this.confirming === what) {
+        clearTimeout(this.confirmTimer);
+        this.confirming = "";
+        run();
+        return;
+      }
+      this.confirming = what;
+      clearTimeout(this.confirmTimer);
+      this.confirmTimer = setTimeout(() => { this.confirming = ""; this.sig = ""; scheduleSync(); }, 4000);
+    },
+
+    onBar(e) {
+      const b = e.target.closest("[data-f]");
+      if (!b) return;
+      const act = b.dataset.f;
+      this.note = "";
+      if (act === "all") { this.pick = ""; this.editing = false; this.asking = ""; }
+      else if (act === "pick") { this.pick = b.dataset.id; this.editing = false; this.asking = ""; }
+      else if (act === "new" || act === "rename") this.asking = act;
+      else if (act === "cancel") this.asking = "";
+      else if (act === "save") this.saveName(b.closest(".dxl-folders").querySelector(".dxl-name"));
+      else if (act === "edit") this.editing = !this.editing;
+      else if (act === "watched" || act === "unwatched") this.confirm(act, () => this.mark(act === "watched"));
+      else if (act === "delete") this.confirm("delete", () => this.remove());
+      this.sig = "";
+      scheduleSync();
+    },
+
+    saveName(input) {
+      const name = String((input && input.value) || "").trim().slice(0, 40);
+      if (!name) return;
+      if (this.asking === "new") this.create(name);
+      else this.rename(name);
+      this.asking = "";
+    },
+
+    // Picking which titles are in the folder: a press on a poster puts it in or takes it out
+    onCard: (e) => {
+      const self = libraryFolders;
+      if (!self.editing || currentRoute() !== "library") return;
+      const card = e.target.closest('#app [class*="library-container"] [class*="meta-items-container"] > [class*="meta-item-container"]');
+      const info = card && cardInfo(card);
+      if (!info) return;
+      e.preventDefault();
+      e.stopPropagation();
+      self.toggle(info.id);
+      scheduleSync();
+    },
+
+    render(bar) {
+      const list = this.list();
+      const f = this.current();
+      if (this.pick && !f) { this.pick = ""; this.editing = false; }
+      const sig = JSON.stringify([list, this.pick, this.editing, this.asking, this.confirming, this.busy, this.note]);
+      if (sig === this.sig && bar.firstChild) return;
+      this.sig = sig;
+      const btn = (act, label, on = false, extra = "") => `<button class="dxl-opt${on ? " is-on" : ""}" data-f="${act}"${extra}>${esc(label)}</button>`;
+      if (this.asking) {
+        const value = this.asking === "rename" && f ? f.name : "";
+        bar.innerHTML = `<input class="dxe-input dxl-name" maxlength="40" aria-label="Folder name" placeholder="Folder name" value="${esc(value)}">${btn("save", "Save")}${btn("cancel", "Cancel")}`;
+        bar.querySelector(".dxl-name").focus();
+        return;
+      }
+      const sure = (what, label) => (this.confirming === what ? "Press again to confirm" : label);
+      bar.innerHTML = [
+        btn("all", "All", !this.pick),
+        ...list.map((x) => btn("pick", `${x.name} (${x.items.length})`, x.id === this.pick, ` data-id="${esc(x.id)}"`)),
+        btn("new", "+ New folder"),
+        ...(f ? [
+          '<span class="dxl-sep" aria-hidden="true"></span>',
+          btn("edit", this.editing ? "Done" : "Add or remove titles", this.editing),
+          this.busy ? '<span class="dxl-note">Marking…</span>' : `${btn("watched", sure("watched", "Mark all watched"))}${btn("unwatched", sure("unwatched", "Mark all unwatched"))}`,
+          btn("rename", "Rename"),
+          btn("delete", sure("delete", "Delete folder")),
+        ] : []),
+        this.editing ? '<span class="dxl-note">Press a title to put it in this folder or take it out</span>' : "",
+        this.note ? `<span class="dxl-note" role="status">${esc(this.note)}</span>` : "",
+      ].join("");
+    },
+
+    ensure() {
+      const lib = currentRoute() === "library" ? document.querySelector('#app [class*="library-container"]') : null;
+      const inputs = lib && lib.querySelector('[class*="selectable-inputs-container"]');
+      if (!inputs) { this.editing = false; this.asking = ""; return; }
+      let bar = lib.querySelector(".dxl-folders");
+      if (!bar) {
+        ensureExtrasStyle();
+        bar = document.createElement("div");
+        bar.className = "dxl-folders";
+        bar.addEventListener("click", (e) => this.onBar(e));
+        for (const type of ["keydown", "keyup", "keypress"]) bar.addEventListener(type, (e) => {
+          if (!e.target.matches(".dxl-name")) return;
+          e.stopPropagation(); // (Stremio's own shortcuts stay out of the name field)
+          if (e.type !== "keydown") return;
+          if (e.key === "Enter") { this.saveName(e.target); this.sig = ""; scheduleSync(); }
+          if (e.key === "Escape") { this.asking = ""; this.sig = ""; scheduleSync(); }
+        });
+        (lib.querySelector(".dxl-tools") || inputs).after(bar);
+        this.sig = "";
+      }
+      if (!this.wired) {
+        this.wired = true;
+        document.addEventListener("click", this.onCard, true);
+      }
+      this.render(bar);
+      const f = this.current();
+      const inside = new Set(f ? f.items : []);
+      const cards = [...lib.querySelectorAll('[class*="meta-items-container"] > [class*="meta-item-container"]')];
+      for (const c of cards) {
+        const info = cardInfo(c);
+        const has = !!info && inside.has(info.id);
+        // picking: every title shows, with the ones in the folder ticked; otherwise only the folder's
+        c.classList.toggle("dxl-folder-off", !!f && !this.editing && !has);
+        c.classList.toggle("dxl-in-folder", !!f && this.editing && has);
+      }
+      lib.classList.toggle("dxl-picking", !!f && this.editing);
+    },
+  };
+
 
   // Watched titles in Discover, Search and Home rows: Stremio marks them itself; CSS does the rest
   function applyWatchedTitles() {

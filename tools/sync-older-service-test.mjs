@@ -17,7 +17,7 @@ const sync = pick("  const cloudSync = {", "\n  // -----------------------------
 
 // The service as it was before it knew "progress:" keys
 const dir = mkdtempSync(join(tmpdir(), "dxbi-sync-"));
-const worker = readFileSync(join(root, "tools/profile-sync/worker.js"), "utf8").replace(/\r\n/g, "\n").replace("|progress):", "):");
+const worker = readFileSync(join(root, "tools/profile-sync/worker.js"), "utf8").replace(/\r\n/g, "\n").replace("|progress|folders):", "):");
 assert.ok(!/cwDismissed\|progress/.test(worker), "older service made");
 writeFileSync(join(dir, "worker.js"), worker);
 
