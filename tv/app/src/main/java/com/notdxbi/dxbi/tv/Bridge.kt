@@ -114,6 +114,15 @@ class Bridge(private val activity: MainActivity) {
         Phone.pageMessage(json)
     }
 
+    /** A Real-Debrid or TorBox call the page can't read itself (DebridFetch); the answer goes to __dxbiTv.fetched */
+    @JavascriptInterface
+    fun debridFetch(token: String, id: Int, json: String) {
+        if (!allowed(token)) return
+        DebridFetch.run(json) { status, body ->
+            activity.js("window.__dxbiTv && window.__dxbiTv.fetched && window.__dxbiTv.fetched($id, $status, ${JSONObject.quote(body)})")
+        }
+    }
+
     /** Looks for streaming servers on the network; the page hears back through __dxbiTv.serversFound */
     @JavascriptInterface
     fun findServers(token: String) {

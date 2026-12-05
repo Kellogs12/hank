@@ -18,7 +18,7 @@ const saved = new Map();
 let calls = [];
 let replies = {}; // host → [status, body]
 const ctx = {
-  console, JSON, Object, Array, String, Number, Date, Math, Error, Promise, URLSearchParams, URL,
+  console, JSON, Object, Array, String, Number, Date, Math, Error, Promise, URLSearchParams, URL, FormData, TypeError,
   API: null, IN_APP: false,
   AbortSignal: { timeout: () => undefined },
   localStorage: { getItem: (k) => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, v) },
@@ -31,7 +31,7 @@ const ctx = {
     return { status, ok: status < 400, json: async () => body };
   },
 };
-vm.runInNewContext(`${source.slice(from, to + 5)}\n${source.slice(rFrom, rTo + 4)}\nthis.debridAccounts = debridAccounts; this.DEBRID_ACCOUNTS = DEBRID_ACCOUNTS; this.redact = redact;`, ctx);
+vm.runInNewContext(`${source.slice(from, to + 5)}\n${source.slice(rFrom, rTo + 4)}\nthis.debridAccounts = debridAccounts; this.debridFetch = debridFetch; this.DEBRID_ACCOUNTS = DEBRID_ACCOUNTS; this.redact = redact;`, ctx);
 const { debridAccounts: d, redact } = ctx;
 const stored = () => JSON.parse(saved.get("dxbi.debrid") || "{}");
 
@@ -40,7 +40,7 @@ assert.equal(d.usable("realdebrid"), false);
 assert.equal(d.usable("torbox"), false);
 assert.equal(d.usable("alldebrid"), true);
 assert.equal(d.usable("premiumize"), true);
-assert.match(d.status("realdebrid", null), /desktop app/);
+assert.match(d.status("realdebrid", null), /desktop and Android TV apps/);
 ctx.IN_APP = true;
 assert.equal(d.usable("realdebrid"), true);
 console.log("PASS Real-Debrid and TorBox only where their answers can be read");
@@ -112,3 +112,64 @@ console.log("PASS saved keys never reach a problem report");
 // Sync: none of this is in what's synced between devices
 assert.ok(!/debrid/.test(source.match(/const SYNCED = (.*);/)[1]), "debrid keys aren't synced");
 console.log("PASS debrid keys aren't synced");
+
+// On Android the app makes Real-Debrid and TorBox calls (no CORS for the page); the others stay plain fetches
+{
+  const asked = [];
+  ctx.window = { __dxbiTv: { debridFetch: async (req) => { asked.push(req); return { status: 200, body: JSON.stringify({ username: "tv-user" }) }; } } };
+  assert.equal(d.usable("realdebrid"), true, "offered on Android");
+  assert.equal(d.usable("torbox"), true);
+  const who = await d.check("realdebrid", "KEYKEYKEY1");
+  assert.equal(who.name, "tv-user");
+  assert.deepEqual(JSON.parse(JSON.stringify(asked[0])), { url: "https://api.real-debrid.com/rest/1.0/user", method: "GET", headers: { Authorization: "Bearer KEYKEYKEY1" }, body: "" });
+  // form bodies arrive as text with their type
+  await ctx.debridFetch("https://api.real-debrid.com/rest/1.0/torrents/addMagnet", { method: "POST", headers: { Authorization: "Bearer k" }, body: new URLSearchParams({ magnet: "magnet:?xt=urn:btih:ab" }) });
+  assert.equal(asked[1].headers["Content-Type"], "application/x-www-form-urlencoded");
+  assert.equal(asked[1].body, "magnet=magnet%3A%3Fxt%3Durn%3Abtih%3Aab");
+  const form = new FormData();
+  form.append("magnet", "magnet:?xt=urn:btih:cd");
+  await ctx.debridFetch("https://api.torbox.app/v1/api/torrents/createtorrent", { method: "POST", body: form });
+  const boundary = asked[2].headers["Content-Type"].match(/^multipart\/form-data; boundary=(\S+)$/)[1];
+  assert.equal(asked[2].body, `--${boundary}\r\nContent-Disposition: form-data; name="magnet"\r\n\r\nmagnet:?xt=urn:btih:cd\r\n--${boundary}--\r\n`);
+  // another service, or an address that only mentions one, goes through the page's own fetch
+  calls = [];
+  replies["api.alldebrid.com"] = [200, {}];
+  await ctx.debridFetch("https://api.alldebrid.com/v4/user?agent=hank", {});
+  replies["evil.example"] = [200, {}];
+  await ctx.debridFetch("https://evil.example/?u=https://api.torbox.app/", {});
+  assert.equal(asked.length, 3);
+  assert.equal(calls.length, 2);
+  // no answer from the app: a failure, as a failed fetch is
+  ctx.window.__dxbiTv.debridFetch = async () => ({ status: 0, body: "" });
+  await assert.rejects(ctx.debridFetch("https://api.torbox.app/v1/api/user/me", {}), /Failed to fetch/);
+  delete ctx.window;
+}
+console.log("PASS on Android, Real-Debrid and TorBox calls go through the app; nothing else does");
+
+// The TV page's side of it (dxbi-tv.js): each answer from the app reaches the call that asked, and
+// a call the app never answers gives up
+{
+  const tvSource = readFileSync(join(root, "tv/app/src/main/assets/dxbi-tv.js"), "utf8");
+  const start = tvSource.indexOf("  if (bridge.debridFetch) {");
+  const end = tvSource.indexOf("\n  }\n", start);
+  assert.ok(start > 0 && end > start, "the TV page's debridFetch found");
+  const sent = [];
+  const timers = [];
+  const page = {
+    TOKEN: "t", tv: {}, JSON, Map, Promise,
+    bridge: { debridFetch: (token, id, json) => sent.push({ token, id, req: JSON.parse(json) }) },
+    setTimeout: (fn) => timers.push(fn), clearTimeout: () => {},
+  };
+  vm.runInNewContext(tvSource.slice(start, end + 4), page);
+  const a = page.tv.debridFetch({ url: "https://api.torbox.app/a" });
+  const b = page.tv.debridFetch({ url: "https://api.torbox.app/b" });
+  assert.deepEqual(sent.map((x) => [x.token, x.req.url]), [["t", "https://api.torbox.app/a"], ["t", "https://api.torbox.app/b"]]);
+  page.tv.fetched(sent[1].id, 201, "b");
+  page.tv.fetched(sent[0].id, 200, "a");
+  page.tv.fetched(sent[0].id, 500, "late"); // (a second answer to the same call is ignored)
+  assert.deepEqual([await a, await b].map((r) => ({ ...r })), [{ status: 200, body: "a" }, { status: 201, body: "b" }]);
+  const c = page.tv.debridFetch({ url: "https://api.torbox.app/c" });
+  timers.at(-1)();
+  assert.deepEqual({ ...(await c) }, { status: 0, body: "" });
+}
+console.log("PASS on a TV, each answer from the app reaches its own call, and an unanswered call gives up");
