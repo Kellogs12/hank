@@ -9,7 +9,7 @@ import vm from "node:vm";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const source = readFileSync(join(root, "dxbi.plugin.js"), "utf8").replace(/\r\n/g, "\n")
   .replace(/const TRAKT_CLIENT_ID = "[^"]*";/, 'const TRAKT_CLIENT_ID = "tid";')
-  .replace('const SIMKL_CLIENT_ID = "";', 'const SIMKL_CLIENT_ID = "sid";');
+  .replace(/const SIMKL_CLIENT_ID = "[^"]*";/, 'const SIMKL_CLIENT_ID = "sid";');
 const from = source.indexOf("  const TRAKT_CLIENT_ID = ");
 const to = source.indexOf("\n  };\n", source.indexOf("  const tracking = {", from));
 assert.ok(from > 0 && to > from, "tracking found");

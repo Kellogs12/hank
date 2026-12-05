@@ -12338,7 +12338,7 @@
   // ---------------------------------------------------------------------------
 
   const TRAKT_CLIENT_ID = "hDP6AvJK840B8SHopQ4fGBV-4MFaojeuGrH8-6S2pZo"; // app.trakt.tv → Settings → Your API apps (redirect URI urn:ietf:wg:oauth:2.0:oob)
-  const SIMKL_CLIENT_ID = ""; // simkl.com → Settings → Developer → New app
+  const SIMKL_CLIENT_ID = "b7a15150b856388f3e9ea38a42758ebe92801cf7766c609ff1dfce4620c3052c"; // simkl.com → Settings → Developer → New app
   const TRAKT_AUTH = "https://auth.trakt.tv";
   const TRAKT_API = "https://api.trakt.tv";
   const SIMKL_API = "https://api.simkl.com";
