@@ -6164,6 +6164,12 @@
         if (target === owner || by === target) return false;
         return by === owner || (mods.includes(by) && !mods.includes(target));
       },
+      // A member's timeline speaks for itself and moves on a little at a time; the host's heartbeat
+      // repeats whoever's is current. (A huge revision or someone else's name would freeze the party.)
+      mayState({ from, host, state, current }) {
+        if (!state || !Number.isSafeInteger(state.rev)) return false;
+        return from === host || (state.by === from && state.rev <= (current || 0) + 1000);
+      },
       // Pretending to buffer would pause everybody, so a viewer gets a few waits
       mayWait(times, now) {
         return times.filter((t) => now - t < 300000).length < 3;
@@ -6811,7 +6817,7 @@
             ui.render();
             break;
           case "state":
-            if (this.mayControl(msg.from)) this.acceptState(msg.state, p);
+            if (this.mayControl(msg.from) && partyRules.mayState({ from: msg.from, host: this.hostId(), state: msg.state, current: this.state && this.state.rev })) this.acceptState(msg.state, p);
             break;
           case "ping":
             if (msg.to === this.me) this.send({ type: "pong", to: msg.from, id: msg.id, t0: msg.t0, th: this.hostNow() });
@@ -10237,12 +10243,12 @@
   // device, so a title Mum watched on the TV landed in the first viewer's Continue Watching on the
   // computer. With two or more viewers, the viewers and what's theirs follow the account through
   // tools/profile-sync (way of working from Nathflix, by Lavagnou). The session key goes to that Worker
-  // only, which checks it with Stremio and never keeps it. The parental PIN stays on each device.
+  // only, which checks it with Stremio and never keeps it. The parental PIN goes too, as its hash.
   // ---------------------------------------------------------------------------
 
   // Hank's own sync server (tools/profile-sync); empty turns viewer sync off
   const SYNC_ENDPOINT = "https://hank-sync.keeganlabutte77.workers.dev/sync";
-  const SYNCED = /^(viewers|libraryOwners|kidsAllow|(homeLayout|hidden|cwDismissed|progress|folders):[\w-]{1,40})$/;
+  const SYNCED = /^(viewers|libraryOwners|kidsAllow|parentPin|(homeLayout|hidden|cwDismissed|progress|folders):[\w-]{1,40})$/;
   const SYNC_MAX_VALUE = 100 * 1024;
 
   // Two copies of the same thing, from two devices. Nothing here touches the page or the store.
@@ -10424,6 +10430,9 @@
         this.failures = 0;
         this.retryAt = 0;
         const received = Array.isArray(answer.entries) ? answer.entries : [];
+        // a PIN set here before this device first synced doesn't replace the account's
+        if (first && received.some((e) => e && e.k === "parentPin")) delete store.data.parentPin;
+        this.capTimes(Number(answer.now));
         this.merge(received);
         if (Number(answer.now)) this.local(sinceKey, String(answer.now));
         // this device's first sync with this account: what it already has goes up too
@@ -10465,6 +10474,13 @@
       if (ours) this.dirty.add(key);
       else this.dirty.delete(key);
       return !same;
+    },
+
+    // A clock running fast stamps changes ahead of the server's, which keeps them at its own time:
+    // bring them back to it too, or this device would never take a later change from another one
+    capTimes(now) {
+      if (!(now > 0)) return;
+      for (const [k, entry] of Object.entries(store.data)) if (SYNCED.test(k) && entry.t > now) entry.t = now;
     },
 
     merge(list) {
@@ -10596,8 +10612,8 @@
       return viewer;
     },
     async remove(id, pin) {
-      // removing the kids profile you're on would leave it for someone else's
-      if (id === this.list().current && !(await this.kidsMayLeave("Removing this viewer needs the parental PIN.", pin))) return false;
+      // from a kids profile, removing any viewer needs the PIN (the phone calls this directly)
+      if (!(await this.kidsMayLeave("Removing this viewer needs the parental PIN.", pin))) return false;
       const v = this.list();
       if (v.list.length < 2) return false;
       viewerLibrary.forget(id);

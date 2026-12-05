@@ -28,6 +28,14 @@ assert.equal(may("guest"), false, "a viewer can't control");
 assert.equal(may("guest", { open: true }), true, "everyone can when the host opens it up");
 console.log("PASS host and mods control, viewers don't, unless the host opens it up");
 
+const state = (rev, by) => ({ rev, by });
+assert.equal(rules.mayState({ from: "mod", host: "host", state: state(6, "mod"), current: 5 }), true, "a member's own next step counts");
+assert.equal(rules.mayState({ from: "mod", host: "host", state: state(2 ** 53, "mod"), current: 5 }), false, "a huge jump would freeze everyone else");
+assert.equal(rules.mayState({ from: "mod", host: "host", state: state(6, ""), current: 5 }), false, "nobody speaks under another name");
+assert.equal(rules.mayState({ from: "mod", host: "host", state: state(6.5, "mod"), current: 5 }), false);
+assert.equal(rules.mayState({ from: "host", host: "host", state: state(40, "mod"), current: 5 }), true, "the host repeats whoever's step is current");
+console.log("PASS a member can't freeze the party with a huge or borrowed revision");
+
 assert.equal(may("guest", { ownerHere: false, host: "mod" }), false, "host away: the mods carry on, not viewers");
 assert.equal(may("mod", { ownerHere: false, host: "mod" }), true);
 assert.equal(may("guest", { ownerHere: false, mods: [], online: ["guest", "other"], host: "guest" }), true, "nobody in charge: the stand-in keeps it going");

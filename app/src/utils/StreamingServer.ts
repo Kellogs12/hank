@@ -142,7 +142,8 @@ for (const name of ["spawn", "spawnSync", "execFile", "execFileSync", "exec", "e
             const file = createWriteStream(dest);
 
             const request = (downloadUrl: string) => {
-                https.get(downloadUrl, { headers: { "User-Agent": "dxbi" } }, (res) => {
+                // no data for 30 s ends it, so a stalled connection can't hold up the streaming server
+                const req = https.get(downloadUrl, { headers: { "User-Agent": "dxbi" } }, (res) => {
                     // Handle redirects (GitHub releases use redirects)
                     if (res.statusCode && res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
                         const redirectUrl = new URL(res.headers.location, downloadUrl).toString();
@@ -169,6 +170,7 @@ for (const name of ["spawn", "spawnSync", "execFile", "execFileSync", "exec", "e
                     file.close();
                     reject(err);
                 });
+                req.setTimeout(30000, () => req.destroy(new Error(`Download of ${url} stalled`)));
             };
 
             request(url);
@@ -343,7 +345,7 @@ for (const name of ["spawn", "spawnSync", "execFile", "execFileSync", "exec", "e
     private static async fetchText(url: string): Promise<string> {
         return new Promise((resolve, reject) => {
             const request = (fetchUrl: string) => {
-                https.get(fetchUrl, { headers: { "User-Agent": "dxbi" } }, (res) => {
+                const req = https.get(fetchUrl, { headers: { "User-Agent": "dxbi" } }, (res) => {
                     if (res.statusCode && res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
                         request(new URL(res.headers.location, fetchUrl).toString());
                         return;
@@ -356,6 +358,7 @@ for (const name of ["spawn", "spawnSync", "execFile", "execFileSync", "exec", "e
                     res.on('data', chunk => data += chunk);
                     res.on('end', () => resolve(data));
                 }).on("error", err => reject(err));
+                req.setTimeout(30000, () => req.destroy(new Error(`${url} stalled`)));
             };
             request(url);
         });

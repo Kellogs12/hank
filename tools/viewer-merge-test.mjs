@@ -53,8 +53,8 @@ assert.deepEqual(plain(syncMerge.owners({ tt1: [] }, { tt1: ["va"] }, false)), {
 assert.deepEqual(plain(syncMerge.latest({ a: 5, b: 1 }, { a: 2, c: 3 })), { a: 5, b: 1, c: 3 });
 console.log("PASS owners merge title by title; dismissals keep the latest");
 
-assert.ok(SYNCED.test("viewers") && SYNCED.test("hidden:va") && SYNCED.test("homeLayout:main") && SYNCED.test("cwDismissed:va"));
-for (const k of ["parentPin", "stats:va", "playback:va", "tune:va", "meta:tt1"]) assert.ok(!SYNCED.test(k), k);
+assert.ok(SYNCED.test("viewers") && SYNCED.test("hidden:va") && SYNCED.test("homeLayout:main") && SYNCED.test("cwDismissed:va") && SYNCED.test("parentPin"), "the parental PIN (a hash) follows the account");
+for (const k of ["stats:va", "playback:va", "tune:va", "meta:tt1"]) assert.ok(!SYNCED.test(k), k);
 console.log("PASS only what's meant to leave the device can");
 
 // The bug itself: the PC has never heard of the title; the sync says it's Mum's and moves her data
@@ -106,4 +106,14 @@ single.cloudSync.changed("viewers");
 assert.equal(single.cloudSync.on(), false);
 assert.equal(single.cloudSync.dirty.size, 0, "one viewer: nothing leaves the device");
 console.log("PASS a device with one viewer sends nothing");
+
+// A device whose clock runs fast: after a sync its own times come back to the server's, so a later
+// change from another device still lands here
+const fastData = { "hidden:v0": { t: 5000, v: ["mine"] }, "dxbi.notSynced": { t: 5000, v: 1 } };
+const fast = setup(fastData);
+fast.cloudSync.capTimes(100);
+fast.cloudSync.merge([{ k: "hidden:v0", t: 150, v: ["theirs"] }]);
+assert.deepEqual(plain(fastData["hidden:v0"].v), ["theirs"]);
+assert.equal(fastData["dxbi.notSynced"].t, 5000, "only synced keys are touched");
+console.log("PASS a device with a fast clock still takes later changes from the others");
 process.exit(0);
