@@ -83,13 +83,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
 
       # The signature of the plugin the apps update to between releases (tools/sign-plugin.mjs; app.yml attaches the plugin)
+      # (signed and checked on every run, so a key that doesn't match the apps' tv/plugin-signing.pub
+      # shows up before a release, not as updates that silently never arrive)
       - name: Attach the signed plugin
-        if: env.HAS_KEY == 'true' && github.event_name == 'release'
+        if: env.HAS_KEY == 'true'
         working-directory: .
         run: |
           if [ -z "$HANK_PLUGIN_KEY" ]; then echo "::warning::HANK_PLUGIN_KEY isn't set: apps get plugin updates only with app releases"; exit 0; fi
           node tools/sign-plugin.mjs dxbi.plugin.js
-          gh release upload "${{ github.event.release.tag_name }}" dxbi.plugin.js.sig --clobber
+          base64 -d < tv/plugin-signing.pub | openssl pkey -pubin -inform DER -out "$RUNNER_TEMP/plugin.pub.pem"
+          base64 -d < dxbi.plugin.js.sig > "$RUNNER_TEMP/plugin.sig"
+          openssl dgst -sha256 -verify "$RUNNER_TEMP/plugin.pub.pem" -signature "$RUNNER_TEMP/plugin.sig" dxbi.plugin.js
+          if [ "${{ github.event_name }}" = release ]; then gh release upload "${{ github.event.release.tag_name }}" dxbi.plugin.js.sig --clobber; fi
         env:
           GH_TOKEN: ${{ github.token }}
           HANK_PLUGIN_KEY: ${{ secrets.HANK_PLUGIN_KEY }}
