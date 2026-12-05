@@ -99,6 +99,7 @@ class Stremio(context: Context, val engine: Engine, private val scope: Coroutine
                 delay(400)
                 loadHome()
                 refreshExtras()
+                syncReminders()
             }
         }
         // The library changing (watched something, added to My List, another device) changes dx.bi's rows
@@ -429,7 +430,13 @@ class Stremio(context: Context, val engine: Engine, private val scope: Coroutine
     fun chooseViewer(id: String, pin: String? = null, refused: () -> Unit = {}) = scope.launch {
         if (dx("viewers.select", id, pin) == false) refused()
         refreshExtras()
+        syncReminders()
     }
+
+    // Remind me (dx.bi's phone.reminders): each viewer's own, said by Android at the air time (Reminders.kt)
+    suspend fun reminded(id: String): Boolean = dx("phone.reminders.has", id) == true
+    suspend fun remind(id: String, name: String): Boolean = (dx("phone.reminders.toggle", id, name) == true).also { syncReminders() }
+    fun syncReminders() = scope.launch { (dx("phone.reminders.upcoming") as? JSONArray)?.let { com.notdxbi.dxbi.tv.Reminders.schedule(app, it) } }
 
     /** A new viewer (their own library, progress and stats), who's then watching */
     fun addViewer(name: String, pin: String? = null, refused: () -> Unit = {}) = scope.launch {

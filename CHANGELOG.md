@@ -4,6 +4,7 @@
 
 - **Debrid on Android phones.** *Debrid accounts* is now in the phone app's Profile, and uncached debrid releases in its stream list say *Add to my debrid*, *Caching 42%* or *Cached: play*, as on the desktop. Tapping one that isn't ready adds it to your account. Keys stay on the phone.
 - **Debrid on iPhone.** The same *Debrid Accounts* screen (under Account) and caching labels in the streams list. Real-Debrid and TorBox work there too: the app makes those two services' calls itself, as on Android.
+- **Remind me on phones, even with Hank closed.** Android phones and iPhone get *Remind me* on a library show's page, and the phone says each new episode at its air time, whether Hank is open or not. Android sets the reminders again after a restart. (Desktop and TV still say it while Hank is open.)
 - **Weekly upstream sync.** Every Monday a workflow merges dx.bi's changes into the `upstream-sync` branch and reports on an issue.
 
 ## 3.1.0

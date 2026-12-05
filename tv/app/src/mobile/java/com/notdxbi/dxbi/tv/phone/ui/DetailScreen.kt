@@ -44,6 +44,8 @@ import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Theaters
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -62,6 +64,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -159,6 +162,7 @@ fun DetailScreen(stremio: Stremio, type: String, id: String, preview: Title?, pl
 
     // (Android 13 and later ask before an app shows notifications: downloads show their progress in one)
     val notifications = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) {}
+    val remindScope = androidx.compose.runtime.rememberCoroutineScope()
 
     fun play(option: StreamOption, target0: Phone.Target = Phone.Target.Player) {
         val target = if (downloadMode && target0 == Phone.Target.Player) Phone.Target.Download else target0
@@ -241,6 +245,17 @@ fun DetailScreen(stremio: Stremio, type: String, id: String, preview: Title?, pl
                 val watched = details?.title?.watched == true
                 Action(if (watched) Icons.Filled.Visibility else Icons.Outlined.VisibilityOff, if (watched) "Watched" else "Mark watched", enabled = ready) { stremio.setWatched(!watched) }
                 Action(if (reviewsOpen) Icons.Filled.Star else Icons.Outlined.StarBorder, "Reviews") { reviewsOpen = !reviewsOpen }
+                // Remind me: a library show's new episodes, said by the phone when they're out, Hank open or not
+                if (episodic && inList) {
+                    var reminding by remember(id) { mutableStateOf<Boolean?>(null) }
+                    LaunchedEffect(id) { reminding = stremio.reminded(id) }
+                    Action(if (reminding == true) Icons.Filled.NotificationsActive else Icons.Outlined.NotificationsNone, if (reminding == true) "Reminding" else "Remind me", enabled = reminding != null) {
+                        if (reminding != true && android.os.Build.VERSION.SDK_INT >= 33 &&
+                            androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                        ) notifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                        remindScope.launch { reminding = stremio.remind(id, title.name) }
+                    }
+                }
                 title.trailer?.let { yt ->
                     Action(Icons.Filled.Theaters, "Trailer") {
                         openLink(context, "https://www.youtube.com/watch?v=$yt")
