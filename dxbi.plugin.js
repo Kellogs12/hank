@@ -590,6 +590,7 @@
   // ---------------------------------------------------------------------------
 
   const ICONS = {
+    bell: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>',
     key: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.8-9.8M17 6l3 3M14 9l2 2"/></svg>',
     anime: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"/><path d="M9 10l2 2 4-4"/></svg>',
     sliders: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>',
@@ -8119,7 +8120,7 @@
     steps.push(() => { titleColour.ensure().catch(() => { /* next sync */ }); }, () => webSettings.ensure(), () => settingsPage.ensure());
     if (currentRoute() === "detail") steps.push(() => tracking.ensure().catch(() => {}), () => { streamHealth.refresh().catch(() => { /* next sync */ }); }, () => streamTools.ensure(), () => streamHealth.mark(), () => streamRows.ensure(), () => quickPlay.ensure(), () => webTorrents.ensure(), () => debridCache.ensure());
     if (!IN_TV) steps.push(() => downloads.ensure());
-    steps.push(() => { quickPlay.note().catch(() => { /* next sync */ }); }, () => { streamHealth.ensure().catch(() => { /* next sync */ }); });
+    steps.push(() => { quickPlay.note().catch(() => { /* next sync */ }); }, () => { streamHealth.ensure().catch(() => { /* next sync */ }); }, () => reminders.check());
     steps.push(() => reviews.ensure(), () => hideButton.ensure(), () => { endsAt.ensure().catch(() => { /* next sync */ }); }, () => { calendarFill.ensure().catch(() => { /* next sync */ }); }, () => { restrict.guard().catch(() => { /* next sync */ }); });
     if (currentRoute() !== "player") {
       steps.push(() => cloudSync.watch(), () => hero.ensure(), filterRows, () => homeLayout.ensure(), () => myList.ensure(), () => forYou.ensure(), updateAllArrows, syncCards, () => librarySort.ensure(), () => libraryWatched.ensure(), () => libraryFolders.ensure(), applyWatchedTitles);
@@ -8434,6 +8435,8 @@
   .dxe-air:hover, .dxe-air:focus-visible { transform: scale(1.03); }
   .dxe-air-art { position: absolute; inset: 0; background-size: cover; background-position: center; }
   .dxe-air::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgba(0,0,0,.92) 0%, rgba(0,0,0,.45) 45%, transparent 75%); }
+  .dxe-air-bell { position: absolute; z-index: 2; top: .5rem; right: .5rem; width: 1.7rem; height: 1.7rem; display: grid; place-items: center; border-radius: 50%; background: rgba(0,0,0,.6); color: #fff; }
+  .dxe-air-bell svg { width: 1rem; height: 1rem; }
   .dxe-air-badge { position: absolute; z-index: 2; top: .55rem; left: .55rem; padding: .18rem .45rem; border-radius: .2rem; background: var(--dx-accent, #e50914); font: 800 .66rem/1.2 Inter, system-ui, sans-serif !important; letter-spacing: .06em; }
   .dxe-air-text { position: absolute; z-index: 2; left: .8rem; right: .8rem; bottom: .7rem; display: flex; flex-direction: column; gap: .15rem; }
   .dxe-air-text b { font: 800 1rem/1.2 Inter, system-ui, sans-serif !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -11524,6 +11527,15 @@
       } else {
         row.querySelector(':scope > .dx-hide-btn[data-kind="kids"]')?.remove();
       }
+      // Remind me: shows in the library, whose episodes Hank follows (episodes.index)
+      if (t.type === "series" && episodes.index.has(t.id)) {
+        const on = reminders.has(t.id);
+        this.button(row, "remind", on ? "Reminding you" : "Remind me", on ? "Stop telling me about new episodes" : "Tell me when a new episode is out", () => {
+          reminders.toggle(t.id, dpage.logoName(box) || (episodes.index.get(t.id) || {}).name || "");
+        });
+      } else {
+        row.querySelector(':scope > .dx-hide-btn[data-kind="remind"]')?.remove();
+      }
       row.querySelectorAll(":scope > .dx-hide-btn").forEach((b) => dpage.native(b, row));
     },
 
@@ -11549,10 +11561,10 @@
         row.append(b);
       }
       b.dxAct = act;
-      const html = `${kind === "hide" ? ICONS.eyeOff : ICONS.people}<span>${esc(label)}</span>`;
+      const html = `${kind === "hide" ? ICONS.eyeOff : kind === "remind" ? ICONS.bell : ICONS.people}<span>${esc(label)}</span>`;
       if (b.innerHTML !== html) b.innerHTML = html;
       b.title = tip;
-      b.classList.toggle("is-on", /^(Hidden|Allowed)/.test(label));
+      b.classList.toggle("is-on", /^(Hidden|Allowed|Reminding)/.test(label));
     },
 
     toast(info) {
@@ -14066,7 +14078,7 @@
         this.remove();
         return;
       }
-      if (!this.el || this.builtFor !== episodes.version) this.build(items.slice(0, 12));
+      if (!this.el || this.builtFor !== `${episodes.version}|${reminders.version}|${viewers.current().id}`) this.build(items.slice(0, 12));
       // after the billboard, before the first row
       const heroEl = host.querySelector(":scope > .dx-hero");
       if (heroEl) {
@@ -14097,6 +14109,7 @@
           <button class="dxe-air${out ? " is-out" : ""}" data-href="/detail/series/${encodeURIComponent(id)}">
             <span class="dxe-air-art" style="background-image:${layers || "none"}"></span>
             ${out ? '<span class="dxe-air-badge">NEW</span>' : ""}
+            ${reminders.has(id) ? `<span class="dxe-air-bell" role="img" aria-label="Reminder on" title="You'll be told when it's out">${ICONS.bell}</span>` : ""}
             <span class="dxe-air-text">
               <b>${esc(e.name || "")}</b>
               <span>S${ep.s} · E${ep.e}${title ? ` · ${esc(title)}` : ""}${more > 0 ? ` · +${more} more` : ""}</span>
@@ -14112,13 +14125,103 @@
         });
       }
       this.el = el;
-      this.builtFor = episodes.version;
+      this.builtFor = `${episodes.version}|${reminders.version}|${viewers.current().id}`;
     },
 
     remove() {
       if (this.el) this.el.remove();
       this.el = null;
       this.builtFor = -1;
+    },
+  };
+
+  // ---------------------------------------------------------------------------
+  // Remind me: a library show's new episodes, said the moment they're out, as a notification on
+  // desktop and web (in the app on a TV). Each viewer's own, on this device, checked while Hank is open.
+  // ---------------------------------------------------------------------------
+  const reminders = {
+    version: 0,
+    timer: null,
+    told: new Set(), // "show|season|episode" already said here, this session
+
+    key: (viewer = viewers.current().id) => `dxbi.reminders:${viewer}`,
+    load(viewer) {
+      try { const v = JSON.parse(localStorage.getItem(this.key(viewer)) || "{}"); return v && typeof v === "object" ? v : {}; } catch (_) { return {}; }
+    },
+    save(all) {
+      try { localStorage.setItem(this.key(), JSON.stringify(all)); } catch (_) { /* full: not kept */ }
+      this.version++;
+    },
+    has(id) {
+      return !!this.load()[id];
+    },
+
+    // On: from now, so an episode that came out before the press isn't said
+    toggle(id, name) {
+      const all = this.load();
+      if (all[id]) delete all[id];
+      else {
+        all[id] = { name: String(name || "").slice(0, 120), since: Date.now() };
+        // (a browser asks once, and only after a press; the desktop app and TVs don't ask)
+        if (!IN_TV && typeof Notification !== "undefined" && Notification.permission === "default") Promise.resolve(Notification.requestPermission()).catch(() => {});
+      }
+      this.save(all);
+    },
+
+    // Episodes out since each reminder last said one: the newest per show is said, at most a day late
+    due(all, index, now = Date.now()) {
+      const out = [];
+      for (const [id, r] of Object.entries(all)) {
+        const e = index.get(id);
+        const eps = ((e && (e.all || e.upcoming)) || []).filter((ep) => ep.t <= now && ep.t > (r.since || 0) && now - ep.t < 86400000);
+        if (!eps.length) continue;
+        const ep = eps.reduce((a, b) => (b.t > a.t ? b : a));
+        out.push({ id, name: (e && e.name) || r.name || "A show", ep, count: eps.length });
+      }
+      return out;
+    },
+
+    check() {
+      if (!this.timer) this.timer = setInterval(() => this.check(), 60000);
+      const all = this.load();
+      if (!Object.keys(all).length) return;
+      episodes.refresh();
+      const due = this.due(all, episodes.index);
+      if (!due.length) return;
+      for (const d of due) {
+        all[d.id] = { ...all[d.id], since: d.ep.t };
+        const k = `${d.id}|${d.ep.s}|${d.ep.e}`;
+        if (this.told.has(k)) continue;
+        this.told.add(k);
+        this.notify(d);
+      }
+      this.save(all);
+    },
+
+    notify(d) {
+      const title = `${d.name}: new episode${d.count > 1 ? "s" : ""}`;
+      const body = `S${d.ep.s} · E${d.ep.e}${d.ep.n && !/^episode\s*\d+$/i.test(d.ep.n) ? ` · ${d.ep.n}` : ""} is out now${d.count > 1 ? ` (+${d.count - 1} more)` : ""}`;
+      const open = () => navigate(`/detail/series/${encodeURIComponent(d.id)}`);
+      if (IN_TV) {
+        if (window.__dxbiTv && window.__dxbiTv.toast) window.__dxbiTv.toast(`${title}. ${body}`);
+        return;
+      }
+      if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+        try {
+          const n = new Notification(title, { body, tag: `hank-${d.id}-${d.ep.s}-${d.ep.e}` });
+          n.onclick = () => { window.focus(); open(); n.close(); };
+          return;
+        } catch (_) { /* (a browser that only notifies from a service worker): said on the page instead */ }
+      }
+      ensureExtrasStyle();
+      document.querySelectorAll(".dxe-toast.dxe-remind").forEach((x) => x.remove());
+      const el = document.createElement("div");
+      el.className = "dxe-toast dxe-remind";
+      el.setAttribute("role", "status");
+      el.innerHTML = `<span><b>${esc(title)}</b> ${esc(body)}</span><button>Open</button>`;
+      el.querySelector("button").addEventListener("click", () => { el.remove(); open(); });
+      document.body.append(el);
+      setTimeout(() => el.remove(), 15000);
     },
   };
 

@@ -75,6 +75,7 @@ jobs:
           node tools/debrid-accounts-test.mjs
           node tools/caching-progress-test.mjs
           node tools/library-folders-test.mjs
+          node tools/remind-me-test.mjs
           node tools/anime-relay/test.mjs
       - name: Just press Play picks the right stream
         run: node tools/quick-play-test.mjs
