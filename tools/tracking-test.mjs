@@ -32,6 +32,7 @@ const ctx = {
   viewers: { current: () => ({ id: viewer, name: viewer }) },
   scrobble: { on: () => () => {} },
   animeSync: { render() {} },
+  importHistory: { seen: () => null },
   log() {},
   location: { hash: "" },
   core: () => ({ getState: async () => metaState, dispatch: async (a, field) => { dispatched.push({ ...a.args, field }); } }),

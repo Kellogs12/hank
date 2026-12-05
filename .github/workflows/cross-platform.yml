@@ -70,6 +70,7 @@ jobs:
         run: |
           node tools/anime-sync-test.mjs
           node tools/tracking-test.mjs
+          node tools/import-history-test.mjs
           node tools/anime-relay/test.mjs
       - name: Just press Play picks the right stream
         run: node tools/quick-play-test.mjs
