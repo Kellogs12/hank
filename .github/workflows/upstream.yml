@@ -1,0 +1,33 @@
+name: Upstream sync
+
+on:
+  # Mondays: merge that week's dx.bi changes into upstream-sync and report on an issue
+  schedule:
+    - cron: "23 4 * * 1"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - tools/upstream-merge*.sh
+      - .github/workflows/upstream.yml
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Test the merge script
+        run: bash tools/upstream-merge-test.sh
+      - name: Merge upstream and report
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          bash tools/upstream-merge.sh

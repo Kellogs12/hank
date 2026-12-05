@@ -85,6 +85,32 @@ The **Basis** column ties every item to a source:
 
 **Critical path:** 1 → 2, then 5 → 6 → 7, then 12 → 13.
 
+## After 3.1
+
+What's left from the 17 weeks, plus the gaps 3.0 and 3.1 left behind. Same columns as above.
+
+| # | Ver | Release | What ships | Effort | Pri | Depends on | Basis |
+|---|---|---|---|---|---|---|---|
+| 1 | 3.2.0 | Upstream sync | A weekly workflow merges `notdxbi/dxbi-stremio` into an `upstream-sync` branch and opens an issue with the link to open the PR. A merge that conflicts gets an issue listing the files. | S | P0 | none | Week 2 (never built) |
+| 2 | 3.3.0 | Debrid on Android phones | The Debrid accounts and caching screens in the native phone app, reusing `DebridFetch.kt`. | M | P1 | none | Week 12 gap |
+| 3 | 3.4.0 | Debrid on iPhone | A native fetch through `messageHandlers` (like `DebridFetch.kt`), so Real-Debrid and TorBox work on iPhone, plus the screens. | M | P1 | 2 | Week 12 gap |
+| 4 | 3.5.0 | Remind me while closed | On Android and iPhone, schedule the OS notification for the air time when Remind me is set, so it fires with Hank closed. Desktop stays "while open" unless Hank gets a start-at-login tray mode (your call). | M | P2 | none | Week 16 gap |
+| 5 | 3.5.0 | Screenshots | The five images in `screenshots/`, taken on real devices with an account that shows nothing personal. **You do this.** | S | P2 | none | Week 17 (not done) |
+
+### Real-device checks (you do these)
+
+These have never been seen on a real device. Tick them off before the release that depends on them:
+
+- still watching, on TV and iPhone;
+- Cast;
+- the iPhone page restart;
+- an old PIN upgrading to PBKDF2;
+- debrid caching progress;
+- Real-Debrid or TorBox on a TV (needed before 2 and 3);
+- a Trakt or Simkl scrobble (writes to your real lists);
+- Remind-me notifications (needed before 4);
+- a real stream failure.
+
 ## Backlog (after 3.0)
 
 These come from the same research but don't fit in 17 weeks:
