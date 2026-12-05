@@ -48,3 +48,23 @@ export const torrentServer = (value: string) => {
     const s = (value || "http://127.0.0.1:11470").replace(/\/+$/, "");
     return /^https?:\/\/[^/\\]/i.test(s) ? s : null;
 };
+
+// Stream links come from addons: only real web or local file links, so one can't pass itself off as a
+// player option (and a file:// link naming another computer would reach out to it, on Windows)
+export function isPlayableUrl(streamUrl: unknown): streamUrl is string {
+    if (typeof streamUrl !== "string") return false;
+    try {
+        const u = new URL(streamUrl);
+        if (u.protocol === "file:") return !u.host && !/^[\\/]{2}/.test(decodeURIComponent(u.pathname));
+        return u.protocol === "http:" || u.protocol === "https:";
+    } catch {
+        return false;
+    }
+}
+
+// The downloads folder: from the page, only the default one (any other comes from the folder dialog,
+// [picked]), so a page can't point "Open folder" at an app or a share on another computer
+export const downloadsFolder = (folder: unknown, picked: boolean, fallback: string): string | null => {
+    const f = typeof folder === "string" ? folder.trim() : "";
+    return f && (picked || f === fallback) ? f : null;
+};

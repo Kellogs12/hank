@@ -70,6 +70,8 @@ console.log("PASS Simkl's completed films and watched episodes are read");
 const diary = 'Date,Name,Year,Letterboxd URI,Rating,Rewatch\n2024-01-01,Parasite,2019,https://boxd.it/a,5,\n2024-02-01,Parasite,2019,https://boxd.it/a,5,Yes\n2024-03-01,"Crouching Tiger, Hidden Dragon",2000,https://boxd.it/b,4,\n';
 assert.deepEqual(json(parseHistory(diary, "diary.csv")).lookup, [{ name: "Parasite", year: 2019 }, { name: "Crouching Tiger, Hidden Dragon", year: 2000 }]);
 assert.throws(() => parseHistory(diary, "watchlist.csv"), /watchlist/);
+// A short row (a line cut off after its first column) is skipped, not the end of the import
+assert.deepEqual(json(parseHistory("Title,Type,IMDB\nInception,movie,tt1375666\nThe Matrix\n", "simkl.csv")), { films: ["tt1375666"], shows: {}, lookup: [], skipped: 1 });
 assert.throws(() => parseHistory("a,b\n1,2\n"), /doesn't know this file/);
 console.log("PASS Letterboxd's diary is read once per film; its watchlist and unknown files are turned down");
 

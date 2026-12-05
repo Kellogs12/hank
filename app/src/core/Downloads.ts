@@ -10,7 +10,7 @@ import { promisify } from "util";
 import { IPC_CHANNELS } from "../constants";
 import StreamingServer from "../utils/StreamingServer";
 import { getLogger } from "../utils/logger";
-import { torrentServer } from "./pageFilters";
+import { downloadsFolder, torrentServer } from "./pageFilters";
 
 const logger = getLogger("Downloads");
 
@@ -167,7 +167,8 @@ class DownloadsImpl {
     /** [picked]: the folder came from the folder dialog; from the page, only the default one is taken */
     private async updateSettings(changes: unknown, picked = false) {
         const c = (changes && typeof changes === "object" ? changes : {}) as Record<string, unknown>;
-        if (typeof c.folder === "string" && c.folder.trim() && (picked || c.folder.trim() === defaultFolder())) this.settings.folder = c.folder.trim();
+        const folder = downloadsFolder(c.folder, picked, defaultFolder());
+        if (folder) this.settings.folder = folder;
         if (typeof c.quality === "string" && /^(ask|best|2160|1080|720|small)$/.test(c.quality)) this.settings.quality = c.quality;
         if (typeof c.autoDelete === "string" && /^(off|finished|day)$/.test(c.autoDelete)) this.settings.autoDelete = c.autoDelete;
         if (typeof c.parallel === "number" && c.parallel >= 1 && c.parallel <= 4) this.settings.parallel = Math.round(c.parallel);

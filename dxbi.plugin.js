@@ -11695,7 +11695,17 @@
   // The parental PIN: set in Who's watching → Manage viewers. Asked for to leave a kids profile, to
   // manage viewers, and to open Settings or Addons from a kids profile. (Kept as a hash.)
   const parentPin = {
+    // The PIN is kept (and synced) as a slow hash, so trying every PIN against it takes a while.
+    // shortcut: a 4-8 digit PIN can't be made safe from someone who has the hash, only slower; the
+    // lockout below is the real guard, in the app
     async hash(pin) {
+      const enc = new TextEncoder();
+      const key = await crypto.subtle.importKey("raw", enc.encode(pin), "PBKDF2", false, ["deriveBits"]);
+      const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: enc.encode("hank-pin-v2"), iterations: 150000 }, key, 256);
+      return "p2:" + [...new Uint8Array(bits)].map((b) => b.toString(16).padStart(2, "0")).join("");
+    },
+    // (how PINs were kept before 3.0: still accepted, and saved the new way once it's given)
+    async legacyHash(pin) {
       const data = new TextEncoder().encode("dxbi-pin:" + pin);
       return [...new Uint8Array(await crypto.subtle.digest("SHA-256", data))].map((b) => b.toString(16).padStart(2, "0")).join("");
     },
@@ -11725,8 +11735,11 @@
     },
 
     async verify(pin, saved) {
-      if ((await this.hash(String(pin).replace(/\s/g, ""))) === saved) {
+      const clean = String(pin).replace(/\s/g, "");
+      const right = String(saved).startsWith("p2:") ? (await this.hash(clean)) === saved : (await this.legacyHash(clean)) === saved;
+      if (right) {
         store.set("parentPinFails", null);
+        if (!String(saved).startsWith("p2:")) store.set("parentPin", await this.hash(clean));
         return true;
       }
       const f = store.get("parentPinFails", null);
@@ -12961,8 +12974,10 @@
     if (id >= 0) {
       // Simkl's CSV (and any list with an IMDb column): films only, as it has no episodes
       for (const r of rows) {
-        const t = type >= 0 ? r[type].toLowerCase() : "movie";
-        if (/^tt\d+$/.test(r[id].trim()) && /movie|film/.test(t)) out.films.push(r[id].trim()); else out.skipped++;
+        // (a short row, like a trailing one with a space, has no such column: skipped, not a failed import)
+        const t = type >= 0 ? String(r[type] || "").toLowerCase() : "movie";
+        const imdb = String(r[id] || "").trim();
+        if (/^tt\d+$/.test(imdb) && /movie|film/.test(t)) out.films.push(imdb); else out.skipped++;
       }
     } else if (name >= 0 && year >= 0 && uri >= 0) {
       // Letterboxd: watched.csv, diary.csv, ratings.csv. watchlist.csv has the same columns, so its name says.

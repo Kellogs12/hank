@@ -152,10 +152,7 @@ async function createWindow() {
         logger.info("Developer tools flag detected. Opening DevTools in detached mode...");
         mainWindow.webContents.openDevTools({ mode: "detach" }); 
     }
-    
-    // mainWindow.on('closed', () => {
-    //     if(!process.argv.includes("--no-stremio-service") && StremioService.isProcessRunning()) StremioService.terminate();
-    // });
+
 }
 
 // Use Stremio Service for streaming

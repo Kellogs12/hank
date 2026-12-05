@@ -7,7 +7,7 @@ import { IPC_CHANNELS } from '../constants';
 import { ipcMain, BrowserWindow, shell } from 'electron';
 import { homedir, tmpdir } from 'os';
 import { join } from 'path';
-import { customPlayerPath } from '../core/pageFilters';
+import { customPlayerPath, isPlayableUrl } from '../core/pageFilters';
 import { VALID_EXTERNAL_PLAYERS, type ExternalPlayer, type ExternalPlayerOptions, type ExternalPlayerStatus } from '../interfaces/ExternalPlayerTypes';
 
 const logger = getLogger("ExternalPlayerController");
@@ -62,16 +62,6 @@ let activeChild: ChildProcess | null = null;
 // The page keeps the progress of this launch (it asked to), and the window it's in
 let trackedWindow: BrowserWindow | null = null;
 const closeWatched = new WeakSet<BrowserWindow>();
-
-// Stream links come from addons: only real web or file links, so one can't pass itself off as a player option
-function isPlayableUrl(streamUrl: unknown): streamUrl is string {
-    if (typeof streamUrl !== 'string') return false;
-    try {
-        return ['http:', 'https:', 'file:'].includes(new URL(streamUrl).protocol);
-    } catch {
-        return false;
-    }
-}
 
 function findPlayerPath(player: 'vlc' | 'mpv' | 'iina'): string | null {
     const paths = PLAYER_PATHS[process.platform]?.[player] ?? [];

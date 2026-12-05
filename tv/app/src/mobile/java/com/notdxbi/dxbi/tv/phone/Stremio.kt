@@ -247,11 +247,6 @@ class Stremio(context: Context, val engine: Engine, private val scope: Coroutine
         answer.optJSONObject("stream") ?: error(answer.optString("error").ifEmpty { "Couldn't find a stream to download." })
     }
 
-    /** Plays through Stremio's player route, which dxbi-tv.js hands to the native player */
-    fun play(stream: Stream) = scope.launch {
-        stream.play?.let { ask("play", JSONObject().put("link", it)) }
-    }
-
     // ---------------------------------------------------------------------------------------------
     // Search and See All
 

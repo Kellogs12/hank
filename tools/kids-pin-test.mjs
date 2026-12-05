@@ -91,6 +91,21 @@ assert.equal(viewers.rename("dad", "Dad "), true, "a viewer keeps their own name
 assert.ok(viewers.add("Gran"), "a new name is fine");
 console.log("PASS no two viewers share a name");
 
+// The PIN is kept as a slow hash; one saved the old way still works, and is saved the new way once given
+{
+  const slow = await parentPin.hash("1234");
+  assert.match(slow, /^p2:[0-9a-f]{64}$/);
+  assert.notEqual(slow, await parentPin.legacyHash("1234"));
+  data.set("parentPinFails", null);
+  data.set("parentPin", await parentPin.legacyHash("2468"));
+  assert.equal(await parentPin.check("x", "1111"), false, "a wrong PIN is still wrong");
+  assert.equal(await parentPin.check("x", "2468"), true, "a PIN from before 3.0 still works");
+  assert.equal(data.get("parentPin"), await parentPin.hash("2468"), "…and is kept the new way from now on");
+  assert.equal(await parentPin.check("x", "2468"), true);
+  data.set("parentPinFails", null);
+  console.log("PASS the PIN is kept as a slow hash, and an older one still works");
+}
+
 // Storage full (a browser, with no disk copy): the per-title caches make room, so the PIN is still there after a reload
 {
   const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "dxbi.plugin.js"), "utf8").replace(/\r\n/g, "\n");

@@ -45,6 +45,19 @@ assert.equal(f.torrentServer("http://192.168.1.5:11470/"), "http://192.168.1.5:1
 for (const s of ["file:///C:/Users/u/AppData/Roaming/dxbi/downloads.json#", "javascript:x", "http:/\\x", "ftp://x"]) assert.equal(f.torrentServer(s), null, s);
 console.log("PASS torrent downloads only go through a web server");
 
+// Stream links for external players: web links and local files only
+for (const u of ["https://x/a.mkv", "http://127.0.0.1:11470/x/0", "file:///C:/Videos/a.mkv", "file:///home/me/a.mkv"]) assert.equal(f.isPlayableUrl(u), true, u);
+for (const u of ["file://evil.example/share/a.mkv", "file:////evil.example/share/a.mkv", "file:///%5C%5Cevil%5Cs%5Ca.mkv", "--script=x.lua", "javascript:x", "smb://x/a", 5]) assert.equal(f.isPlayableUrl(u), false, String(u));
+console.log("PASS external players get web links and local files, never another computer's");
+
+// The downloads folder: from the page only the default; any other only from the folder dialog
+assert.equal(f.downloadsFolder("/Users/me/Movies/Hank", false, "/Users/me/Movies/Hank"), "/Users/me/Movies/Hank");
+assert.equal(f.downloadsFolder("/System/Applications/Terminal.app", false, "/Users/me/Movies/Hank"), null);
+assert.equal(f.downloadsFolder("\\\\evil\\x", false, "C:\\Videos"), null);
+assert.equal(f.downloadsFolder("/Volumes/Disk/Films", true, "/Users/me/Movies/Hank"), "/Volumes/Disk/Films", "picked in the dialog");
+assert.equal(f.downloadsFolder("   ", true, "/x"), null);
+console.log("PASS the page can only set the default downloads folder");
+
 // The hover card's poster goes through artworkUrl like every other picture
 const hover = plugin.slice(plugin.indexOf("const media = ["), plugin.indexOf("const media = [") + 200);
 assert.ok(!/url\('\$\{info\.poster\}'\)/.test(plugin) && !/\$\{info\.poster\}"\)/.test(plugin), "no raw poster in a url()");
