@@ -130,6 +130,14 @@ const calm = { "hidden:v0": { t: 200, v: [{ key: "movie:x" }] } };
 setup(calm).cloudSync.merge([{ k: "hidden:v0", t: 300, v: [] }]);
 assert.deepEqual(plain(calm["hidden:v0"].v), []);
 console.log("PASS hidden and kids-allowed lists changed on two devices merge the safe way");
+// Folders made or changed on two devices before they synced: none is lost, the newer copy wins a shared one
+const shelves = { "folders:v0": { t: 200, v: { list: [{ id: "a", name: "Mine", items: ["tt1"] }, { id: "b", name: "Old", items: [] }] } } };
+setup(shelves).cloudSync.merge([{ k: "folders:v0", t: 300, v: { list: [{ id: "b", name: "Renamed", items: ["tt2"] }, { id: "c", name: "Theirs", items: [] }] } }], new Set(["folders:v0"]));
+assert.deepEqual(plain(shelves["folders:v0"].v.list).map((f) => `${f.id}:${f.name}`), ["b:Renamed", "c:Theirs", "a:Mine"]);
+const plainShelf = { "folders:v0": { t: 200, v: { list: [{ id: "a", name: "Mine", items: [] }] } } };
+setup(plainShelf).cloudSync.merge([{ k: "folders:v0", t: 300, v: { list: [] } }]);
+assert.deepEqual(plain(plainShelf["folders:v0"].v.list), [], "a delete made only elsewhere is taken");
+console.log("PASS folders changed on two devices keep every folder");
 
 // What's waiting to be sent survives the app closing
 const disk = new Map([["profile", JSON.stringify({ auth: { key: "k", user: { _id: "u1" } } })]]);

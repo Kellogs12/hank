@@ -48,6 +48,10 @@ jobs:
         run: echo "${{ secrets.DXBI_TV_KEYSTORE_B64 }}" | base64 -d > "$RUNNER_TEMP/dxbi-tv.jks"
 
       # GitHub's Ubuntu runners come with the Android SDK (ANDROID_HOME); Gradle fetches what's missing
+      - name: Unit tests
+        if: env.HAS_KEY == 'true'
+        run: ./gradlew testMobileDebugUnitTest --no-daemon
+
       - name: Build
         if: env.HAS_KEY == 'true'
         # two apps from the same code: dx.bi TV, and dx.bi for phones (build.gradle.kts, productFlavors)

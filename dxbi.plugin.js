@@ -10370,6 +10370,15 @@
       return out;
     },
 
+    // Folders changed on two devices at once: the newer copy wins a folder both have, a folder only
+    // one has is kept (so a folder deleted on one device comes back, but a new one is never lost)
+    folders(mine, theirs, theirsNewer) {
+      const [newer, older] = theirsNewer ? [theirs, mine] : [mine, theirs];
+      const list = [...((newer && newer.list) || [])];
+      for (const f of (older && older.list) || []) if (f && !list.some((g) => g && g.id === f.id)) list.push(f);
+      return { list };
+    },
+
     // A viewer's places from two devices: the newest place per title wins
     progress(mine, theirs) {
       const out = { ...(theirs || {}) };
@@ -10585,6 +10594,8 @@
         } else if ((/^hidden:/.test(key) || key === "kidsAllow") && Array.isArray(e.v) && Array.isArray(before) && (sent.has(key) || this.dirty.has(key))) {
           // both devices changed it: neither change is lost the unsafe way
           if (!this.keep(key, e, before, syncMerge.restrictions(key, before, e.v))) continue;
+        } else if (/^folders:/.test(key) && e.v && Array.isArray(e.v.list) && before && Array.isArray(before.list) && (sent.has(key) || this.dirty.has(key))) {
+          if (!this.keep(key, e, before, syncMerge.folders(before, e.v, newer))) continue;
         } else {
           if (!newer) continue;
           store.put(key, { t: e.t, v: e.v });
