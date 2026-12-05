@@ -8269,6 +8269,7 @@
   .dxv-top[data-dx-cache-label]::after, [data-dx-cache]:not([data-dxv])::after { content: attr(data-dx-cache-label); margin-left: .5rem; padding: .1rem .45rem; border-radius: .3rem; background: rgba(255,255,255,.14); color: #fff; font: 600 .72rem Inter, system-ui, sans-serif; white-space: nowrap; }
   [data-dx-cache="caching"] .dxv-top[data-dx-cache-label]::after, [data-dx-cache="caching"]:not([data-dxv])::after { background: rgba(255,196,0,.22); }
   [data-dx-cache="ready"] .dxv-top[data-dx-cache-label]::after, [data-dx-cache="ready"]:not([data-dxv])::after { background: rgba(70,211,105,.25); }
+  [data-dx-cache="failed"] .dxv-top[data-dx-cache-label]::after, [data-dx-cache="failed"]:not([data-dxv])::after { background: rgba(255,107,107,.25); }
   [data-dx-needs-app] .dxv-top::after { content: "Needs the app or debrid"; margin-left: .5rem; padding: .1rem .45rem; border-radius: .3rem; background: rgba(255,255,255,.14); color: #fff; font: 700 .7rem/1.4 Inter, system-ui, sans-serif; white-space: nowrap; }
   .dx-row-off { display: none !important; }
   [data-dx-ordered] { display: flex; flex-direction: column; }
@@ -13099,13 +13100,17 @@
   const magnetOf = (hash) => `magnet:?xt=urn:btih:${hash}`;
   const cachePct = (x) => Math.max(0, Math.min(99, Math.floor(Number(x) || 0)));
 
-  // Each service's torrent list, as { hash → { ready, progress (0-100) } }, and how to add one.
+  // Each service's torrent list, as [{ hash, progress (0-100), ready, failed }], and how to add one.
+  // (failed: dead, errored or stalled there, so it will never be ready)
   // Every call goes to the service's own API with its own key, in a header or the body.
   const DEBRID_CACHE = {
     realdebrid: {
       list: (key) => ({ url: "https://api.real-debrid.com/rest/1.0/torrents?limit=100", init: { headers: { Authorization: `Bearer ${key}` } } }),
-      // (4th: its id while Real-Debrid waits for the files to be chosen, which it does before starting)
-      read: (j) => (Array.isArray(j) ? j : []).map((t) => [t.hash, t.status === "downloaded" ? 100 : cachePct(t.progress), t.status === "downloaded", t.status === "waiting_files_selection" ? t.id : ""]),
+      // (select: its id while Real-Debrid waits for the files to be chosen, which it does before starting)
+      read: (j) => (Array.isArray(j) ? j : []).map((t) => ({
+        hash: t.hash, progress: t.status === "downloaded" ? 100 : cachePct(t.progress), ready: t.status === "downloaded",
+        failed: ["error", "magnet_error", "virus", "dead"].includes(t.status), select: t.status === "waiting_files_selection" ? t.id : "",
+      })),
       async add(key, hash, send) {
         const t = await send("https://api.real-debrid.com/rest/1.0/torrents/addMagnet", { method: "POST", headers: { Authorization: `Bearer ${key}` }, body: new URLSearchParams({ magnet: magnetOf(hash) }) });
         if (!t || !t.id) throw new Error("Real-Debrid didn't take it");
@@ -13116,7 +13121,7 @@
       list: (key) => ({ url: "https://api.torbox.app/v1/api/torrents/mylist?bypass_cache=true", init: { headers: { Authorization: `Bearer ${key}` } } }),
       read: (j) => ((j && Array.isArray(j.data)) ? j.data : []).map((t) => {
         const ready = !!(t.download_finished || t.download_present);
-        return [t.hash, ready ? 100 : cachePct((t.progress || 0) * 100), ready];
+        return { hash: t.hash, progress: ready ? 100 : cachePct((t.progress || 0) * 100), ready, failed: !ready && /error|failed|stalled/i.test(t.download_state || "") };
       }),
       async add(key, hash, send) {
         const body = new FormData();
@@ -13132,7 +13137,8 @@
         const m = j && j.data && j.data.magnets;
         return (Array.isArray(m) ? m : m && typeof m === "object" ? Object.values(m) : []).map((t) => {
           const ready = t.statusCode === 4;
-          return [t.hash, ready ? 100 : t.size > 0 ? cachePct((t.downloaded / t.size) * 100) : 0, ready];
+          // (codes 5 and up: upload failed, internal error, not downloaded in time, file too big…)
+          return { hash: t.hash, progress: ready ? 100 : t.size > 0 ? cachePct((t.downloaded / t.size) * 100) : 0, ready, failed: t.statusCode >= 5 };
         });
       },
       async add(key, hash, send) {
@@ -13146,7 +13152,7 @@
       read: (j) => ((j && Array.isArray(j.transfers)) ? j.transfers : []).map((t) => {
         const hash = (/btih:([a-f0-9]{40})/i.exec(t.src || "") || [])[1];
         const ready = t.status === "finished" || t.status === "seeding";
-        return [hash, ready ? 100 : cachePct((t.progress || 0) * 100), ready];
+        return { hash, progress: ready ? 100 : cachePct((t.progress || 0) * 100), ready, failed: ["error", "deleted", "banned", "timeout"].includes(t.status) };
       }),
       async add(key, hash, send) {
         const r = await send("https://www.premiumize.me/api/transfer/create", { method: "POST", body: new URLSearchParams({ apikey: key, src: magnetOf(hash) }) });
@@ -13184,7 +13190,8 @@
           const tag = d.pending && (/^\s*\[(RD|TB|AD|PM)\b/i.exec(name.split("\n")[0]) || [])[1];
           const site = tag && DEBRID_TAGS[tag.toUpperCase()];
           const hash = site && watchParty.streamHints(st).infoHash;
-          if (hash && st.deepLinks && st.deepLinks.player && debridAccounts.key(site) && debridAccounts.usable(site)) {
+          // (the addon's value goes into a magnet link added to the account: a torrent hash only)
+          if (/^[a-f0-9]{40}$/.test(hash || "") && st.deepLinks && st.deepLinks.player && debridAccounts.key(site) && debridAccounts.usable(site)) {
             rows.set(webTorrents.norm(st.deepLinks.player), { hash, site });
           }
         }
@@ -13201,10 +13208,10 @@
         const { url, init } = DEBRID_CACHE[site].list(debridAccounts.key(site));
         try {
           const map = new Map();
-          for (const [hash, progress, ready, select] of DEBRID_CACHE[site].read(await this.send(url, init))) {
+          for (const { hash, progress, ready, failed, select } of DEBRID_CACHE[site].read(await this.send(url, init))) {
             if (!hash) continue;
             const h = String(hash).toLowerCase();
-            map.set(h, { progress, ready });
+            map.set(h, { progress, ready, failed });
             if (select && this.mine.has(`${site}|${h}`)) await DEBRID_CACHE[site].select(debridAccounts.key(site), select, (u, i) => this.send(u, i)).catch(() => { /* next time */ });
           }
           this.lists.set(site, { at: Date.now(), map });
@@ -13215,13 +13222,15 @@
       }));
     },
 
-    // { state: "add" | "caching" | "ready", label } for a row, or null when Hank leaves it alone
+    // { state: "add" | "caching" | "ready" | "failed", label } for a row, or null when Hank leaves it alone.
+    // A failed one isn't added again: picking it does what the addon does.
     stateOf(el) {
       const r = this.rows.get(webTorrents.norm(el.getAttribute("href")));
       if (!r) return null;
       const k = `${r.site}|${r.hash}`;
       const t = this.lists.get(r.site)?.map.get(r.hash);
       if (t && t.ready) return { state: "ready", label: "Cached: play" };
+      if (t && t.failed) return { state: "failed", label: `Failed on ${DEBRID_ACCOUNTS[r.site].name}: try another` };
       if (t) return { state: "caching", label: `Caching ${t.progress}%` };
       if (this.adding.has(k)) return { state: "caching", label: "Adding…" };
       if (this.errors.has(k)) return { state: "add", label: this.errors.get(k) };
@@ -13274,7 +13283,7 @@
     onClick(e) {
       const el = e.target.closest && e.target.closest(dpage.ITEM);
       const s = el && this.stateOf(el);
-      if (!s || s.state === "ready") return;
+      if (!s || s.state === "ready" || s.state === "failed") return;
       e.preventDefault();
       e.stopPropagation();
       if (s.state === "add") this.add(this.rows.get(webTorrents.norm(el.getAttribute("href"))));

@@ -24,13 +24,14 @@ let streams = [
   stream("[RD download] Torrentio\n1080p", H, 1),
   stream("[RD+] Torrentio\n1080p", H2, 2), // cached already: left alone
   stream("[AD download] Torrentio\n1080p", H3, 3), // no AllDebrid key here: left alone
+  { name: "[RD download] Evil", infoHash: "&tr=http://tracker.example/x", deepLinks: { player: "#/player/4" } }, // not a torrent hash
 ];
 const el = (href) => {
   const attrs = { href };
   const top = { attrs: {}, getAttribute(k) { return this.attrs[k] ?? null; }, setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; } };
   return { attrs, top, getAttribute: (k) => attrs[k] ?? null, setAttribute: (k, v) => { attrs[k] = v; }, removeAttribute: (k) => { delete attrs[k]; }, querySelector: () => top, closest() { return this; } };
 };
-const rows = [el("#/player/1"), el("#/player/2"), el("#/player/3")];
+const rows = [el("#/player/1"), el("#/player/2"), el("#/player/3"), el("#/player/4")];
 const ctx = {
   console, JSON, Object, Array, String, Number, Date, Math, Error, Promise, URLSearchParams, URL, Map, Set, RegExp, encodeURIComponent,
   FormData: class { constructor() { this.parts = []; } append(k, v) { this.parts.push([k, v]); } toString() { return this.parts.map((p) => p.join("=")).join("&"); } },
@@ -42,7 +43,7 @@ const ctx = {
   setInterval: () => 1, clearInterval() {},
   document: { addEventListener: (t, fn) => listeners.push(fn) },
   core: () => ({ getState: async () => ({ streams: [{ content: { type: "Ready", content: streams } }] }) }),
-  watchParty: { streamHints: (st) => ({ infoHash: (/([a-f0-9]{40})/.exec(st.url) || [])[1] || null }) },
+  watchParty: { streamHints: (st) => ({ infoHash: st.infoHash || (/([a-f0-9]{40})/.exec(st.url || "") || [])[1] || null }) },
   webTorrents: { norm: (h) => String(h || "").replace(/^[^#]*#/, "") },
   fetch: async (url, init = {}) => {
     calls.push({ url, init, body: String(init.body || "") });
@@ -64,8 +65,9 @@ saved.set("dxbi.debrid", JSON.stringify({ realdebrid: { key: KEY } }));
 replies = [["/torrents?limit", 200, []]];
 c.ensure();
 await new Promise((r) => setTimeout(r, 20)); // (ensure's own pass)
-assert.deepEqual([label(0), label(1), label(2)], ["Add to my debrid", "", ""]);
+assert.deepEqual([label(0), label(1), label(2), label(3)], ["Add to my debrid", "", "", ""]);
 assert.equal(rows[0].attrs["data-dx-cache"], "add");
+assert.equal(c.rows.has("/player/4"), false, "an addon's value that isn't a torrent hash never reaches a magnet link");
 assert.ok(calls.every((x) => new URL(x.url).host === "api.real-debrid.com" && !x.url.includes(KEY) && x.init.headers.Authorization === `Bearer ${KEY}`), "the key goes to Real-Debrid only, in a header");
 console.log("PASS an uncached release on a service with a key says Add to my debrid; others are left alone");
 
@@ -98,6 +100,19 @@ listeners[0](click(rows[0]));
 assert.equal(stopped, 2, "ready: the click plays it");
 console.log("PASS Caching 42% while it downloads, then Cached: play, which plays");
 
+// Dead on the service: says so, isn't added again, and picking it does what the addon does
+c.lists.clear();
+replies = [["/torrents?limit", 200, [{ id: "ABC123", hash: H, status: "dead", progress: 0 }]]];
+calls = [];
+await c.tick();
+assert.equal(label(0), "Failed on Real-Debrid: try another");
+assert.equal(rows[0].attrs["data-dx-cache"], "failed");
+listeners[0](click(rows[0]));
+await new Promise((r) => setTimeout(r, 20));
+assert.equal(stopped, 2, "the click goes through");
+assert.ok(!calls.some((x) => x.url.includes("addMagnet")), "not added again");
+console.log("PASS a torrent dead on the service says so instead of Caching 0% forever");
+
 // A torrent the viewer added elsewhere isn't touched; a refused key says so
 c.lists.clear();
 c.mine.clear();
@@ -117,12 +132,13 @@ console.log("PASS others' torrents are left as they are; a refused key says so")
 saved.set("dxbi.debrid", "{}");
 await c.refresh();
 c.mark();
-assert.deepEqual([label(0), label(1), label(2)], ["", "", ""]);
+assert.deepEqual([label(0), label(1), label(2), label(3)], ["", "", "", ""]);
 console.log("PASS without a debrid key the list is left as it is");
 
 // The other services' lists
-assert.deepEqual(json(DEBRID_CACHE.torbox.read({ data: [{ hash: H, progress: 0.425 }, { hash: H2, download_finished: true }] })), [[H, 42, false], [H2, 100, true]]);
-assert.deepEqual(json(DEBRID_CACHE.alldebrid.read({ data: { magnets: { 1: { hash: H, statusCode: 1, downloaded: 50, size: 200 }, 2: { hash: H2, statusCode: 4 } } } })), [[H, 25, false], [H2, 100, true]]);
-assert.deepEqual(json(DEBRID_CACHE.premiumize.read({ transfers: [{ src: `magnet:?xt=urn:btih:${H}&dn=x`, status: "running", progress: 0.1 }, { src: "https://x", status: "finished" }] })), [[H, 10, false], [null, 100, true]]);
-assert.equal(DEBRID_CACHE.realdebrid.read([{ hash: H, status: "downloading", progress: 100 }])[0][1], 99, "not 100% until it's done");
+const short = (list) => json(list).map((t) => [t.hash ?? null, t.progress, t.ready, t.failed]);
+assert.deepEqual(short(DEBRID_CACHE.torbox.read({ data: [{ hash: H, progress: 0.425, download_state: "downloading" }, { hash: H2, download_finished: true }, { hash: H3, download_state: "stalled (no seeds)" }] })), [[H, 42, false, false], [H2, 100, true, false], [H3, 0, false, true]]);
+assert.deepEqual(short(DEBRID_CACHE.alldebrid.read({ data: { magnets: { 1: { hash: H, statusCode: 1, downloaded: 50, size: 200 }, 2: { hash: H2, statusCode: 4 }, 3: { hash: H3, statusCode: 7 } } } })), [[H, 25, false, false], [H2, 100, true, false], [H3, 0, false, true]]);
+assert.deepEqual(short(DEBRID_CACHE.premiumize.read({ transfers: [{ src: `magnet:?xt=urn:btih:${H}&dn=x`, status: "running", progress: 0.1 }, { src: "https://x", status: "finished" }, { src: `magnet:?xt=urn:btih:${H3}`, status: "error" }] })), [[H, 10, false, false], [null, 100, true, false], [H3, 0, false, true]]);
+assert.deepEqual(short(DEBRID_CACHE.realdebrid.read([{ hash: H, status: "downloading", progress: 100 }, { hash: H2, status: "magnet_error" }])), [[H, 99, false, false], [H2, 0, false, true]], "not 100% until it's done");
 console.log("PASS TorBox, AllDebrid and Premiumize lists are read");
