@@ -13232,7 +13232,7 @@
 
     status(id, acc, now = Date.now()) {
       const p = DEBRID_ACCOUNTS[id];
-      if (!this.usable(id)) return "Works in the Hank desktop and Android apps";
+      if (!this.usable(id)) return "Works in the Hank desktop, Android and iPhone apps";
       if (this.busy === id) return `Checking with ${p.name}…`;
       if (!acc) return "Not added";
       if (acc.refused) return `${p.name} no longer accepts this key: add it again`;

@@ -168,7 +168,7 @@ Usually Stremio's streaming server isn't running (check *Settings → Streaming*
 <details>
 <summary><b>A green screen says "Torrent is being downloaded to debrid…"</b></summary>
 
-That release isn't cached on your debrid service yet. Pick one marked as cached or instant, or add your key under *Debrid accounts* (profile menu): uncached releases then say *Add to my debrid* or *Caching 42%* instead, and *Cached: play* once they're ready. Real-Debrid and TorBox work this way in the desktop, Android TV and Android phone apps (not on the web or iPhone yet).
+That release isn't cached on your debrid service yet. Pick one marked as cached or instant, or add your key under *Debrid accounts* (profile menu): uncached releases then say *Add to my debrid* or *Caching 42%* instead, and *Cached: play* once they're ready. Real-Debrid and TorBox work this way in the desktop, Android TV, Android phone and iPhone apps (not on the web).
 </details>
 
 <details>
