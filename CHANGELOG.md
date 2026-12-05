@@ -32,7 +32,7 @@ The first Hank release: everything from the 17-week [roadmap](ROADMAP.md), on to
 **Fixes**
 - HEVC on Apple Silicon: no seek-bar previews while a video is being converted (dx.bi #110).
 - Movies that wouldn't play: when a pick fails, its second spare is a step down in quality, so it's more likely to play (dx.bi #115).
-- Tests pass on Windows (LF line endings everywhere), and every test runs on every pull request.
+- Tests pass on Windows (LF line endings everywhere), and the tests run on every pull request.
 
 ## 2.38.9
 

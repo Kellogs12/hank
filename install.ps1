@@ -31,8 +31,7 @@ function Get-DxbiFile($name, $dest) {
     $head = (Get-Content -Path $file -TotalCount 6) -join "`n"
     if ($head -notmatch '@name Hank') {
         Write-Host ''
-        $start = ($head -replace '\s+', ' '); if ($start.Length -gt 120) { $start = $start.Substring(0, 120) }
-        throw "Download of $name looks wrong (it starts: $start) - aborting, nothing was changed."
+        throw "Download of $name looks wrong - aborting, nothing was changed."
     }
     Move-Item -Force -Path $file -Destination (Join-Path $dest $name)
     Write-Host ' ok' -ForegroundColor Green
