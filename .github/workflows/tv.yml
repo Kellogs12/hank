@@ -30,14 +30,12 @@ jobs:
         if: env.HAS_KEY != 'true'
         working-directory: .
         run: |
-          echo "::warning::DXBI_TV_KEYSTORE_B64 isn't set: Hank TV wasn't built. Attach a locally built, signed hank-tv.apk instead."
+          echo "::warning::DXBI_TV_KEYSTORE_B64 isn't set: the apps are only compiled, not signed or attached. Attach a locally built, signed hank-tv.apk instead."
           exit 0
 
       - uses: actions/checkout@v4
-        if: env.HAS_KEY == 'true'
 
       - uses: actions/setup-java@v4
-        if: env.HAS_KEY == 'true'
         with:
           distribution: temurin
           java-version: 21
@@ -48,9 +46,13 @@ jobs:
         run: echo "${{ secrets.DXBI_TV_KEYSTORE_B64 }}" | base64 -d > "$RUNNER_TEMP/dxbi-tv.jks"
 
       # GitHub's Ubuntu runners come with the Android SDK (ANDROID_HOME); Gradle fetches what's missing
+      # (with or without the key: the code always compiles and its tests run)
       - name: Unit tests
-        if: env.HAS_KEY == 'true'
         run: ./gradlew testMobileDebugUnitTest --no-daemon
+
+      - name: Compile (unsigned)
+        if: env.HAS_KEY != 'true'
+        run: ./gradlew assembleTvDebug assembleMobileDebug --no-daemon
 
       - name: Build
         if: env.HAS_KEY == 'true'
