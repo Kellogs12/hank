@@ -1,6 +1,7 @@
 package com.notdxbi.dxbi.tv.phone.ui
 
 import android.content.Intent
+import com.notdxbi.dxbi.tv.phone.openLink
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.background
@@ -150,7 +151,7 @@ fun AddonsScreen(stremio: Stremio) {
                 AddonCard(
                     a,
                     busy = busy == a.transportUrl,
-                    onConfigure = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(a.configureUrl))) },
+                    onConfigure = { openLink(context, a.configureUrl) },
                     onInstall = { act(a, install = true) },
                     onUninstall = { removing = a },
                 )

@@ -90,3 +90,22 @@ assert.equal(viewers.list().list.find((v) => v.id === "mum").name, "Mum");
 assert.equal(viewers.rename("dad", "Dad "), true, "a viewer keeps their own name");
 assert.ok(viewers.add("Gran"), "a new name is fine");
 console.log("PASS no two viewers share a name");
+
+// Storage full (a browser, with no disk copy): the per-title caches make room, so the PIN is still there after a reload
+{
+  const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "dxbi.plugin.js"), "utf8").replace(/\r\n/g, "\n");
+  const body = /\n    saveLocal\(\) \{\n([\s\S]*?)\n    \},\n/.exec(src)[1];
+  const kept = new Map([["dxbi.meta.tt1", "x".repeat(10)]]);
+  let room = false;
+  const localStorage = { setItem(k, v) { if (!room) throw new Error("QuotaExceededError"); kept.set(k, v); } };
+  const pruneCache = () => { kept.delete("dxbi.meta.tt1"); room = true; };
+  const logged = [];
+  const saveLocal = new Function("localStorage", "pruneCache", "log", "DATA_LOCAL", body);
+  saveLocal.call({ data: { parentPin: { t: 1, v: "hash" } } }, localStorage, pruneCache, (...a) => logged.push(a), "dxbi.data");
+  assert.equal(JSON.parse(kept.get("dxbi.data")).parentPin.v, "hash", "saved after making room");
+  room = false;
+  const stuck = { setItem() { throw new Error("QuotaExceededError"); } };
+  saveLocal.call({ data: {} }, stuck, () => {}, (...a) => logged.push(a), "dxbi.data");
+  assert.equal(logged.length, 1, "a save that still fails is noted, not lost silently");
+  console.log("PASS a full storage makes room for the viewers and the PIN");
+}

@@ -6525,7 +6525,9 @@
       creator: false,
       links: [],
       key: null,
-      seq: 0,
+      // (from the clock, not 0: a guest who reloads keeps their id, and messages counted from 0 again
+      // would look like ones everyone has already seen)
+      seq: Date.now(),
       owned: false,
       self: null,
       ownerId: null,
@@ -10261,8 +10263,14 @@
       this.schedule();
     },
 
+    // Storage full: the per-title caches make room first (a browser has no disk copy, so the viewers
+    // and the parental PIN would be gone after a reload)
     saveLocal() {
-      try { localStorage.setItem(DATA_LOCAL, JSON.stringify(this.data)); } catch (_) { /* storage full: disk copy still saves */ }
+      const json = JSON.stringify(this.data);
+      try { localStorage.setItem(DATA_LOCAL, json); } catch (_) {
+        pruneCache(0);
+        try { localStorage.setItem(DATA_LOCAL, json); } catch (err) { log("viewers couldn't be saved on this device", err); }
+      }
     },
 
     schedule() {

@@ -22,9 +22,15 @@ object SleepTimer {
     /** Closing for the next episode: it carries on, if that episode opens soon */
     fun carry() { carriedAt = System.currentTimeMillis() }
 
-    /** A player opened: a timer carried from a next episode that never came (no stream found, left while loading) ends */
+    /**
+     * A player opened: a timer carried from a next episode that never came (no stream found, left while
+     * loading) ends. Opened by hand (not the next episode carrying on) counts as someone being there.
+     */
     fun opened() {
-        if (carriedAt > 0 && System.currentTimeMillis() - carriedAt > 60_000) cancel()
+        val now = System.currentTimeMillis()
+        val carried = carriedAt > 0 && now - carriedAt <= 60_000
+        if (carriedAt > 0 && !carried) cancel()
+        if (!carried) lastInput = now
         carriedAt = 0
     }
 

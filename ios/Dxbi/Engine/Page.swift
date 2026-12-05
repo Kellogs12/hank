@@ -58,7 +58,7 @@ final class Page: NSObject {
         super.init()
         let controller = config.userContentController
         controller.add(WeakHandler(self), name: "dxbi")
-        controller.addUserScript(WKUserScript(source: startScript(), injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        installStartScript()
         webView.navigationDelegate = self
         webView.isOpaque = false
         webView.backgroundColor = .black
@@ -96,6 +96,13 @@ final class Page: NSObject {
 
     private var savedSettings: JSON {
         (settings.string(forKey: "plugin-settings")).flatMap { Json.decode($0) as? JSON } ?? [:]
+    }
+
+    /** The script each page load starts with, holding the settings as saved now (not as they were at launch) */
+    private func installStartScript() {
+        let controller = webView.configuration.userContentController
+        controller.removeAllUserScripts()
+        controller.addUserScript(WKUserScript(source: startScript(), injectionTime: .atDocumentStart, forMainFrameOnly: true))
     }
 
     private func startScript() -> String {
@@ -238,7 +245,8 @@ final class Page: NSObject {
         case "play": onPlay?(body.string("json"))
         case "control": if let c = Json.decode(body.string("json")) as? JSON { onControl?(c) }
         case "saveSetting": saveSetting(plugin: body.string("plugin"), key: body.string("key"), valueJson: body.string("value"))
-        case "openExternal": if let url = URL(string: body.string("url")) { UIApplication.shared.open(url) }
+        // (web and stremio: links only: an addon's link can't start a Shortcut or another app)
+        case "openExternal": if let url = URL(string: body.string("url")), ["http", "https", "stremio"].contains(url.scheme?.lowercased() ?? "") { UIApplication.shared.open(url) }
         case "toast": onToast?(body.string("text"))
         case "serverUp":
             let id = body.int("id")
@@ -270,6 +278,7 @@ extension Page: WKNavigationDelegate {
         for (_, answer) in pending { answer.resume(throwing: Failure(message: "The page restarted")) }
         pending.removeAll()
         onGone?()
+        installStartScript()
         webView.load(URLRequest(url: Self.home))
     }
 }

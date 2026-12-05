@@ -47,7 +47,10 @@ struct PlayerScreen: View {
         // (PlayerHost turns the screen sideways)
         .onAppear {
             sleep.opened()
+            // (showing the controls isn't someone pressing anything: the next episode carrying on keeps the time)
+            let lastInput = sleep.lastInput
             poke()
+            sleep.lastInput = lastInput
             SystemVolume.prepare()
         }
     }

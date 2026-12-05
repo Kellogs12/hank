@@ -32,9 +32,14 @@ final class SleepTimer {
     /** Closing for the next episode: it carries on, if that episode opens soon */
     func carry() { carriedAt = Date() }
 
-    /** A player opened: a timer carried from a next episode that never came (no stream found, left while loading) ends */
+    /**
+     * A player opened: a timer carried from a next episode that never came (no stream found, left while
+     * loading) ends. Opened by hand (not the next episode carrying on) counts as someone being there.
+     */
     func opened() {
-        if let at = carriedAt, Date().timeIntervalSince(at) > 60 { cancel() }
+        let carried = carriedAt.map { Date().timeIntervalSince($0) <= 60 } ?? false
+        if carriedAt != nil && !carried { cancel() }
+        if !carried { lastInput = Date() }
         carriedAt = nil
     }
 
