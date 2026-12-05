@@ -35,6 +35,23 @@
   tv.utcOffset = () => native.utcOffset();
   // the app plays the intro film itself (Intro.kt): the plugin's splash stays out of the way
   tv.nativeIntro = true;
+  // Real-Debrid and TorBox calls, made by the app (they send no CORS headers): { status, body },
+  // status 0 when there was no answer (the plugin's debridFetch)
+  if (bridge.debridFetch) {
+    const waiting = new Map();
+    let last = 0;
+    tv.fetched = (id, status, body) => {
+      const done = waiting.get(id);
+      if (done) done(status, body);
+    };
+    tv.debridFetch = (request) => new Promise((resolve) => {
+      const id = ++last;
+      const done = (status, body) => { waiting.delete(id); clearTimeout(timer); resolve({ status, body }); };
+      const timer = setTimeout(() => done(0, ""), 20000);
+      waiting.set(id, done);
+      bridge.debridFetch(TOKEN, id, JSON.stringify(request));
+    });
+  }
 
   // ---------------------------------------------------------------------------
   // Fit the page to the TV: lay it out 1280 CSS pixels wide (a 10-foot size on any screen). A phone

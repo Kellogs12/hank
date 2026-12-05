@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.1.0
+
+- **Real-Debrid and TorBox on Android TV and phones.** Their keys and *Caching* progress now work in the Android apps too, not just the desktop app: the app makes those two services' calls itself, because they don't let web pages read their answers. Still desktop and Android only; iPhone and the web can't use them yet.
+
 ## 3.0.0
 
 The first Hank release: everything from the 17-week [roadmap](ROADMAP.md), on top of dx.bi 2.38.9. Settings, viewers and app IDs carry over from dx.bi, so nothing resets.

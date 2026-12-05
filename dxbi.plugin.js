@@ -1,7 +1,7 @@
 /**
  * @name Hank
  * @description Netflix-style Stremio: billboard, carousels and hover previews, reviews and ratings, skip intro and up next, a better player, watch parties and more. The Hank look is built in.
- * @version 3.0.0
+ * @version 3.1.0
  * @author dx.bi
  * @updateUrl https://raw.githubusercontent.com/Kellogs12/hank/main/dxbi.plugin.js
  */
@@ -19,7 +19,7 @@
   // Stremio Enhanced loads each plugin as <script id="<file name>">, which tells us our settings key
   const SCRIPT_ID = (document.currentScript && document.currentScript.id) || "dxbi.plugin.js";
   const PLUGIN_KEY = SCRIPT_ID.replace(/\.plugin\.js$/, "");
-  const PLUGIN_VERSION = "3.0.0"; // kept in step with @version by tools/bundle-theme.mjs
+  const PLUGIN_VERSION = "3.1.0"; // kept in step with @version by tools/bundle-theme.mjs
   // Recent messages and errors, kept for problem reports (see `report`)
   const recent = { logs: [], errors: [] };
   const remember = (list, text) => {
@@ -13100,7 +13100,8 @@
   const DEBRID_ACCOUNTS = {
     realdebrid: {
       name: "Real-Debrid", page: "https://real-debrid.com/apitoken",
-      // (it sends no CORS headers: only the desktop app, whose page skips that check, can read its answers)
+      // (it sends no CORS headers: only the desktop app, whose page skips that check, or the Android
+      // apps, which ask it themselves (debridFetch), can read its answers)
       appOnly: true,
       check: (key) => ({ url: "https://api.real-debrid.com/rest/1.0/user", init: { headers: { Authorization: `Bearer ${key}` } } }),
       read: (j) => ({ ok: !!(j && j.username), name: j && j.username, until: j && j.expiration ? Date.parse(j.expiration) : 0 }),
@@ -13127,6 +13128,32 @@
     },
   };
 
+  // A debrid API call: { status, json }, or throws when it didn't answer. Real-Debrid and TorBox send no
+  // CORS headers, so on Android the app makes their calls (Bridge.debridFetch, those two hosts only).
+  const NO_CORS_DEBRID = /^https:\/\/api\.(real-debrid\.com|torbox\.app)\//;
+  async function debridFetch(url, init = {}) {
+    const tv = typeof window !== "undefined" ? window.__dxbiTv : null;
+    if (!NO_CORS_DEBRID.test(url) || !(tv && tv.debridFetch)) {
+      const r = await fetch(url, { ...init, signal: AbortSignal.timeout(15000) });
+      return { status: r.status, json: await r.json().catch(() => null) };
+    }
+    let body = init.body == null ? "" : init.body;
+    const headers = { ...(init.headers || {}) };
+    if (body instanceof URLSearchParams) {
+      headers["Content-Type"] = "application/x-www-form-urlencoded";
+      body = body.toString();
+    } else if (typeof FormData !== "undefined" && body instanceof FormData) {
+      const b = `hank${Math.random().toString(36).slice(2)}`;
+      headers["Content-Type"] = `multipart/form-data; boundary=${b}`;
+      body = [...body].map(([k, v]) => `--${b}\r\nContent-Disposition: form-data; name="${k}"\r\n\r\n${v}\r\n`).join("") + `--${b}--\r\n`;
+    }
+    const r = await tv.debridFetch({ url, method: init.method || "GET", headers, body: String(body) });
+    if (!r || !r.status) throw new TypeError("Failed to fetch");
+    let json = null;
+    try { json = JSON.parse(r.body); } catch (_) { /* not JSON */ }
+    return { status: r.status, json };
+  }
+
   const debridAccounts = {
     KEY: "dxbi.debrid",
     el: null,
@@ -13147,16 +13174,15 @@
     keys() {
       return Object.values(this.all()).map((x) => x && x.key).filter(Boolean);
     },
-    usable: (id) => !DEBRID_ACCOUNTS[id].appOnly || !!API || IN_APP,
+    usable: (id) => !DEBRID_ACCOUNTS[id].appOnly || !!API || IN_APP || !!(typeof window !== "undefined" && window.__dxbiTv && window.__dxbiTv.debridFetch),
 
     // Asks the provider who the key belongs to. { ok, name, until } or throws when it didn't answer.
     async check(id, key) {
       const p = DEBRID_ACCOUNTS[id];
       const { url, init } = p.check(key);
-      const r = await fetch(url, { ...init, signal: AbortSignal.timeout(15000) });
-      const j = await r.json().catch(() => null);
+      const r = await debridFetch(url, init);
       if (r.status >= 500) throw new Error(`${p.name} answered ${r.status}`);
-      return p.read(j);
+      return p.read(r.json);
     },
 
     async add(id, raw) {
@@ -13206,7 +13232,7 @@
 
     status(id, acc, now = Date.now()) {
       const p = DEBRID_ACCOUNTS[id];
-      if (!this.usable(id)) return "Works in the Hank desktop app for now";
+      if (!this.usable(id)) return "Works in the Hank desktop and Android apps";
       if (this.busy === id) return `Checking with ${p.name}…`;
       if (!acc) return "Not added";
       if (acc.refused) return `${p.name} no longer accepts this key: add it again`;
@@ -13353,10 +13379,9 @@
     at: 0,
 
     async send(url, init) {
-      const r = await fetch(url, { ...init, signal: AbortSignal.timeout(15000) });
-      const j = await r.json().catch(() => null);
-      if (!r.ok) throw Object.assign(new Error(`${new URL(url).host} answered ${r.status}`), { status: r.status });
-      return j;
+      const r = await debridFetch(url, init);
+      if (r.status >= 400) throw Object.assign(new Error(`${new URL(url).host} answered ${r.status}`), { status: r.status });
+      return r.json;
     },
 
     // Which uncached debrid streams this page lists, on a service with a key here
