@@ -13101,7 +13101,7 @@
     realdebrid: {
       name: "Real-Debrid", page: "https://real-debrid.com/apitoken",
       // (it sends no CORS headers: only the desktop app, whose page skips that check, or the Android
-      // apps, which ask it themselves (debridFetch), can read its answers)
+      // TV app, which asks it itself (debridFetch), can read its answers)
       appOnly: true,
       check: (key) => ({ url: "https://api.real-debrid.com/rest/1.0/user", init: { headers: { Authorization: `Bearer ${key}` } } }),
       read: (j) => ({ ok: !!(j && j.username), name: j && j.username, until: j && j.expiration ? Date.parse(j.expiration) : 0 }),
@@ -13232,7 +13232,7 @@
 
     status(id, acc, now = Date.now()) {
       const p = DEBRID_ACCOUNTS[id];
-      if (!this.usable(id)) return "Works in the Hank desktop and Android apps";
+      if (!this.usable(id)) return "Works in the Hank desktop and Android TV apps";
       if (this.busy === id) return `Checking with ${p.name}…`;
       if (!acc) return "Not added";
       if (acc.refused) return `${p.name} no longer accepts this key: add it again`;

@@ -40,7 +40,7 @@ assert.equal(d.usable("realdebrid"), false);
 assert.equal(d.usable("torbox"), false);
 assert.equal(d.usable("alldebrid"), true);
 assert.equal(d.usable("premiumize"), true);
-assert.match(d.status("realdebrid", null), /desktop and Android apps/);
+assert.match(d.status("realdebrid", null), /desktop and Android TV apps/);
 ctx.IN_APP = true;
 assert.equal(d.usable("realdebrid"), true);
 console.log("PASS Real-Debrid and TorBox only where their answers can be read");
@@ -145,3 +145,31 @@ console.log("PASS debrid keys aren't synced");
   delete ctx.window;
 }
 console.log("PASS on Android, Real-Debrid and TorBox calls go through the app; nothing else does");
+
+// The TV page's side of it (dxbi-tv.js): each answer from the app reaches the call that asked, and
+// a call the app never answers gives up
+{
+  const tvSource = readFileSync(join(root, "tv/app/src/main/assets/dxbi-tv.js"), "utf8");
+  const start = tvSource.indexOf("  if (bridge.debridFetch) {");
+  const end = tvSource.indexOf("\n  }\n", start);
+  assert.ok(start > 0 && end > start, "the TV page's debridFetch found");
+  const sent = [];
+  const timers = [];
+  const page = {
+    TOKEN: "t", tv: {}, JSON, Map, Promise,
+    bridge: { debridFetch: (token, id, json) => sent.push({ token, id, req: JSON.parse(json) }) },
+    setTimeout: (fn) => timers.push(fn), clearTimeout: () => {},
+  };
+  vm.runInNewContext(tvSource.slice(start, end + 4), page);
+  const a = page.tv.debridFetch({ url: "https://api.torbox.app/a" });
+  const b = page.tv.debridFetch({ url: "https://api.torbox.app/b" });
+  assert.deepEqual(sent.map((x) => [x.token, x.req.url]), [["t", "https://api.torbox.app/a"], ["t", "https://api.torbox.app/b"]]);
+  page.tv.fetched(sent[1].id, 201, "b");
+  page.tv.fetched(sent[0].id, 200, "a");
+  page.tv.fetched(sent[0].id, 500, "late"); // (a second answer to the same call is ignored)
+  assert.deepEqual([await a, await b].map((r) => ({ ...r })), [{ status: 200, body: "a" }, { status: 201, body: "b" }]);
+  const c = page.tv.debridFetch({ url: "https://api.torbox.app/c" });
+  timers.at(-1)();
+  assert.deepEqual({ ...(await c) }, { status: 0, body: "" });
+}
+console.log("PASS on a TV, each answer from the app reaches its own call, and an unanswered call gives up");
