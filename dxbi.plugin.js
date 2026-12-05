@@ -8117,7 +8117,7 @@
       ? [updateRoute, brandTitle, () => addonTools.ensure(), () => watchParty.ensure(), communitySync]
       : [updateRoute, brandTitle, () => player.ensure(), () => playerClock.ensure(), () => { convert.ensure().catch(() => { /* player state not ready */ }); }, () => convert.confirmHevc(), () => externalDefault.ensure(), () => placeholder.ensure(), () => playbackHelp.ensure(), () => scrub.ensure(), () => enhance.ensure(), () => watchParty.ensure(), () => skip.ensure(), () => tune.ensure(), () => streamInfo.ensure(), () => addonTools.ensure(), communitySync];
     steps.push(() => { titleColour.ensure().catch(() => { /* next sync */ }); }, () => webSettings.ensure(), () => settingsPage.ensure());
-    if (currentRoute() === "detail") steps.push(() => tracking.ensure().catch(() => {}), () => { streamHealth.refresh().catch(() => { /* next sync */ }); }, () => streamTools.ensure(), () => streamHealth.mark(), () => streamRows.ensure(), () => quickPlay.ensure(), () => webTorrents.ensure());
+    if (currentRoute() === "detail") steps.push(() => tracking.ensure().catch(() => {}), () => { streamHealth.refresh().catch(() => { /* next sync */ }); }, () => streamTools.ensure(), () => streamHealth.mark(), () => streamRows.ensure(), () => quickPlay.ensure(), () => webTorrents.ensure(), () => debridCache.ensure());
     if (!IN_TV) steps.push(() => downloads.ensure());
     steps.push(() => { quickPlay.note().catch(() => { /* next sync */ }); }, () => { streamHealth.ensure().catch(() => { /* next sync */ }); });
     steps.push(() => reviews.ensure(), () => hideButton.ensure(), () => { endsAt.ensure().catch(() => { /* next sync */ }); }, () => { calendarFill.ensure().catch(() => { /* next sync */ }); }, () => { restrict.guard().catch(() => { /* next sync */ }); });
@@ -8266,6 +8266,9 @@
   .dxe-text p { margin: 0 0 .7rem; font: 500 .92rem/1.55 Inter, system-ui, sans-serif !important; }
   .dxe-text b { color: #fff; font-weight: 700 !important; }
   [data-dx-needs-app] { opacity: .65; }
+  .dxv-top[data-dx-cache-label]::after, [data-dx-cache]:not([data-dxv])::after { content: attr(data-dx-cache-label); margin-left: .5rem; padding: .1rem .45rem; border-radius: .3rem; background: rgba(255,255,255,.14); color: #fff; font: 600 .72rem Inter, system-ui, sans-serif; white-space: nowrap; }
+  [data-dx-cache="caching"] .dxv-top[data-dx-cache-label]::after, [data-dx-cache="caching"]:not([data-dxv])::after { background: rgba(255,196,0,.22); }
+  [data-dx-cache="ready"] .dxv-top[data-dx-cache-label]::after, [data-dx-cache="ready"]:not([data-dxv])::after { background: rgba(70,211,105,.25); }
   [data-dx-needs-app] .dxv-top::after { content: "Needs the app or debrid"; margin-left: .5rem; padding: .1rem .45rem; border-radius: .3rem; background: rgba(255,255,255,.14); color: #fff; font: 700 .7rem/1.4 Inter, system-ui, sans-serif; white-space: nowrap; }
   .dx-row-off { display: none !important; }
   [data-dx-ordered] { display: flex; flex-direction: column; }
@@ -13083,6 +13086,215 @@
           ${Object.keys(DEBRID_ACCOUNTS).map(row).join("")}
           <p class="dxe-anime-note">Your addons (Torrentio and others) keep their own debrid settings. These are for Hank's own debrid features, starting with caching progress.</p>
         </div>`;
+    },
+  };
+
+  // ---------------------------------------------------------------------------
+  // Caching progress: an uncached debrid release ("[RD download]") on a service whose key is in Debrid
+  // accounts says "Caching 42%", "Add to my debrid" or "Cached: play" instead of playing the addon's
+  // green "being downloaded" clip. Picking one that isn't ready adds it to the account here.
+  // ---------------------------------------------------------------------------
+
+  const DEBRID_TAGS = { RD: "realdebrid", TB: "torbox", AD: "alldebrid", PM: "premiumize" };
+  const magnetOf = (hash) => `magnet:?xt=urn:btih:${hash}`;
+  const cachePct = (x) => Math.max(0, Math.min(99, Math.floor(Number(x) || 0)));
+
+  // Each service's torrent list, as { hash → { ready, progress (0-100) } }, and how to add one.
+  // Every call goes to the service's own API with its own key, in a header or the body.
+  const DEBRID_CACHE = {
+    realdebrid: {
+      list: (key) => ({ url: "https://api.real-debrid.com/rest/1.0/torrents?limit=100", init: { headers: { Authorization: `Bearer ${key}` } } }),
+      // (4th: its id while Real-Debrid waits for the files to be chosen, which it does before starting)
+      read: (j) => (Array.isArray(j) ? j : []).map((t) => [t.hash, t.status === "downloaded" ? 100 : cachePct(t.progress), t.status === "downloaded", t.status === "waiting_files_selection" ? t.id : ""]),
+      async add(key, hash, send) {
+        const t = await send("https://api.real-debrid.com/rest/1.0/torrents/addMagnet", { method: "POST", headers: { Authorization: `Bearer ${key}` }, body: new URLSearchParams({ magnet: magnetOf(hash) }) });
+        if (!t || !t.id) throw new Error("Real-Debrid didn't take it");
+      },
+      select: (key, id, send) => send(`https://api.real-debrid.com/rest/1.0/torrents/selectFiles/${encodeURIComponent(id)}`, { method: "POST", headers: { Authorization: `Bearer ${key}` }, body: new URLSearchParams({ files: "all" }) }),
+    },
+    torbox: {
+      list: (key) => ({ url: "https://api.torbox.app/v1/api/torrents/mylist?bypass_cache=true", init: { headers: { Authorization: `Bearer ${key}` } } }),
+      read: (j) => ((j && Array.isArray(j.data)) ? j.data : []).map((t) => {
+        const ready = !!(t.download_finished || t.download_present);
+        return [t.hash, ready ? 100 : cachePct((t.progress || 0) * 100), ready];
+      }),
+      async add(key, hash, send) {
+        const body = new FormData();
+        body.append("magnet", magnetOf(hash));
+        const r = await send("https://api.torbox.app/v1/api/torrents/createtorrent", { method: "POST", headers: { Authorization: `Bearer ${key}` }, body });
+        if (!r || r.success === false) throw new Error("TorBox didn't take it");
+      },
+    },
+    alldebrid: {
+      list: (key) => ({ url: "https://api.alldebrid.com/v4/magnet/status?agent=hank", init: { headers: { Authorization: `Bearer ${key}` } } }),
+      read: (j) => {
+        const m = j && j.data && j.data.magnets;
+        return (Array.isArray(m) ? m : m && typeof m === "object" ? Object.values(m) : []).map((t) => {
+          const ready = t.statusCode === 4;
+          return [t.hash, ready ? 100 : t.size > 0 ? cachePct((t.downloaded / t.size) * 100) : 0, ready];
+        });
+      },
+      async add(key, hash, send) {
+        const r = await send("https://api.alldebrid.com/v4/magnet/upload?agent=hank", { method: "POST", headers: { Authorization: `Bearer ${key}` }, body: new URLSearchParams({ "magnets[]": magnetOf(hash) }) });
+        if (!r || r.status !== "success") throw new Error("AllDebrid didn't take it");
+      },
+    },
+    premiumize: {
+      list: (key) => ({ url: "https://www.premiumize.me/api/transfer/list", init: { method: "POST", body: new URLSearchParams({ apikey: key }) } }),
+      // (its transfers carry the magnet, not the hash)
+      read: (j) => ((j && Array.isArray(j.transfers)) ? j.transfers : []).map((t) => {
+        const hash = (/btih:([a-f0-9]{40})/i.exec(t.src || "") || [])[1];
+        const ready = t.status === "finished" || t.status === "seeding";
+        return [hash, ready ? 100 : cachePct((t.progress || 0) * 100), ready];
+      }),
+      async add(key, hash, send) {
+        const r = await send("https://www.premiumize.me/api/transfer/create", { method: "POST", body: new URLSearchParams({ apikey: key, src: magnetOf(hash) }) });
+        if (!r || r.status !== "success") throw new Error("Premiumize didn't take it");
+      },
+    },
+  };
+
+  const debridCache = {
+    rows: new Map(), // the list on screen: player address → { hash, site }
+    lists: new Map(), // site → { at, map: hash → { progress, ready } }
+    adding: new Set(), // "site|hash" asked for here, until the service lists it
+    mine: new Set(), // "site|hash" added here: only those get their files chosen
+    errors: new Map(), // "site|hash" → what went wrong
+    timer: null,
+    busy: false,
+    wired: false,
+
+    async send(url, init) {
+      const r = await fetch(url, { ...init, signal: AbortSignal.timeout(15000) });
+      const j = await r.json().catch(() => null);
+      if (!r.ok) throw Object.assign(new Error(`${new URL(url).host} answered ${r.status}`), { status: r.status });
+      return j;
+    },
+
+    // Which uncached debrid streams this page lists, on a service with a key here
+    async refresh() {
+      const md = await core().getState("meta_details").catch(() => null);
+      const rows = new Map();
+      for (const g of (md && Array.isArray(md.streams) ? md.streams : [])) {
+        const list = g && g.content && g.content.type === "Ready" && Array.isArray(g.content.content) ? g.content.content : [];
+        for (const st of list) {
+          const name = String((st && st.name) || "");
+          const d = describeStream(name, `${name}\n${st && (st.description || st.title) || ""}`);
+          const tag = d.pending && (/^\s*\[(RD|TB|AD|PM)\b/i.exec(name.split("\n")[0]) || [])[1];
+          const site = tag && DEBRID_TAGS[tag.toUpperCase()];
+          const hash = site && watchParty.streamHints(st).infoHash;
+          if (hash && st.deepLinks && st.deepLinks.player && debridAccounts.key(site) && debridAccounts.usable(site)) {
+            rows.set(webTorrents.norm(st.deepLinks.player), { hash, site });
+          }
+        }
+      }
+      this.rows = rows;
+    },
+
+    // The services' lists, at most every 5 s
+    async poll() {
+      const sites = new Set([...this.rows.values()].map((x) => x.site));
+      await Promise.all([...sites].map(async (site) => {
+        const had = this.lists.get(site);
+        if (had && Date.now() - had.at < 5000) return;
+        const { url, init } = DEBRID_CACHE[site].list(debridAccounts.key(site));
+        try {
+          const map = new Map();
+          for (const [hash, progress, ready, select] of DEBRID_CACHE[site].read(await this.send(url, init))) {
+            if (!hash) continue;
+            const h = String(hash).toLowerCase();
+            map.set(h, { progress, ready });
+            if (select && this.mine.has(`${site}|${h}`)) await DEBRID_CACHE[site].select(debridAccounts.key(site), select, (u, i) => this.send(u, i)).catch(() => { /* next time */ });
+          }
+          this.lists.set(site, { at: Date.now(), map });
+          for (const k of [...this.adding]) if (k.startsWith(`${site}|`) && map.has(k.slice(site.length + 1))) this.adding.delete(k);
+        } catch (err) {
+          this.lists.set(site, { at: Date.now(), map: (had && had.map) || new Map(), failed: true });
+        }
+      }));
+    },
+
+    // { state: "add" | "caching" | "ready", label } for a row, or null when Hank leaves it alone
+    stateOf(el) {
+      const r = this.rows.get(webTorrents.norm(el.getAttribute("href")));
+      if (!r) return null;
+      const k = `${r.site}|${r.hash}`;
+      const t = this.lists.get(r.site)?.map.get(r.hash);
+      if (t && t.ready) return { state: "ready", label: "Cached: play" };
+      if (t) return { state: "caching", label: `Caching ${t.progress}%` };
+      if (this.adding.has(k)) return { state: "caching", label: "Adding…" };
+      if (this.errors.has(k)) return { state: "add", label: this.errors.get(k) };
+      return { state: "add", label: "Add to my debrid" };
+    },
+
+    mark() {
+      for (const el of dpage.streamItems()) {
+        const s = this.stateOf(el);
+        const top = el.querySelector(".dxv-top") || el;
+        if ((el.getAttribute("data-dx-cache") || "") === (s ? s.state : "") && (top.getAttribute("data-dx-cache-label") || "") === (s ? s.label : "")) continue;
+        if (s) {
+          el.setAttribute("data-dx-cache", s.state);
+          top.setAttribute("data-dx-cache-label", s.label);
+        } else {
+          el.removeAttribute("data-dx-cache");
+          top.removeAttribute("data-dx-cache-label");
+        }
+      }
+    },
+
+    async tick() {
+      if (this.busy) return;
+      this.busy = true;
+      try {
+        await this.refresh();
+        await this.poll();
+        this.mark();
+      } finally {
+        this.busy = false;
+      }
+    },
+
+    ensure() {
+      if (currentRoute() !== "detail" || !debridAccounts.keys().length) {
+        clearInterval(this.timer);
+        this.timer = null;
+        return;
+      }
+      if (!this.wired) {
+        this.wired = true;
+        document.addEventListener("click", (e) => this.onClick(e), true);
+      }
+      // (the services' lists change with no change to the page, so a timer asks again)
+      if (!this.timer) this.timer = setInterval(() => (currentRoute() === "detail" ? this.tick().catch(() => {}) : this.ensure()), 5000);
+      this.tick().catch(() => { /* next sync */ });
+    },
+
+    // A release not ready yet: added to the account instead of opening the green clip. A ready one plays.
+    onClick(e) {
+      const el = e.target.closest && e.target.closest(dpage.ITEM);
+      const s = el && this.stateOf(el);
+      if (!s || s.state === "ready") return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (s.state === "add") this.add(this.rows.get(webTorrents.norm(el.getAttribute("href"))));
+    },
+
+    async add(r) {
+      const k = `${r.site}|${r.hash}`;
+      if (this.adding.has(k)) return;
+      this.adding.add(k);
+      this.errors.delete(k);
+      this.mark();
+      try {
+        await DEBRID_CACHE[r.site].add(debridAccounts.key(r.site), r.hash, (url, init) => this.send(url, init));
+        this.mine.add(k);
+        this.lists.delete(r.site); // ask for the list again now
+      } catch (err) {
+        this.adding.delete(k);
+        this.errors.set(k, err.status === 401 || err.status === 403 ? "Key refused: see Debrid accounts" : "Couldn't add it: try again");
+      }
+      await this.poll().catch(() => {});
+      this.mark();
     },
   };
 
