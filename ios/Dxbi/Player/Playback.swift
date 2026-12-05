@@ -49,6 +49,8 @@ final class Playback: Identifiable {
     let nextTitle: String?
     let nextArt: URL?
     let upNextSeconds: Int
+    let sleepTimer: Bool
+    let stillWatching: Bool
     let subtitles: [Subtitle]
 
     // what the screen shows (copied from mpv as it changes)
@@ -87,6 +89,8 @@ final class Playback: Identifiable {
         nextTitle = next?.text("title")
         nextArt = next?.text("thumbnail").flatMap(URL.init(string:))
         upNextSeconds = next == nil ? 0 : Int(payload.text("upNext") ?? "10") ?? 0
+        sleepTimer = payload.bool("sleepTimer")
+        stillWatching = payload.bool("stillWatching")
         subtitles = payload.objects("subtitles").compactMap { s in
             guard let url = s.text("url") else { return nil }
             return Subtitle(url: url, label: s.text("label") ?? s.string("lang"), lang: s.string("lang"), source: s.text("source") ?? "addon", start: s.bool("start"))
@@ -359,6 +363,8 @@ final class Playback: Identifiable {
         guard !closing else { return }
         closing = true
         timer?.invalidate()
+        // (on to the next episode, the sleep timer carries on; closing the player ends it)
+        if next { SleepTimer.shared.carry() } else { SleepTimer.shared.cancel() }
         let at = position, length = duration
         pip.end()
         mpv.quit()

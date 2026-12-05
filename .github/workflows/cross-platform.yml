@@ -81,6 +81,8 @@ jobs:
           node tools/library-folders-test.mjs
           node tools/remind-me-test.mjs
           node tools/anime-relay/test.mjs
+      - name: Sleep timer and still watching
+        run: node tools/sleep-timer-test.mjs
       - name: Just press Play picks the right stream
         run: node tools/quick-play-test.mjs
       - name: Signed out, Hank starts with its addons (no keys)

@@ -143,6 +143,9 @@ class PlayerActivity : AppCompatActivity() {
     private var player: ExoPlayer? = null
     private val handler = Handler(Looper.getMainLooper())
     private var closed = false
+    private var stillWatching = true
+    private var sleepChecked = false
+    private var asking: androidx.appcompat.app.AlertDialog? = null
     private var lastError: String? = null
     // when the connection last dropped and was picked up again (see onPlayerError)
     private val retries = ArrayDeque<Long>()
@@ -196,6 +199,7 @@ class PlayerActivity : AppCompatActivity() {
         override fun run() {
             updateSkip()
             updateUpNext()
+            checkSleep()
             handler.postDelayed(this, 500)
         }
     }
@@ -233,6 +237,9 @@ class PlayerActivity : AppCompatActivity() {
         } ?: emptyList()
         autoSkip = stream.optString("autoSkip", "off")
         showClock = stream.optBoolean("clock", true)
+        SleepTimer.enabled = stream.optBoolean("sleepTimer", true)
+        SleepTimer.opened()
+        stillWatching = stream.optBoolean("stillWatching", true)
         torrent = stream.optBoolean("torrent", false)
         findViewById<TextView>(R.id.title).text = stream.optString("title")
         findViewById<TextView>(R.id.subtitle).apply {
@@ -396,7 +403,13 @@ class PlayerActivity : AppCompatActivity() {
      * With the controls hidden, the remote works like Netflix's: left/right skip 10 seconds, OK
      * pauses or plays. With the controls showing, the arrows move between them as usual.
      */
+    override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean {
+        SleepTimer.lastInput = System.currentTimeMillis()
+        return super.dispatchTouchEvent(event)
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        SleepTimer.lastInput = System.currentTimeMillis()
         val exo = player ?: return super.dispatchKeyEvent(event)
         if (event.action == KeyEvent.ACTION_DOWN) {
             when (event.keyCode) {
@@ -556,10 +569,42 @@ class PlayerActivity : AppCompatActivity() {
         return o.mediaTrackGroup.getFormat(o.trackIndices.firstOrNull() ?: 0).language?.takeIf { it.isNotEmpty() && it != "und" }
     }
 
+    /** The sleep timer ran out, or a new episode started with nobody touching anything for 90 minutes */
+    private fun checkSleep() {
+        val exo = player ?: return
+        if (asking != null || closed || !exo.isPlaying) return
+        if (SleepTimer.due(exo)) {
+            SleepTimer.cancel()
+            ask("Sleep timer", "Paused. Sleep well.", "Keep watching")
+        } else if (!sleepChecked) {
+            sleepChecked = true
+            // (not in a watch party: the pause would stop everyone's)
+            if (stillWatching && !party && System.currentTimeMillis() - SleepTimer.lastInput > SleepTimer.STILL_AFTER_MS) ask("Are you still watching?", null, "Continue watching")
+        }
+    }
+
+    private fun ask(title: String, text: String?, resume: String) {
+        player?.pause()
+        if (::controls.isInitialized) controls.hide()
+        asking = androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle(title)
+            .setMessage(text)
+            .setPositiveButton(resume) { _, _ -> player?.play() }
+            .setNegativeButton("Back to browsing") { _, _ -> finishWith() }
+            .setOnDismissListener {
+                asking = null
+                SleepTimer.lastInput = System.currentTimeMillis()
+            }
+            .show()
+    }
+
     /** Closes the player and says how it went ([positionMs]/[durationMs]: where another app left it, instead of this one) */
     private fun finishWith(ended: Boolean = false, error: String? = null, next: Boolean = false, positionMs: Long? = null, durationMs: Long? = null) {
         if (closed) return
         closed = true
+        // (on to the next episode, the sleep timer carries on; closing the player ends it)
+        if (next) SleepTimer.carry() else SleepTimer.cancel()
+        asking?.dismiss()
         handler.removeCallbacksAndMessages(null)
         if (::controls.isInitialized) controls.release()
         val exo = player

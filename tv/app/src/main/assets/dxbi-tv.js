@@ -834,6 +834,8 @@
       next: nextLink(state) ? { title: nextTitle(state.nextVideo), thumbnail: state.nextVideo.thumbnail || "" } : null,
       upNext: (dx && dx.settings && dx.settings.upNext) || "10",
       audioLanguage,
+      sleepTimer: !(dx && dx.settings) || dx.settings.sleepTimer !== false,
+      stillWatching: !(dx && dx.settings) || dx.settings.stillWatching !== false,
       // (empty: subtitles start off)
       subtitleLanguage,
       // Stremio's subtitle settings (Settings → Player), drawn the same way by the native player

@@ -123,6 +123,9 @@
     skipButtons: true,
     autoSkip: "off",
     pip: true,
+    sleepTimer: true,
+    stillWatching: true,
+    topTen: true,
     subtitleStyle: "stremio",
     subtitleFont: "default",
     subtitleCustomFont: "",
@@ -396,12 +399,15 @@
     { key: "playerKeys", type: "toggle", label: "Extra keyboard shortcuts", description: "0–9 jump to 0–90% of the video, and ? shows every shortcut.", defaultValue: DEFAULTS.playerKeys },
     { key: "watchStats", type: "toggle", label: "Watch stats", description: "Counts how long you watch (on this PC only). See them under your profile menu → Your stats.", defaultValue: DEFAULTS.watchStats },
     { key: "whoIsWatching", type: "toggle", label: "Who's watching?", description: "With more than one viewer, choose who's watching at start. Each viewer has their own library, stats, volume and party name.", defaultValue: DEFAULTS.whoIsWatching },
+    { key: "sleepTimer", type: "toggle", label: "Sleep timer", description: "Pauses the video after 15, 30, 45 or 60 minutes, or at the end of this episode. On a computer or iPhone it's the moon in the player; on a TV or Android phone, under Speed.", defaultValue: DEFAULTS.sleepTimer },
+    { key: "stillWatching", type: "toggle", label: "Ask \"Are you still watching?\"", description: "When a new episode or film starts and nobody has touched anything for 90 minutes, it waits for you before playing on.", defaultValue: DEFAULTS.stillWatching },
     { key: "pip", type: "toggle", label: "Picture-in-picture button", description: "Keep watching in a small floating window while you use other apps. In the Hank app it also keeps playing while you browse Hank.", defaultValue: DEFAULTS.pip },
     { key: "addonTools", type: "toggle", label: "Addon order & backup", description: "Adds a button to the Addons page to reorder your addons (the order streams and catalogs appear in) and to back them up or restore them.", defaultValue: DEFAULTS.addonTools },
     { key: "externalPlayer", type: "toggle", label: "Open in mpv / VLC button", description: "Adds a button to the player that hands the stream to mpv or VLC (only shown when one is installed). Handy when a file stutters or won't play here: they handle more formats and are lighter on slower PCs.", defaultValue: DEFAULTS.externalPlayer },
     { key: "playerClock", type: "toggle", label: "Show the time in the player", description: "The time now and when this ends, at the top right, while the controls are showing.", defaultValue: DEFAULTS.playerClock },
     { key: "posterAccent", type: "toggle", label: "Match each title's colours", description: "On a title's page and in its player, buttons and the seek bar take a colour from its artwork. Off: your accent colour everywhere.", defaultValue: DEFAULTS.posterAccent },
     { key: "crispPosters", type: "toggle", label: "Sharper posters", description: "Loads bigger posters when your screen can show them. On a TV, only for the title you're on, so browsing stays quick.", defaultValue: DEFAULTS.crispPosters },
+    { key: "topTen", type: "toggle", label: "Top 10 numbers", description: "The first row on Home is numbered 1 to 10, as a ranking.", defaultValue: DEFAULTS.topTen },
     {
       key: "myList",
       type: "select",
@@ -442,10 +448,10 @@
   // option carries its group's name, and they're listed group by group.
   const SETTING_GROUPS = [
     ["Look", ["liteMode", "accent", "posterAccent", "focusColour", "builtInTheme", "crispPosters", "ratings", "animeTitles", "wideContinue"]],
-    ["Home", ["myList", "forYou", "videoRowsOnly", "billboard", "billboardSource", "billboardInterval", "newEpisodes", "airingRow", "whoIsWatching"]],
+    ["Home", ["topTen", "myList", "forYou", "videoRowsOnly", "billboard", "billboardSource", "billboardInterval", "newEpisodes", "airingRow", "whoIsWatching"]],
     ["Hover cards & trailers", ["previews", "trailers", "trailerDelay"]],
     ["Browsing & library", ["watchedTitles", "librarySort", "streamRows", "streamTools", "addonTools", "watchStats", "reviews", "tmdbKey", "mdblistKey", "profileSync"]],
-    ["Player", ["quickPlay", "quickPlayMemory", "quickPlayQuality", "quickPlayFallback", "tvTorrents", "playerExtras", "remainingTime", "playerClock", "seekPreviews", "enhance", "pictureSound", "streamStats", "rememberPlayback", "playerKeys", "pip", "externalPlayer", "convertVideo"]],
+    ["Player", ["quickPlay", "quickPlayMemory", "quickPlayQuality", "quickPlayFallback", "tvTorrents", "playerExtras", "remainingTime", "playerClock", "seekPreviews", "enhance", "pictureSound", "streamStats", "rememberPlayback", "sleepTimer", "stillWatching", "playerKeys", "pip", "externalPlayer", "convertVideo"]],
     ["Subtitles", ["subtitleStyle", "subtitleFont", "subtitleCustomFont", "subtitlesStart", "hdrSubtitles"]],
     ["Episodes & skipping", ["skipButtons", "autoSkip", "upNext", "preloadNext", "fillerGuide", "skipFiller"]],
     ["Watch party", ["watchParty", "partyFollow", "partyActivity", "partySounds"]],
@@ -593,6 +599,7 @@
     bell: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>',
     key: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.8-9.8M17 6l3 3M14 9l2 2"/></svg>',
     anime: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"/><path d="M9 10l2 2 4-4"/></svg>',
+    moon: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>',
     sliders: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>',
     bug: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="8" width="10" height="12" rx="5"/><path d="M12 8v12M9 5l1.5 2M15 5l-1.5 2M3 13h4M17 13h4M4 8l3 2M20 8l-3 2M4 19l3-2M20 19l-3-2"/></svg>',
     eye: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>',
@@ -1674,6 +1681,12 @@
       const hide = (settings.videoRowsOnly && !isVideoRow(row, type)) || homeLayout.hides(row);
       if (row.classList.contains("dx-row-off") !== hide) row.classList.toggle("dx-row-off", hide);
     }
+    // Top 10: the first catalog row still showing is numbered (Continue Watching and My List aren't rankings)
+    // (Customise Home moves rows on screen only, so it is the first by position)
+    const shown = settings.topTen ? [...homeLayout.rows()].filter((r) => !r.classList.contains("dx-row-off")) : [];
+    const first = homeLayout.active() ? shown.sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)[0] : shown[0];
+    for (const row of document.querySelectorAll(".dx-top10")) if (row !== first) row.classList.remove("dx-top10");
+    if (first && !first.classList.contains("dx-top10")) first.classList.add("dx-top10");
   }
 
   function allCards() {
@@ -3748,6 +3761,7 @@
 
       this.ensureExternal(row);
       this.ensurePip(row);
+      sleepTimer.ensureButton(row);
       this.labelButtons(root);
 
       // (Stremio's current site has a player-title; the public release dx.bi builds itself, a plain
@@ -8436,6 +8450,19 @@
   .dxe-who-opt.dxe-who-del { color: #ff6b6b; }
   .dx-vol-tip { position: fixed; z-index: 100002; transform: translateX(-50%); padding: .2rem .5rem; border-radius: .35rem; background: rgba(15,15,18,.92); color: #fff; font: 600 .8rem Inter, system-ui, sans-serif !important; pointer-events: none; opacity: 0; transition: opacity .15s; }
   .dx-vol-tip.is-on { opacity: 1; }
+  /* (::before: the theme draws each poster's ring with ::after) */
+  #app .dx-top10 [class*="meta-items-container"] { counter-reset: dx-rank; }
+  #app .dx-top10 [class*="meta-items-container"] > [class*="meta-item-container"] { counter-increment: dx-rank; }
+  #app .dx-top10 [class*="meta-items-container"] > [class*="meta-item-container"]:nth-child(-n+10) [class*="poster-container"]::before { content: counter(dx-rank); position: absolute; left: .45rem; bottom: .15rem; z-index: 2; /* (bottom: the rating badge sits top left) */ color: #fff; font: 900 clamp(1.8rem, 3.2vw, 3.2rem)/1 Inter, system-ui, sans-serif; letter-spacing: -.04em; text-shadow: 0 2px 10px rgba(0,0,0,.7); pointer-events: none; }
+  .dx-sleep { position: relative; }
+  .dx-sleep[data-left]::after { content: attr(data-left); position: absolute; right: -.2rem; bottom: .1rem; padding: 0 .2rem; border-radius: .25rem; background: var(--dx-accent, #e50914); color: #fff; font: 800 .58rem/1.3 Inter, system-ui, sans-serif; pointer-events: none; }
+  .dx-still { position: absolute; inset: 0; z-index: 100003; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; background: rgba(0,0,0,.78); color: #fff; font-family: Inter, system-ui, sans-serif; text-align: center; padding: 1rem; }
+  .dx-still h2 { margin: 0; font-size: clamp(1.3rem, 3vw, 2rem); font-weight: 800; }
+  .dx-still p { margin: 0; color: rgba(255,255,255,.7); }
+  .dx-still-btns { display: flex; flex-wrap: wrap; gap: .6rem; justify-content: center; }
+  .dx-still button { min-height: 2.6rem; padding: 0 1.2rem; border: 1px solid rgba(255,255,255,.3); border-radius: .45rem; background: transparent; color: #fff; font: 700 .95rem Inter, system-ui, sans-serif; cursor: pointer; }
+  .dx-still button.is-primary { background: #fff; border-color: #fff; color: #000; }
+  .dx-still button:focus-visible { outline: 3px solid var(--dx-accent, #e50914); outline-offset: 2px; }
   .dxe-hidden-list { display: flex; flex-direction: column; gap: .5rem; width: min(34rem, 90vw); max-height: 55vh; overflow: auto; }
   .dxe-hidden-row { display: flex; align-items: center; gap: .9rem; padding: .5rem; border-radius: .5rem; background: rgba(255,255,255,.05); color: #fff; text-align: left; }
   .dxe-hidden-row img { width: 2.6rem; height: 3.9rem; object-fit: cover; border-radius: .25rem; background: #222; }
@@ -13571,6 +13598,139 @@
   };
 
   // ---------------------------------------------------------------------------
+  // Sleep timer, and "Are you still watching?"
+  // ---------------------------------------------------------------------------
+  const SLEEP_STEPS = [0, 15, 30, 45, 60, "end"];
+  const STILL_AFTER = 90 * 60000;
+
+  const sleepTimer = {
+    mode: 0,          // minutes, "end" (of this episode or film), or 0 for off
+    until: 0,
+    hash: "",
+    timer: null,
+    lastInput: Date.now(),
+    checked: "",
+    el: null,
+
+    onInput: () => { sleepTimer.lastInput = Date.now(); },
+    video: () => (currentRoute() === "player" ? document.querySelector('#app [class*="player-container"] video') : null),
+
+    ensureButton(row) {
+      const existing = row && row.querySelector(":scope > .dx-sleep");
+      if (!row || !settings.sleepTimer) {
+        if (existing) existing.remove();
+        return;
+      }
+      if (existing) return;
+      const b = document.createElement("div");
+      b.className = "dx-seek dx-sleep";
+      b.setAttribute("role", "button");
+      b.innerHTML = ICONS.moon;
+      b.addEventListener("click", (e) => {
+        e.stopPropagation();
+        this.cycle();
+      });
+      row.insertBefore(b, row.querySelector(":scope > .dx-pip") || row.querySelector(":scope > .dx-external") || row.querySelector(":scope > .dx-player-title") || null);
+      this.render();
+    },
+
+    // each press: Off → 15 → 30 → 45 → 60 min → End of this one → Off
+    cycle() {
+      this.mode = SLEEP_STEPS[(SLEEP_STEPS.indexOf(this.mode) + 1) % SLEEP_STEPS.length];
+      this.until = typeof this.mode === "number" && this.mode ? Date.now() + this.mode * 60000 : 0;
+      this.hash = location.hash;
+      clearInterval(this.timer);
+      this.timer = this.mode ? setInterval(() => this.tick(), 1000) : null;
+      this.render();
+    },
+
+    cancel() {
+      this.mode = 0;
+      this.until = 0;
+      clearInterval(this.timer);
+      this.timer = null;
+      this.render();
+    },
+
+    render() {
+      const b = document.querySelector("#app .dx-sleep");
+      if (!b) return;
+      const left = this.mode === "end" ? "End" : this.mode ? `${Math.max(1, Math.ceil((this.until - Date.now()) / 60000))}m` : "";
+      if (left) b.dataset.left = left;
+      else delete b.dataset.left;
+      b.title = this.mode === "end" ? "Sleep timer: at the end of this one" : this.mode ? `Sleep timer: ${left.replace("m", " min")} left` : "Sleep timer";
+      b.classList.toggle("is-on", !!this.mode);
+    },
+
+    tick() {
+      // leaving the player ends it
+      if (currentRoute() !== "player") return this.cancel();
+      const v = this.video();
+      const due = this.mode === "end" ? location.hash !== this.hash || (v && v.ended) : Date.now() >= this.until;
+      if (!due) return this.render();
+      this.cancel();
+      this.ask("Sleep timer", "Paused. Sleep well.", "Keep watching");
+    },
+
+    // Called on every sync: a new stream after a long time with nobody touching anything waits for them
+    ensure() {
+      const v = this.video();
+      if (!v) {
+        this.el?.remove();
+        this.el = null;
+        return;
+      }
+      if (this.checked === location.hash || v.paused) return;
+      this.checked = location.hash;
+      // (not in a watch party: the pause would stop everyone's)
+      if (settings.stillWatching && !watchParty.party?.active && Date.now() - this.lastInput > STILL_AFTER) this.ask("Are you still watching?", "", "Continue watching");
+    },
+
+    ask(title, text, resume) {
+      const v = this.video();
+      if (!v) return;
+      v.pause();
+      this.el?.remove();
+      ensureExtrasStyle();
+      const box = document.createElement("div");
+      box.className = "dx-still";
+      box.setAttribute("role", "dialog");
+      box.setAttribute("aria-label", title);
+      box.innerHTML = `<h2>${esc(title)}</h2>${text ? `<p>${esc(text)}</p>` : ""}<div class="dx-still-btns"><button class="is-primary" data-resume>${esc(resume)}</button><button data-leave>Back to browsing</button></div>`;
+      box.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const b = e.target.closest("button");
+        if (!b) return;
+        box.remove();
+        this.el = null;
+        this.lastInput = Date.now();
+        if (b.hasAttribute("data-resume")) this.video()?.play().catch(() => { /* Stremio's own button still works */ });
+        else this.leave();
+      });
+      (v.closest('[class*="player-container"]') || document.body).append(box);
+      this.el = box;
+      box.querySelector("[data-resume]").focus();
+    },
+
+    // back once (to the title's page); still in a player (an earlier episode, or nothing to go back to): Home
+    leave() {
+      if (history.length > 1) history.back();
+      setTimeout(() => { if (currentRoute() === "player") location.hash = "#/"; }, 400);
+    },
+
+    start() {
+      for (const t of ["pointerdown", "keydown", "wheel", "touchstart"]) document.addEventListener(t, this.onInput, true);
+    },
+
+    stop() {
+      for (const t of ["pointerdown", "keydown", "wheel", "touchstart"]) document.removeEventListener(t, this.onInput, true);
+      this.cancel();
+      this.el?.remove();
+      this.el = null;
+    },
+  };
+
+  // ---------------------------------------------------------------------------
   // The volume as a number, while Stremio's slider is hovered or the volume changes
   // ---------------------------------------------------------------------------
   const volumeTip = {
@@ -17949,6 +18109,7 @@
     if (currentRoute() === "board") airing.ensure();
     if (currentRoute() === "detail") filler.ensureDetail();
     playback.ensure();
+    sleepTimer.ensure();
     stats.ensure();
     scrobble.ensure();
     upNext.ensure();
@@ -18293,6 +18454,7 @@
     volumeTip.start();
     animeSync.start();
     tracking.start();
+    sleepTimer.start();
     window.addEventListener("message", trailer.onMessage);
     window.addEventListener("beforeunload", onLeave);
     fixThemeLink();
@@ -19973,6 +20135,7 @@
       volumeTip.stop();
       animeSync.stop();
       tracking.stop();
+      sleepTimer.stop();
       window.__dxbiMpv?.set("sub-font", "sans-serif");
       applyNativeSubtitleStyle("stremio");
       frame.ensure(null);
