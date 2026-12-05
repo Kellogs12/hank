@@ -13126,7 +13126,8 @@
       },
     },
     alldebrid: {
-      list: (key) => ({ url: "https://api.alldebrid.com/v4/magnet/status?agent=hank", init: { headers: { Authorization: `Bearer ${key}` } } }),
+      // (v4.1: v4 answers "deprecated")
+      list: (key) => ({ url: "https://api.alldebrid.com/v4.1/magnet/status?agent=hank", init: { method: "POST", headers: { Authorization: `Bearer ${key}` } } }),
       read: (j) => {
         const m = j && j.data && j.data.magnets;
         return (Array.isArray(m) ? m : m && typeof m === "object" ? Object.values(m) : []).map((t) => {
