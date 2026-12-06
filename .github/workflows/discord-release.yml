@@ -55,7 +55,8 @@ jobs:
         run: |
           set -euo pipefail
           gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json tagName,name,body,url > release.json
-          base="https://github.com/$GITHUB_REPOSITORY/releases/latest/download"
+          # this release's own files: "latest" skips prereleases
+          base="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG"
           jq --arg base "$base" --arg role "$ROLE" '
             # what is new: the notes without their Download list, kept within Discord limits
             (.body | split("\n## Download")[0] | gsub("\r"; "") | gsub("^\\s+|\\s+$"; "")) as $notes
