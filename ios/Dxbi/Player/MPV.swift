@@ -90,8 +90,10 @@ final class MPV {
         guard let mpv = handle else { return }
         handle = nil
         mpv_set_wakeup_callback(mpv, nil, nil)
-        // (after anything still on its way to it)
-        control.async { mpv_terminate_destroy(mpv) }
+        // (after anything still on its way to it, and on the events' own queue: never while they're
+        // still being read from it)
+        let events = queue
+        control.async { events.async { mpv_terminate_destroy(mpv) } }
         layer.sampleBufferRenderer.flush(removingDisplayedImage: true, completionHandler: nil)
     }
 

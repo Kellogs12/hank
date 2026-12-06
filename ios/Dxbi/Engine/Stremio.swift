@@ -254,16 +254,32 @@ final class Stremio {
     /** Plays one of [streams] (dx.bi keeps the next best ready in case it won't play) */
     func play(_ option: StreamOption, in target: Target = .player) {
         nextTarget = target == .player && otherApp != nil ? .otherApp : target
+        let mine = choose()
         Task {
             let link = await dx("phone.play", option.index) as? String ?? option.play
             await ask("play", ["link": link])
+            await forget(mine)
         }
     }
 
     /** Continue Watching: Stremio's own player link for where they left off */
     func play(link: String) {
         nextTarget = otherApp != nil ? .otherApp : .player
-        Task { await ask("play", ["link": link]) }
+        let mine = choose()
+        Task {
+            await ask("play", ["link": link])
+            await forget(mine)
+        }
+    }
+
+    // A stream the page never hands over (it couldn't open it) mustn't leave the choice set: the next one
+    // the page plays by itself (the next episode, a watch party) would be downloaded or go to another app
+    @ObservationIgnored private var plays = 0
+    private func choose() -> Int { plays += 1; return plays }
+    private func forget(_ mine: Int) async {
+        guard nextTarget != .player else { return }
+        try? await Task.sleep(for: .seconds(60))
+        if plays == mine { nextTarget = .player }
     }
 
     func reviews(_ type: String, _ id: String) async -> Reviews? {
