@@ -241,13 +241,17 @@ object Updates {
         return null
     }
 
-    /** An ECDSA P-256 signature (base64 DER) over the plugin's bytes, checked against the built-in key */
+    /** A base64 signature over the plugin, checked against the built-in key */
     private fun signed(text: String, signature: String?): Boolean = try {
-        val key = KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(Base64.decode(PLUGIN_KEY, Base64.DEFAULT)))
-        signature != null && Signature.getInstance("SHA256withECDSA").run {
-            initVerify(key)
+        signature != null && verifies(text, Base64.decode(signature.trim(), Base64.DEFAULT), Base64.decode(PLUGIN_KEY, Base64.DEFAULT))
+    } catch (_: Exception) { false }
+
+    /** An ECDSA P-256 signature (DER) over the plugin's bytes, checked against an X.509 public key */
+    internal fun verifies(text: String, signature: ByteArray, key: ByteArray): Boolean = try {
+        Signature.getInstance("SHA256withECDSA").run {
+            initVerify(KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(key)))
             update(text.toByteArray(Charsets.UTF_8))
-            verify(Base64.decode(signature.trim(), Base64.DEFAULT))
+            verify(signature)
         }
     } catch (_: Exception) { false }
 

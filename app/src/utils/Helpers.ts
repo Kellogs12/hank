@@ -54,67 +54,7 @@ class Helpers {
         });
     }
 
-    public static waitForElmByXPath(xpath: string, timeout: number = TIMEOUTS.ELEMENT_WAIT): Promise<Node> {
-        return new Promise((resolve, reject) => {
-            const evaluateXPath = (): Node | null => {
-                const result = document.evaluate(
-                    xpath, 
-                    document, 
-                    null, 
-                    XPathResult.FIRST_ORDERED_NODE_TYPE, 
-                    null
-                );
-                return result.singleNodeValue;
-            };
     
-            const existingElement = evaluateXPath();
-            if (existingElement) {
-                return resolve(existingElement);
-            }
-            
-            const observer = new MutationObserver(() => {
-                const element = evaluateXPath();
-                if (element) {
-                    observer.disconnect();
-                    resolve(element);
-                }
-            });
-    
-            observer.observe(document.body, {
-                childList: true,
-                subtree: true
-            });
-    
-            setTimeout(() => {
-                observer.disconnect();
-                reject(new Error(`Timeout waiting for element with XPath: ${xpath}`));
-            }, timeout);
-        });
-    }    
-
-    public static waitForTitleChange(timeout: number = TIMEOUTS.ELEMENT_WAIT): Promise<string> {
-        return new Promise((resolve, reject) => {
-            const headElement = document.querySelector('head');
-            if (!headElement) {
-                return reject(new Error('Head element not found'));
-            }
-
-            const observer = new MutationObserver(() => {
-                observer.disconnect();
-                resolve(document.title);
-            });
-            
-            observer.observe(headElement, {
-                subtree: true,
-                childList: true,
-            });
-            
-            setTimeout(() => {
-                observer.disconnect();
-                reject(new Error('Timeout waiting for document.title to change'));
-            }, timeout);
-        });
-    }
 
     /**
      * Patches React DOM methods in the PAGE context to prevent
@@ -242,19 +182,13 @@ class Helpers {
         });
     }
 
-    public static getElementByXpath(path: string): Node | null {
-        return document.evaluate(
-            path, 
-            document, 
-            null, 
-            XPathResult.FIRST_ORDERED_NODE_TYPE, 
-            null
-        ).singleNodeValue;
-    }
-
+    // The name a download is saved under: the address's last path part, without ?query or #hash
     public static getFileNameFromUrl(url: string): string {
-        const parts = url.split('/');
-        return parts[parts.length - 1] || '';
+        try {
+            return new URL(url).pathname.split('/').pop() || '';
+        } catch {
+            return url.split(/[?#]/)[0].split('/').pop() || '';
+        }
     }
 
     public static formatTime(seconds: number): string {

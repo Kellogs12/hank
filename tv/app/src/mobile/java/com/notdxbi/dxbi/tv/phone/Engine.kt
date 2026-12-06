@@ -76,7 +76,11 @@ class Engine(private val run: (String) -> Unit) {
                 if (watched.isNotEmpty()) send("watch", JSONObject().put("fields", JSONArray(watched.toList())))
             }
             "event" -> events.tryEmit(message.optString("event") to message.optJSONObject("args"))
-            "gone" -> ready.value = false
+            "gone" -> {
+                ready.value = false
+                // nothing waiting will be answered by the page that went: say so now, not at the timeout
+                pending.keys.toList().forEach { pending.remove(it)?.completeExceptionally(Failure("The page restarted. Try again.")) }
+            }
         }
     }
 }

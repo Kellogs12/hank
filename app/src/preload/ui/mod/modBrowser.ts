@@ -57,13 +57,18 @@ export async function browseMods(): Promise<void> {
     
     const actionBtns = document.querySelectorAll(".modActionBtn");
     actionBtns.forEach((btn) => {
-        btn.addEventListener("click", () => {
+        btn.addEventListener("click", async () => {
             const link = btn.getAttribute("data-link");
             const type = btn.getAttribute("data-type")?.toLowerCase() as "plugin" | "theme";
             if (!link || !type) return;
             
             if (btn.getAttribute("title") === "Install") {
-                ModManager.downloadMod(link, type);
+                try {
+                    await ModManager.downloadMod(link, type);
+                } catch (err) {
+                    console.error(`Couldn't install ${link}: ${(err as Error).message}`);
+                    return; // the button stays "Install"
+                }
                 btn.classList.remove(CLASSES.INSTALL_BUTTON);
                 btn.classList.add(CLASSES.UNINSTALL_BUTTON);
                 btn.setAttribute("title", "Uninstall");

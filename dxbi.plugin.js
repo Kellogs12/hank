@@ -13181,7 +13181,8 @@
       const p = DEBRID_ACCOUNTS[id];
       const { url, init } = p.check(key);
       const r = await debridFetch(url, init);
-      if (r.status >= 500) throw new Error(`${p.name} answered ${r.status}`);
+      // busy or slow (429, 408, 5xx) says nothing about the key
+      if (r.status === 429 || r.status === 408 || r.status >= 500) throw new Error(`${p.name} answered ${r.status}`);
       return p.read(r.json);
     },
 
@@ -14112,10 +14113,12 @@
     },
 
     librarySeries(bases) {
+      const on = reminders.load();
       return stremioLibrary()
         // (TMDB shows count even with no TMDB addon left: fetchMeta finds them on Cinemeta)
         .filter((i) => i.type === "series" && !i.removed && !i.temp && (this.metaUrl(i._id, bases) || /^tmdb:\d+$/.test(i._id)))
-        .sort((a, b) => Date.parse(b.state.lastWatched || 0) - Date.parse(a.state.lastWatched || 0))
+        // reminded shows first, so a reminder never falls off the end
+        .sort((a, b) => (+!!on[b._id] - +!!on[a._id]) || Date.parse(b.state.lastWatched || 0) - Date.parse(a.state.lastWatched || 0))
         .slice(0, 80);
     },
 

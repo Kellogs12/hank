@@ -326,22 +326,6 @@ for (const name of ["spawn", "spawnSync", "execFile", "execFileSync", "exec", "e
         }
     }
 
-    public static async streamingServerDirExists() {
-        // Check if server.js exists and we have ffmpeg/ffprobe available (either system or downloaded)
-        if (!existsSync(this.streamingServerDir) || !existsSync(this.serverScriptPath)) {
-            return false;
-        }
-
-        const ffmpegPath = this.getFFmpegPath();
-        const ffprobePath = this.getFFprobePath();
-
-        if (!existsSync(ffmpegPath) || !existsSync(ffprobePath)) {
-            return false;
-        }
-
-        return true;
-    }
-
     private static async fetchText(url: string): Promise<string> {
         return new Promise((resolve, reject) => {
             const request = (fetchUrl: string) => {
@@ -433,7 +417,8 @@ for (const name of ["spawn", "spawnSync", "execFile", "execFileSync", "exec", "e
         this.logger.info(`Using FFmpeg: ${ffmpegPath}`);
         this.logger.info(`Using FFprobe: ${ffprobePath}`);
 
-        const logStream = createWriteStream(this.logFilePath, { flags: "a" });
+        // replaced on every start, like mpv.log: appended, it only ever grew
+        const logStream = createWriteStream(this.logFilePath, { flags: "w" });
 
         const execArgv: string[] = [];
         if (process.platform === "win32") {

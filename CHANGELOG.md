@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Fixes.** Remind me keeps working for shows past your 80 most recently watched. A busy Real-Debrid or TorBox (429) no longer makes a good key look refused. On an Android phone, a page restart fails waiting actions at once instead of after a minute. On desktop, a plugin's settings file cut short by a crash starts over instead of breaking that plugin's settings, `stremio://` links that open Hank on a Mac are no longer dropped, marketplace mods with `?raw=true` links install and uninstall properly, and `stremio-server.log` no longer grows forever. Viewer sync reads less when there's nothing to save.
+
 ## 3.3.0
 
 - **Keep Hank in the tray (desktop).** A new setting, under *Settings → Window*: closing the window leaves Hank running in the tray, and it starts hidden when you log in (Windows and macOS), so *Remind me* still tells you about new episodes with the window closed. Quit from the tray icon. Off unless you turn it on.
