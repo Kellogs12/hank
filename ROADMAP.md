@@ -91,10 +91,10 @@ What's left from the 17 weeks, plus the gaps 3.0 and 3.1 left behind. Same colum
 
 | # | Ver | Release | What ships | Effort | Pri | Depends on | Basis |
 |---|---|---|---|---|---|---|---|
-| 1 | 3.2.0 | Upstream sync | A weekly workflow merges `notdxbi/dxbi-stremio` into an `upstream-sync` branch and opens an issue with the link to open the PR. A merge that conflicts gets an issue listing the files. | S | P0 | none | Week 2 (never built) |
-| 2 | 3.3.0 | Debrid on Android phones | The Debrid accounts and caching screens in the native phone app, reusing `DebridFetch.kt`. | M | P1 | none | Week 12 gap |
-| 3 | 3.4.0 | Debrid on iPhone | A native fetch through `messageHandlers` (like `DebridFetch.kt`), so Real-Debrid and TorBox work on iPhone, plus the screens. | M | P1 | 2 | Week 12 gap |
-| 4 | 3.5.0 | Remind me while closed | On Android and iPhone, schedule the OS notification for the air time when Remind me is set, so it fires with Hank closed. On desktop, a "Keep Hank in the tray" setting starts Hank at login, hidden, and keeps it running when the window is closed. | M | P2 | none | Week 16 gap |
+| 1 | 3.2.0 | Upstream sync | A weekly workflow merges `notdxbi/dxbi-stremio` into an `upstream-sync` branch and opens an issue with the link to open the PR. A merge that conflicts gets an issue listing the files. | S | P0 | none | Week 2: **shipped in 3.2.0** |
+| 2 | 3.3.0 | Debrid on Android phones | The Debrid accounts and caching screens in the native phone app, reusing `DebridFetch.kt`. | M | P1 | none | Week 12 gap: **shipped in 3.2.0** |
+| 3 | 3.4.0 | Debrid on iPhone | A native fetch through `messageHandlers` (like `DebridFetch.kt`), so Real-Debrid and TorBox work on iPhone, plus the screens. | M | P1 | 2 | Week 12 gap: **shipped in 3.2.0** |
+| 4 | 3.5.0 | Remind me while closed | On Android and iPhone, schedule the OS notification for the air time when Remind me is set, so it fires with Hank closed. On desktop, a "Keep Hank in the tray" setting starts Hank at login, hidden, and keeps it running when the window is closed. | M | P2 | none | Week 16 gap: **shipped (phones in 3.2.0, desktop tray in 3.3.0)** |
 | 5 | 3.5.0 | Screenshots | The five images in `screenshots/`, taken on real devices with an account that shows nothing personal. **You do this.** | S | P2 | none | Week 17 (not done) |
 
 ### Real-device checks (you do these)
@@ -119,13 +119,13 @@ These come from the same research but don't fit in 17 weeks:
 |---|---|
 | Debrid cloud row | R-Kodi, unverified |
 | Progress back from external players (IINA, VLC, MX, Infuse) | R-Stremio26 |
-| AirPlay on iPhone | `Page.swift:55` |
+| ~~AirPlay on iPhone~~ (unreleased: AirPlay button in the player) | `Page.swift:55` |
 | Chromecast from desktop | Android phone only today |
 | Live TV guide | R-Stremio26 |
 | Translations | No locale files today |
 | X-Ray-style pause info | Prime Video X-Ray |
 | Shared lists | R-Plex |
-| Self-hostable sync | R-Nuvio |
+| ~~Self-hostable sync~~ (unreleased: *your own server* setting) | R-Nuvio |
 | Splitting `dxbi.plugin.js` (18k lines) | Codebase |
 | Letterboxd rows | Stremboxd |
 | Low-end TV pass | #56 |

@@ -109,6 +109,7 @@
     ratings: true,
     reviews: true,
     tmdbKey: "",
+    syncServer: "",
     mdblistKey: "",
     wideContinue: true,
     videoRowsOnly: true,
@@ -429,6 +430,7 @@
     { key: "splash", type: "toggle", label: "Intro animation", description: "Plays once each time the app starts.", defaultValue: DEFAULTS.splash },
     { key: "introSound", type: "toggle", label: "Intro sound", description: "Play the intro's score (a 'ta-dum', a chord and a whoosh).", defaultValue: DEFAULTS.introSound },
     { key: "profileSync", type: "toggle", label: "Keep viewers the same on every device", description: "Off unless you turn it on. With two or more viewers, your viewers and each one's library, hidden titles and Home follow your Stremio account through Hank's sync server. To know which account is yours, this device sends the server your Stremio login key, and the server asks Stremio's own API whose it is. The key is never saved (the server keeps only your account id and a hash). The parental PIN stays on each device. The server's code: github.com/Kellogs12/hank/tree/main/tools/profile-sync", defaultValue: DEFAULTS.profileSync },
+    { key: "syncServer", type: "input", label: "Viewer sync: your own server (optional)", description: "Leave empty to use Hank's. To run your own, deploy tools/profile-sync to Cloudflare (its README has the steps) and paste its address here, ending in /sync. It must start with https://. Your Stremio login key goes to that server, so only use one you run or trust.", defaultValue: DEFAULTS.syncServer },
     { key: "uiSounds", type: "toggle", label: "Interface sounds", description: "Soft sounds for tabs, opening titles, previews, My List, player controls and keyboard navigation.", defaultValue: DEFAULTS.uiSounds },
     {
       key: "soundVolume",
@@ -450,7 +452,7 @@
     ["Look", ["liteMode", "accent", "posterAccent", "focusColour", "builtInTheme", "crispPosters", "ratings", "animeTitles", "wideContinue"]],
     ["Home", ["topTen", "myList", "forYou", "videoRowsOnly", "billboard", "billboardSource", "billboardInterval", "newEpisodes", "airingRow", "whoIsWatching"]],
     ["Hover cards & trailers", ["previews", "trailers", "trailerDelay"]],
-    ["Browsing & library", ["watchedTitles", "librarySort", "streamRows", "streamTools", "addonTools", "watchStats", "reviews", "tmdbKey", "mdblistKey", "profileSync"]],
+    ["Browsing & library", ["watchedTitles", "librarySort", "streamRows", "streamTools", "addonTools", "watchStats", "reviews", "tmdbKey", "mdblistKey", "profileSync", "syncServer"]],
     ["Player", ["quickPlay", "quickPlayMemory", "quickPlayQuality", "quickPlayFallback", "tvTorrents", "playerExtras", "remainingTime", "playerClock", "seekPreviews", "enhance", "pictureSound", "streamStats", "rememberPlayback", "sleepTimer", "stillWatching", "playerKeys", "pip", "externalPlayer", "convertVideo"]],
     ["Subtitles", ["subtitleStyle", "subtitleFont", "subtitleCustomFont", "subtitlesStart", "hdrSubtitles"]],
     ["Episodes & skipping", ["skipButtons", "autoSkip", "upNext", "preloadNext", "fillerGuide", "skipFiller"]],
@@ -10299,6 +10301,12 @@
 
   // Hank's own sync server (tools/profile-sync); empty turns viewer sync off
   const SYNC_ENDPOINT = "https://hank-sync.keeganlabutte77.workers.dev/sync";
+  // The server set in "your own server", else Hank's. Anything but https syncs nowhere: the login key goes with it
+  const syncEndpoint = () => {
+    const own = String(settings.syncServer || "").trim();
+    if (!own) return SYNC_ENDPOINT;
+    try { return new URL(own).protocol === "https:" ? own : ""; } catch { return ""; }
+  };
   const SYNCED = /^(viewers|libraryOwners|kidsAllow|parentPin|(homeLayout|hidden|cwDismissed|progress|folders):[\w-]{1,40})$/;
   const SYNC_MAX_VALUE = 100 * 1024;
 
@@ -10460,7 +10468,8 @@
 
     async run({ keepalive = false } = {}) {
       clearTimeout(this.timer);
-      if (!SYNC_ENDPOINT || !this.on() || this.busy) return;
+      const endpoint = syncEndpoint();
+      if (!endpoint || !this.on() || this.busy) return;
       const auth = this.auth();
       if (!auth || this.rejectedKey === auth.key) return;
       if (Date.now() < this.retryAt && !keepalive) return;
@@ -10474,7 +10483,8 @@
           this.local("dxbi.syncSince:" + previous, null);
         }
         this.local("dxbi.syncAccount", auth.id);
-        const sinceKey = "dxbi.syncSince:" + auth.id;
+        // (another server has seen none of this account's changes: start over with it)
+        const sinceKey = "dxbi.syncSince:" + auth.id + (endpoint === SYNC_ENDPOINT ? "" : ":" + endpoint);
         const first = !this.local(sinceKey);
         const entries = [];
         for (const k of [...this.dirty]) {
@@ -10487,7 +10497,7 @@
           }
         }
         const body = JSON.stringify({ since: Number(this.local(sinceKey)) || 0, entries });
-        const r = await fetch(SYNC_ENDPOINT, {
+        const r = await fetch(endpoint, {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: `Stremio ${auth.key}` },
           body,
