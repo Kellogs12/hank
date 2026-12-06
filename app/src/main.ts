@@ -32,6 +32,7 @@ import { ipcMain } from "electron";
 import { restoreWindowState } from "./core/WindowState";
 import { isFullScreen, maximize, setFullScreen, useManualMaximize } from "./core/Maximize";
 import { setupAutoUpdate } from "./core/AutoUpdate";
+import TrayMode from "./core/TrayMode";
 
 app.setName("dxbi");
 const userDataPath = app.getPath('userData');
@@ -74,10 +75,7 @@ if (!gotLock) {
         const url = argv.find(arg => arg.startsWith('stremio://'));
         if (url) handleStremioURL(url);
         
-        if (mainWindow) {
-            if (mainWindow.isMinimized()) mainWindow.restore();
-            mainWindow.focus();
-        }
+        TrayMode.open();
     });
 }
 
@@ -118,13 +116,14 @@ async function createWindow() {
     
     mainWindow.setMenu(null);
     MiniPlayer.attach(mainWindow);
+    TrayMode.attach(mainWindow);
     useManualMaximize(mainWindow, transparencyEnabled);
     const openMaximized = restoreWindowState(mainWindow);
     // Shown once dx.bi has dressed the page: plugins load when the page has fully loaded, and until
     // then plain Stremio was on screen for a moment. Never kept hidden for long if that's slow.
     const win = mainWindow;
     const reveal = () => {
-        if (win.isDestroyed() || win.isVisible()) return;
+        if (win.isDestroyed() || win.isVisible() || TrayMode.startHidden()) return;
         if (openMaximized) maximize(win);
         win.show();
     };
@@ -230,6 +229,7 @@ app.on("ready", async () => {
     setupPluginAlertAPI();
     createWindow();
     MiniPlayer.setup(() => mainWindow);
+    TrayMode.setup(() => mainWindow);
     if(transparencyEnabled) setupWindowControls(nativeResizeEnabled);
     if(mpvEnabled && mainWindow) MpvShell.setup(mainWindow);
     setupUpdater();
@@ -257,6 +257,7 @@ app.on("ready", async () => {
     
     app.on("activate", () => {
         if (BrowserWindow.getAllWindows().length === 0) createWindow();
+        else TrayMode.open();
     });
 });
 
