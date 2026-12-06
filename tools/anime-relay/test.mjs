@@ -17,8 +17,12 @@ const call = (path, init = {}) => worker.fetch(new Request(`https://relay.test${
 const id = "abcdefghijklmnop";
 let r = await call(`/a/${id}`);
 assert.match(await r.text(), /Only go on if this came from your own Hank screen/);
-r = await call(`/a/${id}?go=1`);
-assert.equal(r.status, 302);
+// going on is a POST from the relay's own page: a link or another site's form only shows the question again
+const go = (path) => call(path, { method: "POST", headers: { Origin: "https://relay.test" } });
+assert.match(await (await call(`/a/${id}?go=1`)).text(), /Only go on/, "a link can't skip the question");
+assert.match(await (await call(`/a/${id}`, { method: "POST" })).text(), /Only go on/, "nor another site's form");
+r = await go(`/a/${id}`);
+assert.equal(r.status, 303);
 assert.equal(r.headers.get("Location"), "https://anilist.co/api/v2/oauth/authorize?client_id=58849&response_type=token");
 const cookie = r.headers.get("Set-Cookie").split(";")[0];
 assert.match(r.headers.get("Set-Cookie"), /HttpOnly; SameSite=Lax/);
@@ -32,7 +36,7 @@ assert.equal(kv.ttl, 600);
 assert.equal((await call("/a/short")).status, 404, "ids are long");
 
 // Signing in, MyAnimeList: the relay keeps the PKCE verifier and swaps the code itself
-r = await call(`/m/${id}?go=1`);
+r = await go(`/m/${id}`);
 const to = new URL(r.headers.get("Location"));
 assert.equal(to.origin + to.pathname, "https://myanimelist.net/v1/oauth2/authorize");
 assert.equal(to.searchParams.get("client_id"), "client123");
