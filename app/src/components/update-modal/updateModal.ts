@@ -2,8 +2,8 @@ import { Marked } from "marked";
 import TemplateCache from "../../utils/templateCache";
 
 // Release notes are Markdown, never HTML: this page can reach the app's native bridges, so raw HTML shows as text
-const escapeHtml = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-const attr = (text: string) => escapeHtml(text).replace(/"/g, "&quot;");
+import { escapeHtml } from "../../utils/escapeHtml";
+const attr = escapeHtml;
 const notes = new Marked({
     gfm: true, breaks: true,
     renderer: {

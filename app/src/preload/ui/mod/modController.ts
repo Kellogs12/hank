@@ -28,23 +28,23 @@ export const modController = {
         (function() {
             const StremioEnhancedAPI = {
                 logger: {
-                    info: (message) => window.StremioEnhancedAPI.info('${pluginBaseName}', message),
-                    warn: (message) => window.StremioEnhancedAPI.warn('${pluginBaseName}', message),
-                    error: (message) => window.StremioEnhancedAPI.error('${pluginBaseName}', message)
+                    info: (message) => window.StremioEnhancedAPI.info(${JSON.stringify(pluginBaseName)}, message),
+                    warn: (message) => window.StremioEnhancedAPI.warn(${JSON.stringify(pluginBaseName)}, message),
+                    error: (message) => window.StremioEnhancedAPI.error(${JSON.stringify(pluginBaseName)}, message)
                 },
-                getSetting: (key) => window.StremioEnhancedAPI.getSetting('${pluginBaseName}', key),
-                saveSetting: (key, value) => window.StremioEnhancedAPI.saveSetting('${pluginBaseName}', key, value),
-                registerSettings: (schema) => window.StremioEnhancedAPI.registerSettings('${pluginBaseName}', schema),
-                onSettingsSaved: (callback) => window.StremioEnhancedAPI.onSettingsSaved('${pluginBaseName}', callback),
+                getSetting: (key) => window.StremioEnhancedAPI.getSetting(${JSON.stringify(pluginBaseName)}, key),
+                saveSetting: (key, value) => window.StremioEnhancedAPI.saveSetting(${JSON.stringify(pluginBaseName)}, key, value),
+                registerSettings: (schema) => window.StremioEnhancedAPI.registerSettings(${JSON.stringify(pluginBaseName)}, schema),
+                onSettingsSaved: (callback) => window.StremioEnhancedAPI.onSettingsSaved(${JSON.stringify(pluginBaseName)}, callback),
                 
                 showAlert: window.StremioEnhancedAPI.showAlert,
-                showPrompt: (title, message, defaultValue) => window.StremioEnhancedAPI.showPrompt('${pluginBaseName}', title, message, defaultValue)
+                showPrompt: (title, message, defaultValue) => window.StremioEnhancedAPI.showPrompt(${JSON.stringify(pluginBaseName)}, title, message, defaultValue)
             };
 
             try {
                 ${pluginContent}
             } catch (err) {
-                console.error('[ModController] Plugin crashed: ${pluginName}', err);
+                console.error('[ModController] Plugin crashed:', ${JSON.stringify(pluginName)}, err);
             }
         })();
         `;

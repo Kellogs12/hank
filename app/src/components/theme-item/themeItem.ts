@@ -1,4 +1,5 @@
 import TemplateCache from '../../utils/templateCache';
+import { escapeHtml } from '../../utils/escapeHtml';
 import { MetaData } from '../../interfaces/MetaData';
 
 export function getThemeItemTemplate(
@@ -12,12 +13,12 @@ export function getThemeItemTemplate(
     const metaKeys = ['name', 'description', 'author', 'version'] as const;
     metaKeys.forEach(key => {
         const regex = new RegExp(`{{\\s*${key}\\s*}}`, 'g');
-        template = template.replace(regex, metaData[key] || '');
+        template = template.replace(regex, () => escapeHtml(metaData[key] || ''));
     });
 
     return template
         .replace("{{ disabled }}", applied ? "disabled" : "")
-        .replace(/\{\{\s*fileName\s*\}\}/g, filename)
+        .replace(/\{\{\s*fileName\s*\}\}/g, () => escapeHtml(filename))
         .replace("{{ label }}", applied ? "Applied" : "Apply")
         .replace("{{ buttonClass }}", applied ? "uninstall-button-container-oV4Yo" : "install-button-container-yfcq5");
 }

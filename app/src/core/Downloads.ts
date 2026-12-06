@@ -614,9 +614,11 @@ class DownloadsImpl {
     }
 
     flush(): void {
+        // (its own temp file: a save still being written to ".tmp" would otherwise write into this one)
+        if (this.saveTimer) { clearTimeout(this.saveTimer); this.saveTimer = null; }
         try {
-            writeFileSync(this.indexPath + ".tmp", JSON.stringify(this.entries));
-            renameSync(this.indexPath + ".tmp", this.indexPath);
+            writeFileSync(this.indexPath + ".flush.tmp", JSON.stringify(this.entries));
+            renameSync(this.indexPath + ".flush.tmp", this.indexPath);
         } catch { /* closing anyway */ }
     }
 

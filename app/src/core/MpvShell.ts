@@ -194,6 +194,7 @@ export default class MpvShell {
     );
     private static observed = new Map<string, number>(); // property name → observe id
     private static queue: string[] = [];
+    private static restarts = 0;
     private static playing = false;
     private static taskbarPreview: TaskbarPreview | null = null;
     /** mpv draws into the dx.bi window itself (see "Merged window" above) */
@@ -563,12 +564,22 @@ export default class MpvShell {
         this.mpv = spawn(path, args, { stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
         this.mpv.stdout?.on("data", (d) => logger.info(`mpv: ${String(d).trim()}`));
         this.mpv.stderr?.on("data", (d) => logger.warn(`mpv: ${String(d).trim()}`));
-        this.mpv.on("exit", (code) => {
+        const child = this.mpv;
+        child.on("exit", (code) => {
             logger.warn(`mpv exited (${code})`);
+            // (shutdown() lets go of mpv before stopping it: nothing more to do)
+            if (this.mpv !== child) return;
+            const wasPlaying = this.playing;
             this.mpv = null;
             this.socket = null;
             this.mpvChild = null;
             this.setPlaying(false);
+            // It crashed: what was waiting for it never gets an answer, and the page's player is told
+            // the stream ended, or it would wait for ever. Then a new mpv, so the next play works
+            this.queue = [];
+            this.answers.clear();
+            if (wasPlaying) this.signal("mpv-event-ended", { reason: "error", error: { code: 3, message: "The player stopped unexpectedly. Try again.", critical: true } });
+            if (++this.restarts <= 5) setTimeout(() => { if (!this.mpv) this.startMpv(); }, 1000);
         });
         this.connect(pipe, 0);
         if (this.merged) this.findMpvChild();
