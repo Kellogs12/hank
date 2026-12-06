@@ -429,7 +429,7 @@
     { key: "partySounds", type: "toggle", label: "Watch party: sounds", description: "Soft chimes when people join, leave or send a message.", defaultValue: DEFAULTS.partySounds },
     { key: "splash", type: "toggle", label: "Intro animation", description: "Plays once each time the app starts.", defaultValue: DEFAULTS.splash },
     { key: "introSound", type: "toggle", label: "Intro sound", description: "Play the intro's score (a 'ta-dum', a chord and a whoosh).", defaultValue: DEFAULTS.introSound },
-    { key: "profileSync", type: "toggle", label: "Keep viewers the same on every device", description: "Off unless you turn it on. With two or more viewers, your viewers and each one's library, hidden titles and Home follow your Stremio account through Hank's sync server. To know which account is yours, this device sends the server your Stremio login key, and the server asks Stremio's own API whose it is. The key is never saved (the server keeps only your account id and a hash). The parental PIN stays on each device. The server's code: github.com/Kellogs12/hank/tree/main/tools/profile-sync", defaultValue: DEFAULTS.profileSync },
+    { key: "profileSync", type: "toggle", label: "Keep viewers the same on every device", description: "Off unless you turn it on. With two or more viewers, your viewers and each one's library, hidden titles and Home follow your Stremio account through Hank's sync server. To know which account is yours, this device sends the server your Stremio login key, and the server asks Stremio's own API whose it is. The key is never saved (the server keeps only your account id and a hash). The parental PIN goes too, as a one-way hash, so every device asks for the same one. The server's code: github.com/Kellogs12/hank/tree/main/tools/profile-sync", defaultValue: DEFAULTS.profileSync },
     { key: "syncServer", type: "input", label: "Viewer sync: your own server (optional)", description: "Leave empty to use Hank's. To run your own, deploy tools/profile-sync to Cloudflare (its README has the steps) and paste its address here, ending in /sync. It must start with https://. Your Stremio login key goes to that server, so only use one you run or trust.", defaultValue: DEFAULTS.syncServer },
     { key: "uiSounds", type: "toggle", label: "Interface sounds", description: "Soft sounds for tabs, opening titles, previews, My List, player controls and keyboard navigation.", defaultValue: DEFAULTS.uiSounds },
     {
@@ -10250,7 +10250,7 @@
     },
 
     set(key, value) {
-      this.data[key] = { t: Date.now(), v: value };
+      this.data[key] = { t: cloudSync.clock(), v: value };
       this.saveLocal();
       this.dirty.add(key);
       this.schedule();
@@ -10404,6 +10404,12 @@
     retryAt: 0,
     failures: 0,
     rejectedKey: "",
+    // how far the sync server's clock is ahead of this device's: a device running slow still stamps its
+    // changes at the server's time, or every one of them would lose to an older change from another device
+    skew: 0,
+    clock() { return Date.now() + this.skew; },
+    // keys too big to send (over SYNC_MAX_VALUE): kept here, logged and in problem reports, not lost quietly
+    tooBig: new Set(),
     // keys the sync service doesn't know yet (a newer dx.bi than the service): left out, so the rest still syncs
     unknownKeys: new Set(),
 
@@ -10494,6 +10500,10 @@
           const entry = store.data[k];
           if (entry && JSON.stringify(entry.v === undefined ? null : entry.v).length <= SYNC_MAX_VALUE) {
             entries.push({ k, t: entry.t, v: entry.v === undefined ? null : entry.v });
+            this.tooBig.delete(k);
+          } else if (entry && !this.tooBig.has(k)) {
+            this.tooBig.add(k);
+            log("too big to sync, kept on this device only", k);
           }
         }
         const body = JSON.stringify({ since: Number(this.local(sinceKey)) || 0, entries });
@@ -10520,6 +10530,8 @@
         }
         const answer = await r.json().catch(() => ({}));
         this.lastOk = Date.now();
+        // (a few seconds either way is the trip there and back, not the clock)
+        if (Number(answer.now)) { const skew = Number(answer.now) - Date.now(); this.skew = Math.abs(skew) > 5000 ? skew : 0; }
         this.failures = 0;
         this.retryAt = 0;
         const received = Array.isArray(answer.entries) ? answer.entries : [];
@@ -10564,7 +10576,7 @@
       const ours = !syncMerge.same(shared(merged), shared(entry.v));
       const same = syncMerge.same(merged, before);
       if (same && !ours) return this.dirty.delete(key), false;
-      store.put(key, { t: ours ? Date.now() : entry.t, v: merged });
+      store.put(key, { t: ours ? this.clock() : entry.t, v: merged });
       if (ours) this.dirty.add(key);
       else this.dirty.delete(key);
       return !same;
@@ -10617,7 +10629,7 @@
       if (renamed && store.data.libraryOwners) {
         const owners = syncMerge.owners(store.data.libraryOwners.v, {}, false, aliases);
         if (!syncMerge.same(owners, store.data.libraryOwners.v)) {
-          store.put("libraryOwners", { t: Date.now(), v: owners });
+          store.put("libraryOwners", { t: this.clock(), v: owners });
           this.dirty.add("libraryOwners");
         }
       }
@@ -11841,7 +11853,8 @@
       };
       await safe("settings", () => {
         const copy = { ...settings };
-        for (const k of ["tmdbKey", "mdblistKey"]) copy[k] = settings[k] && String(settings[k]).trim() ? "set" : "not set";
+        // (keys, and the own sync server's address, which can carry a name or a key)
+        for (const k of ["tmdbKey", "mdblistKey", "syncServer"]) copy[k] = settings[k] && String(settings[k]).trim() ? "set" : "not set";
         return copy;
       });
       await safe("viewers", () => {
@@ -11851,7 +11864,7 @@
           current: { kids: viewers.current().kids || 0, getsUnclaimed: viewers.current().id === viewerLibrary.base() },
           parentPin: parentPin.isSet(),
           hiddenTitles: restrict.hidden().length,
-          sync: { on: cloudSync.on(), signedIn: !!cloudSync.auth(), minutesAgo: cloudSync.lastOk ? Math.round((Date.now() - cloudSync.lastOk) / 60000) : null, failures: cloudSync.failures, waiting: cloudSync.dirty.size, titlesClaimed: Object.keys(viewerLibrary.owners()).length },
+          sync: { on: cloudSync.on(), signedIn: !!cloudSync.auth(), minutesAgo: cloudSync.lastOk ? Math.round((Date.now() - cloudSync.lastOk) / 60000) : null, failures: cloudSync.failures, waiting: cloudSync.dirty.size, tooBig: [...cloudSync.tooBig], clockOffsetSeconds: Math.round(cloudSync.skew / 1000), titlesClaimed: Object.keys(viewerLibrary.owners()).length },
         };
       });
       const { getState } = core();

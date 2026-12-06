@@ -84,4 +84,17 @@ ctx.settings.syncServer = "not a url";
 await cloudSync.run();
 assert.equal(urls.length, sent);
 console.log("PASS your own sync server is used, and only over https");
+
+// a device whose clock is 2 hours slow stamps its changes at the server's time, or they'd lose to older ones
+ctx.settings.syncServer = "";
+const serverAhead = 2 * 3600 * 1000;
+ctx.fetch = async (url) => (String(url).includes("strem.io") ? fetch(url) : new Response(JSON.stringify({ now: Date.now() + serverAhead, entries: [] })));
+await cloudSync.run();
+assert.ok(Math.abs(cloudSync.clock() - (Date.now() + serverAhead)) < 2000, "the server's clock is learned");
+// a value too big to send is kept, logged and reported, not dropped without a word
+data["hidden:main"] = { t: cloudSync.clock(), v: [{ key: "x".repeat(110 * 1024) }] };
+cloudSync.dirty.add("hidden:main");
+await cloudSync.run();
+assert.ok(cloudSync.tooBig.has("hidden:main"));
+console.log("PASS a slow clock syncs at the server's time, and a value too big to send is reported");
 rmSync(dir, { recursive: true, force: true });
