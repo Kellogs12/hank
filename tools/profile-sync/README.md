@@ -29,4 +29,6 @@ npx wrangler@4.154.0 d1 execute hank-sync --remote --file schema.sql
 npx wrangler@4.154.0 deploy
 ```
 
+Then in Hank, *Settings → Browsing & library → Viewer sync: your own server*, paste the Worker's address with `/sync` on the end (for example `https://hank-sync.<your-subdomain>.workers.dev/sync`). Do it on every device: devices only see each other through the same server. Leave it empty to go back to Hank's. Only `https://` addresses are used, since each device sends the server its Stremio login key.
+
 `node tools/profile-sync/test.mjs` runs the Worker without Cloudflare, on Node's SQLite. Viewer sync comes from Nathflix by Lavagnou (GPL-3.0).

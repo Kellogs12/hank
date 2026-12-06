@@ -3,6 +3,8 @@
 ## Unreleased
 
 - **Fixes.** On desktop, Ctrl+R and zoom (Ctrl+= / Ctrl+-) act on the window you're in, so the mini player no longer reloads or zooms the main window. The Discord post for a prerelease links that prerelease's downloads.
+- **AirPlay on iPhone.** The player has an AirPlay button: send the sound to a speaker, or mirror to an Apple TV.
+- **Run your own viewer sync.** *Viewer sync: your own server* in settings points viewer sync at a copy of `tools/profile-sync` you deploy yourself (https only).
 
 ## 3.4.0
 

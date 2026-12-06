@@ -65,7 +65,7 @@ import kotlinx.coroutines.launch
 private val WEB_ONLY = setOf(
     "liteMode", "builtInTheme", "previews", "ratings", "animeTitles", "wideContinue", "librarySort", "trailers",
     "whoIsWatching", "addonTools", "posterAccent", "crispPosters", "streamTools", "streamRows", "splash", "introSound",
-    "profileSync", "uiSounds", "focusColour", "videoRowsOnly", "newEpisodes", "accent",
+    "profileSync", "syncServer", "uiSounds", "focusColour", "videoRowsOnly", "newEpisodes", "accent",
     // hover cards and dimmed watched titles are the big screen's (the phone has neither)
     "trailerDelay", "watchedTitles",
 )

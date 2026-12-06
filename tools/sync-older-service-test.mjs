@@ -26,8 +26,10 @@ const { d1 } = await import(pathToFileURL(join(root, "tools/profile-sync/d1-sqli
 const env = { DB: d1() };
 
 const calls = [];
+const urls = [];
 const fetch = async (url, init) => {
   if (String(url) === "https://api.strem.io/api/getUser") return new Response(JSON.stringify({ result: { _id: "u1", email: "u1@example.com" } }));
+  urls.push(String(url));
   calls.push(JSON.parse(init.body).entries.map((e) => e.k));
   return old.fetch(new Request("https://sync.example/sync", { method: "POST", headers: { ...init.headers, Origin: "https://web.stremio.com" }, body: init.body }), env);
 };
@@ -46,7 +48,7 @@ const ctx = {
   viewers: { list: () => data.viewers.v, current: () => ({ id: "main" }) },
   viewerLibrary: { switched() {} }, whoIsWatching: { el: null, render() {} },
   localStorage: { getItem: (k) => (local.has(k) ? local.get(k) : null), setItem: (k, v) => local.set(k, String(v)), removeItem: (k) => local.delete(k) },
-  fetch, AbortSignal, JSON, Object, Array, Map, Set, Date, Number, String, Math, Promise, RegExp, setTimeout: () => 0, clearTimeout() {}, log() {}, scheduleSync() {},
+  fetch, AbortSignal, URL, JSON, Object, Array, Map, Set, Date, Number, String, Math, Promise, RegExp, setTimeout: () => 0, clearTimeout() {}, log() {}, scheduleSync() {},
 };
 const cloudSync = vm.runInNewContext(`${consts}\n${merge}\n${sync}\ncloudSync`, ctx);
 for (const k of Object.keys(data)) cloudSync.dirty.add(k);
@@ -66,4 +68,20 @@ cloudSync.changed("progress:main");
 await cloudSync.run();
 assert.ok(!calls[2].includes("progress:main"));
 console.log("PASS a refused key isn't sent again this session");
+
+// your own server: the sync goes there, from the start (that server has none of this account yet)
+assert.ok(urls.every((u) => u === "https://hank-sync.keeganlabutte77.workers.dev/sync"), "Hank's server by default");
+ctx.settings.syncServer = " https://own.test/sync ";
+await cloudSync.run();
+assert.equal(urls.at(-1), "https://own.test/sync");
+assert.equal(JSON.parse(local.get("dxbi.syncSince:u1:https://own.test/sync") || "0") > 0, true, "its own place in the account");
+assert.equal(local.get("dxbi.syncSince:u1") === undefined, false, "Hank's place is kept");
+// not https: nothing is sent (the login key would go with it)
+const sent = urls.length;
+ctx.settings.syncServer = "http://own.test/sync";
+await cloudSync.run();
+ctx.settings.syncServer = "not a url";
+await cloudSync.run();
+assert.equal(urls.length, sent);
+console.log("PASS your own sync server is used, and only over https");
 rmSync(dir, { recursive: true, force: true });

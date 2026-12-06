@@ -262,6 +262,8 @@ struct PlayerScreen: View {
                 Button { stremio.playExternally(playback) } label: { Image(systemName: "arrow.up.forward.app").frame(width: 24, height: 24) }
                     .dxGlassButton()
                     .accessibilityLabel("Play with external player")
+                // mpv draws the picture itself, so AirPlay is the sound to a speaker, or the whole screen mirrored to a TV
+                AirPlayButton().frame(width: 24, height: 24).padding(7).background(.ultraThinMaterial, in: Capsule())
                 if playback.nextTitle != nil {
                     Button { playback.playNext() } label: { Label("Next", systemImage: "forward.end.fill").frame(height: 24) }
                         .dxGlassButton()
@@ -463,6 +465,18 @@ private struct Scrubber: View {
 }
 
 /** mpv's picture */
+private struct AirPlayButton: UIViewRepresentable {
+    func makeUIView(context: Context) -> AVRoutePickerView {
+        let picker = AVRoutePickerView()
+        picker.tintColor = .white
+        picker.activeTintColor = .white
+        picker.prioritizesVideoDevices = true
+        picker.accessibilityLabel = "AirPlay"
+        return picker
+    }
+    func updateUIView(_ view: AVRoutePickerView, context: Context) {}
+}
+
 private struct VideoSurface: UIViewRepresentable {
     let mpv: MPV
     func makeUIView(context: Context) -> Surface { Surface(layer: mpv.layer) }
