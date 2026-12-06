@@ -84,6 +84,32 @@ r = await sync("key-u2", { since: 0, entries: [
 ] });
 check(r.status === 413, "the same key twice in one request can't get an account past 1 MB");
 await env.DB.prepare("DELETE FROM entries WHERE account = ?").bind("u2").run();
+// Requests side by side each pass the first check on the same old total: the writes check again
+const many = (n, tag) => Array.from({ length: n }, (_, i) => ({ k: `hidden:${tag}${i}`, t: Date.now(), v: "x".repeat(95 * 1024) }));
+// (each request's first read waits until all three have read: they all see the same empty account)
+const db = env.DB;
+const waiting = [];
+const wrap = (sql, st) => ({ ...st, bind: (...v) => wrap(sql, st.bind(...v)), _run: st._run, async all() {
+  const r = await st.all();
+  if (sql.startsWith("SELECT k, MIN(t, s) AS t, LENGTH")) await new Promise((go) => { waiting.push(go); if (waiting.length === 3) waiting.forEach((f) => f()); });
+  return r;
+} });
+env.DB = { ...db, prepare: (sql) => wrap(sql, db.prepare(sql)) };
+await Promise.all(["a", "b", "c"].map((tag) => sync("key-u3", { since: 0, entries: many(4, tag) })));
+env.DB = db;
+const u3 = env.DB.dump().filter((row) => row.account === "u3").reduce((n, row) => n + row.k.length + row.v.length + 64, 0);
+check(u3 <= 1024 * 1024, `requests at the same time can't get an account past 1 MB (${Math.round(u3 / 1024)} KB)`);
+// Empty rows count too: an account can't fill up on thousands of nulls
+const nulls = (from) => Array.from({ length: 200 }, (_, i) => ({ k: `progress:n${from + i}`, t: Date.now(), v: null }));
+let lastStatus = 200;
+for (let i = 0; i < 12 && lastStatus === 200; i++) lastStatus = (await sync("key-u4", { since: 0, entries: nulls(i * 200) })).status;
+check(lastStatus === 413 && env.DB.dump().filter((row) => row.account === "u4").length <= 2000, "an account holds at most 2,000 rows");
+// A key Stremio refused isn't checked with Stremio again straight away
+const refusedBefore = stremioCalls;
+await sync("not-a-key", { since: 0, entries: [] });
+await sync("not-a-key", { since: 0, entries: [] });
+check(stremioCalls === refusedBefore + 1, "a refused key is remembered for a minute");
+await env.DB.prepare("DELETE FROM entries WHERE account IN ('u3', 'u4')").run();
 // A device whose clock is days ahead can't win ahead of time: its time counts as now
 r = await sync("key-u1", { since: 0, entries: [{ k: "kidsAllow", t: Date.now() + 3 * 86400000, v: ["fast"] }] });
 check(r.status === 200, "a time far in the future is taken as now");

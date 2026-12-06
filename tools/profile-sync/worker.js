@@ -21,6 +21,9 @@ const MAX_BODY = 1536 * 1024;
 const MAX_ENTRIES = 200;
 const MAX_VALUE = 100 * 1024;
 const MAX_ACCOUNT = 1024 * 1024;
+const MAX_ROWS = 2000;
+// what a row costs an account: its key and value, and a little for the row itself (so empty rows aren't free)
+const ROW = 64;
 // a little overlap on "since": a write that started just before the last answer is still seen
 const OVERLAP = 60 * 1000;
 
@@ -52,6 +55,7 @@ const known = new Map();
 async function accountOf(key) {
   const hash = await sha256(key);
   const hit = known.get(hash);
+  // (a key Stremio refused is remembered for a minute: random keys don't each cost a call to Stremio)
   if (hit && hit.until > Date.now()) return hit.id;
   const r = await fetch(STREMIO_API, {
     method: "POST",
@@ -62,9 +66,8 @@ async function accountOf(key) {
   if (!r.ok) throw new Error(`Stremio ${r.status}`);
   const answer = await r.json();
   const id = answer && answer.result && typeof answer.result._id === "string" ? answer.result._id : null;
-  if (!id) return null;
   if (known.size > 5000) known.clear();
-  known.set(hash, { id, until: Date.now() + 10 * 60 * 1000 });
+  known.set(hash, { id, until: Date.now() + (id ? 10 * 60 * 1000 : 60 * 1000) });
   return id;
 }
 
@@ -119,7 +122,7 @@ export default {
     // What the account has: the most recent of each key wins, and it all has to fit in its share
     // (rows saved before times were capped count from when they arrived)
     // (a sync that sends nothing only reads what changed: no need to read the whole account)
-    const stored = entries.length ? await env.DB.prepare("SELECT k, MIN(t, s) AS t, LENGTH(v) AS l FROM entries WHERE account = ?").bind(account).all() : { results: [] };
+    const stored = entries.length ? await env.DB.prepare(`SELECT k, MIN(t, s) AS t, LENGTH(k) + LENGTH(v) + ${ROW} AS l FROM entries WHERE account = ?`).bind(account).all() : { results: [] };
     const have = new Map((stored.results || []).map((r) => [r.k, r]));
     const storedSize = (stored.results || []).reduce((n, r) => n + r.l, 0);
     let size = storedSize;
@@ -129,19 +132,30 @@ export default {
     for (const e of entries) {
       const old = have.get(e.k);
       if (old && old.t >= e.t) { refused.push(e.k); continue; }
-      size += e.v.length - (old ? old.l : 0);
+      size += e.k.length + e.v.length + ROW - (old ? old.l : 0);
       writes.push(e);
       written.add(e.k);
       // the same key twice in one request mustn't take its stored size off twice
-      have.set(e.k, { t: e.t, l: e.v.length });
+      have.set(e.k, { t: e.t, l: e.k.length + e.v.length + ROW });
     }
     // Only growing past the limit is refused: an account already over it (two devices at once) can still read and shrink
-    if (size > MAX_ACCOUNT && size > storedSize) return reply(request, 413, { error: "These profiles are too big to sync." });
+    if ((size > MAX_ACCOUNT && size > storedSize) || have.size > Math.max(MAX_ROWS, stored.results ? stored.results.length : 0)) return reply(request, 413, { error: "These profiles are too big to sync." });
     if (writes.length) {
+      // The limits are checked again by each write, against what's stored at that moment: requests
+      // running side by side each passed the check above on the same old total. Making a key smaller
+      // always goes through
       const upsert = env.DB.prepare(
-        "INSERT INTO entries (account, k, t, v, s) VALUES (?, ?, ?, ?, ?) ON CONFLICT (account, k) DO UPDATE SET t = excluded.t, v = excluded.v, s = excluded.s WHERE excluded.t > MIN(entries.t, entries.s)"
+        `WITH a AS (SELECT COUNT(*) AS n, COALESCE(SUM(LENGTH(k) + LENGTH(v) + ${ROW}), 0) AS size FROM entries WHERE account = ?1 AND k <> ?2)
+         INSERT INTO entries (account, k, t, v, s) SELECT ?1, ?2, ?3, ?4, ?5 FROM a
+         WHERE (a.size + LENGTH(?2) + LENGTH(?4) + ${ROW} <= ${MAX_ACCOUNT} AND a.n < ${MAX_ROWS})
+            OR LENGTH(?4) <= COALESCE((SELECT LENGTH(v) FROM entries WHERE account = ?1 AND k = ?2), -1)
+         ON CONFLICT (account, k) DO UPDATE SET t = excluded.t, v = excluded.v, s = excluded.s WHERE excluded.t > MIN(entries.t, entries.s)`
       );
-      await env.DB.batch(writes.map((e) => upsert.bind(account, e.k, e.t, e.v, now)));
+      const results = await env.DB.batch(writes.map((e) => upsert.bind(account, e.k, e.t, e.v, now)));
+      // a write that lost (to a newer copy, or to the limits) is answered with what's stored, like a refused one
+      results.forEach((r, i) => {
+        if (r && r.meta && r.meta.changes === 0) { written.delete(writes[i].k); refused.push(writes[i].k); }
+      });
     }
 
     // What changed since this device last looked (but not what it just sent)
