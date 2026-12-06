@@ -33,6 +33,23 @@ import java.util.concurrent.Executors
  * at once, in a folder that survives restarts. Media3's downloader copies the file from the same
  * web server (/k/<hash>) as it arrives, and the torrent's own copy is deleted once that's done.
  */
+/** A Range header's first and last byte, the whole file without one, or null when it can't be served (416) */
+internal fun byteRange(header: String?, size: Long): Pair<Long, Long>? {
+    if (header == null || !header.startsWith("bytes=")) return 0L to size - 1
+    val parts = header.removePrefix("bytes=").split("-")
+    val start: Long
+    val end: Long
+    if (parts[0].isEmpty() && parts.getOrNull(1)?.toLongOrNull() != null) {
+        // "bytes=-N" is the last N bytes (players read an MP4's index there)
+        start = (size - parts[1].toLong()).coerceAtLeast(0L)
+        end = size - 1
+    } else {
+        start = parts[0].toLongOrNull() ?: 0L
+        end = parts.getOrNull(1)?.toLongOrNull()?.coerceAtMost(size - 1) ?: (size - 1)
+    }
+    return if (start >= size || start > end) null else start to end
+}
+
 object TorrentEngine {
     private const val TAG = "dxbi-torrent"
     private const val METADATA_TIMEOUT_S = 60
@@ -380,25 +397,10 @@ object TorrentEngine {
             for (i in 0 until 50) { if (a.path.exists()) break; Thread.sleep(100) }
 
             val size = a.size
-            var start = 0L
-            var end = size - 1
             val range = session.headers["range"]
             val ranged = range != null && range.startsWith("bytes=")
-            if (ranged) {
-                val parts = range!!.removePrefix("bytes=").split("-")
-                val suffix = parts[0].isEmpty() && parts.getOrNull(1)?.toLongOrNull() != null
-                if (suffix) {
-                    // "bytes=-N" is the last N bytes (players read an MP4's index there)
-                    start = (size - parts[1].toLong()).coerceAtLeast(0L)
-                    end = size - 1
-                } else {
-                    start = parts[0].toLongOrNull() ?: 0L
-                    end = parts.getOrNull(1)?.toLongOrNull()?.coerceAtMost(size - 1) ?: (size - 1)
-                }
-                if (start >= size) {
-                    return newFixedLengthResponse(Response.Status.RANGE_NOT_SATISFIABLE, MIME_PLAINTEXT, "").apply { addHeader("Content-Range", "bytes */$size") }
-                }
-            }
+            val (start, end) = byteRange(range, size)
+                ?: return newFixedLengthResponse(Response.Status.RANGE_NOT_SATISFIABLE, MIME_PLAINTEXT, "").apply { addHeader("Content-Range", "bytes */$size") }
             val length = end - start + 1
             val response = newFixedLengthResponse(if (ranged) Response.Status.PARTIAL_CONTENT else Response.Status.OK, mime(a.path.name), PieceStream(a, start, end), length)
             response.addHeader("Accept-Ranges", "bytes")

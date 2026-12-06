@@ -154,7 +154,6 @@ final class Page: NSObject {
             isPhone: () => true,
             // Real-Debrid and TorBox, which the page can't read itself (DebridFetch.swift): dxbi-tv.js sets up __dxbiTv.fetched
             debridFetch: (t, id, json) => post({ op: "debridFetch", id, json }),
-            version: () => \(Json.quote(Self.version)),
             // (no torrentUrl: an iPhone can't download torrents itself; a streaming server plays them)
           };
         })();

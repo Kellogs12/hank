@@ -404,14 +404,6 @@ final class Stremio {
         }
     }
 
-    func chooseViewer(_ id: String) {
-        Task {
-            await dx("viewers.select", id)
-            refreshExtras()
-            syncReminders()
-        }
-    }
-
     // Remind me (dx.bi's phone.reminders): each viewer's own, said by iOS at the air time (Reminders.swift)
     func reminded(_ id: String) async -> Bool { await dx("phone.reminders.has", id) as? Bool ?? false }
     func remind(_ id: String, name: String) async -> Bool {

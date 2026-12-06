@@ -118,7 +118,8 @@ export default {
 
     // What the account has: the most recent of each key wins, and it all has to fit in its share
     // (rows saved before times were capped count from when they arrived)
-    const stored = await env.DB.prepare("SELECT k, MIN(t, s) AS t, LENGTH(v) AS l FROM entries WHERE account = ?").bind(account).all();
+    // (a sync that sends nothing only reads what changed: no need to read the whole account)
+    const stored = entries.length ? await env.DB.prepare("SELECT k, MIN(t, s) AS t, LENGTH(v) AS l FROM entries WHERE account = ?").bind(account).all() : { results: [] };
     const have = new Map((stored.results || []).map((r) => [r.k, r]));
     const storedSize = (stored.results || []).reduce((n, r) => n + r.l, 0);
     let size = storedSize;

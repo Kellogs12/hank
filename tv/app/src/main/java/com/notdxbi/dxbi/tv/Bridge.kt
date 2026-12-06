@@ -188,9 +188,6 @@ class Bridge(private val activity: MainActivity) {
             !activity.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)
     }
 
-    @JavascriptInterface
-    fun version(): String = BuildConfigVersion.name(activity)
-
     companion object {
         /** Fresh for every launch; replaces [PLACEHOLDER] in dxbi-tv.js */
         val TOKEN: String = ByteArray(24).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }

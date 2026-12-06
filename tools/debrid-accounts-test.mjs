@@ -92,6 +92,17 @@ assert.equal(calls.length, 2, "an odd key isn't sent anywhere");
 assert.equal(d.key("alldebrid"), "");
 console.log("PASS refused, unanswered and malformed keys aren't kept");
 
+// A provider that's only busy (429) doesn't make a good key look refused
+const busy = stored();
+busy.torbox.checked = 0;
+saved.set("dxbi.debrid", JSON.stringify(busy));
+replies["api.torbox.app"] = [429, { error: "too many requests" }];
+await d.refresh();
+assert.notEqual(stored().torbox.refused, true, "a 429 isn't a refused key");
+replies["api.torbox.app"] = [200, { success: true, data: { email: "k@example.com", premium_expires_at: "2027-01-01T00:00:00Z" } }];
+const b2 = stored(); b2.torbox.checked = Date.now(); saved.set("dxbi.debrid", JSON.stringify(b2));
+console.log("PASS a busy provider doesn't mark the key refused");
+
 // Once a day the names and dates are asked again; a key the provider now turns down is marked
 const a = stored();
 a.realdebrid.checked = 0;

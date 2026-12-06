@@ -3,7 +3,7 @@ import PluginOption from '../../interfaces/PluginSettingSchema';
 import { ENHANCED_PLUGINS_API, FILE_EXTENSIONS } from '../../constants';
 import Properties from '../../core/Properties';
 import logger from '../../utils/logger';
-import { existsSync, readFileSync, writeFileSync } from 'fs';
+import { existsSync, readFileSync, renameSync, writeFileSync } from 'fs';
 import { basename } from 'path';
 
 const registeredPluginSchemas: Record<string, PluginOption[]> = {};
@@ -15,6 +15,25 @@ const refuse = (name: unknown) => {
     return Promise.reject(new Error("Invalid plugin file name."));
 };
 
+// A config cut short (a crash mid-save) is put aside as .bad and starts over, instead of failing every read
+function readConfig(pluginFileName: string): Record<string, any> {
+    const file = `${Properties.pluginsPath}//${pluginFileName}${FILE_EXTENSIONS.PLUGIN_CONFIG}`;
+    try {
+        return JSON.parse(readFileSync(file, 'utf-8')) || {};
+    } catch (err) {
+        logger.error(`Unreadable config for plugin ${pluginFileName}, starting over: ${(err as Error).message}`);
+        try { renameSync(file, `${file}.bad`); } catch { /* already gone */ }
+        return {};
+    }
+}
+
+// Written whole or not at all: a new file, then swapped in
+function writeConfig(pluginFileName: string, config: Record<string, any>) {
+    const file = `${Properties.pluginsPath}//${pluginFileName}${FILE_EXTENSIONS.PLUGIN_CONFIG}`;
+    writeFileSync(`${file}.tmp`, JSON.stringify(config, null, 2));
+    renameSync(`${file}.tmp`, file);
+}
+
 export function setupPluginSettingsAPI() {
     ipcMain.handle(ENHANCED_PLUGINS_API.GET_SETTING, (_, pluginFileName, key) => {
         if (badName(pluginFileName)) return refuse(pluginFileName);
@@ -25,10 +44,7 @@ export function setupPluginSettingsAPI() {
             return Promise.reject(new Error(`No config found (${pluginFileName}${FILE_EXTENSIONS.PLUGIN_CONFIG})!`));
         }
 
-        let readConfig = readFileSync(`${Properties.pluginsPath}//${pluginFileName}${FILE_EXTENSIONS.PLUGIN_CONFIG}`, 'utf-8');
-        let jsonConfig = JSON.parse(readConfig);
-
-        return jsonConfig[key] ?? null;
+        return readConfig(pluginFileName)[key] ?? null;
     });
 
     ipcMain.handle(ENHANCED_PLUGINS_API.GET_SETTINGS, (_, pluginFileName) => {
@@ -40,11 +56,7 @@ export function setupPluginSettingsAPI() {
             return Promise.reject(new Error(`No config found (${pluginFileName}${FILE_EXTENSIONS.PLUGIN_CONFIG})!`));
         }
 
-        let readConfig = readFileSync(`${Properties.pluginsPath}//${pluginFileName}${FILE_EXTENSIONS.PLUGIN_CONFIG}`, 'utf-8');
-        let jsonConfig = JSON.parse(readConfig);
-        if(!jsonConfig) return {};
-
-        return jsonConfig ?? {};
+        return readConfig(pluginFileName);
     });
 
     ipcMain.handle(ENHANCED_PLUGINS_API.SAVE_SETTING, (event, pluginFileName, key, value) => {
@@ -56,14 +68,9 @@ export function setupPluginSettingsAPI() {
             writeFileSync(`${Properties.pluginsPath}//${pluginFileName}${FILE_EXTENSIONS.PLUGIN_CONFIG}`, JSON.stringify({}));
         }
 
-        let readConfig = readFileSync(`${Properties.pluginsPath}//${pluginFileName}${FILE_EXTENSIONS.PLUGIN_CONFIG}`, 'utf-8');
-
-        let jsonConfig = JSON.parse(readConfig);
-        if (!jsonConfig) jsonConfig = {};
-
+        const jsonConfig = readConfig(pluginFileName);
         jsonConfig[key] = value;
-        
-        writeFileSync(`${Properties.pluginsPath}//${pluginFileName}${FILE_EXTENSIONS.PLUGIN_CONFIG}`, JSON.stringify(jsonConfig, null, 2));
+        writeConfig(pluginFileName, jsonConfig);
 
         const channel = `${ENHANCED_PLUGINS_API.ON_SETTINGS_SAVED}:${pluginFileName}`;
         event.sender.send(channel, jsonConfig);

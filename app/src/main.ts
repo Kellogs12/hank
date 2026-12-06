@@ -18,7 +18,6 @@ import StremioService from "./utils/StremioService";
 import { setupPluginSettingsAPI } from "./controllers/api/SettingsApiController";
 import { setupPluginAlertAPI } from "./controllers/api/AlertApiController";
 import { setupWindowControls } from "./controllers/windowController";
-import { setupUpdater } from "./controllers/updaterController";
 import { setupWindowTransparency } from "./controllers/transparencyController";
 import { gpuController } from "./controllers/gpuController";
 import DeviceClock from "./core/DeviceClock";
@@ -66,6 +65,14 @@ app.commandLine.appendSwitch('mse-video-buffer-size-limit-mb', '700');
 app.commandLine.appendSwitch('mse-audio-buffer-size-limit-mb', '48');
 
 gpuController.setup(userDataPath);
+
+// macOS: protocol URLs come through 'open-url', which fires before 'ready' when a link starts the app
+let pendingUrl: string | null = null;
+app.on('open-url', (event, url) => {
+    event.preventDefault();
+    if (mainWindow) handleStremioURL(url);
+    else pendingUrl = url;
+});
 
 if (!gotLock) {
     app.quit();
@@ -122,6 +129,8 @@ async function createWindow() {
     // Shown once dx.bi has dressed the page: plugins load when the page has fully loaded, and until
     // then plain Stremio was on screen for a moment. Never kept hidden for long if that's slow.
     const win = mainWindow;
+    // (macOS keeps the app running with no window: links then wait for the next one)
+    win.on("closed", () => { if (mainWindow === win) mainWindow = null; });
     const reveal = () => {
         if (win.isDestroyed() || win.isVisible() || TrayMode.startHidden()) return;
         if (openMaximized) maximize(win);
@@ -232,7 +241,6 @@ app.on("ready", async () => {
     TrayMode.setup(() => mainWindow);
     if(transparencyEnabled) setupWindowControls(nativeResizeEnabled);
     if(mpvEnabled && mainWindow) MpvShell.setup(mainWindow);
-    setupUpdater();
     setupAutoUpdate(() => mainWindow);
     setupWindowTransparency(transparencyFlagPath, transparencyEnabled);
     gpuController.initIPC(userDataPath);
@@ -241,12 +249,10 @@ app.on("ready", async () => {
     Downloads.setup();
     externalPlayerController.initIPC();
 
-    // macOS: protocol URLs are sent via 'open-url'
-    app.on('open-url', (event, url) => {
-        event.preventDefault();
-        handleStremioURL(url);
-    });
-    
+    // A stremio:// link that started the app (macOS) waited for the window
+    if (pendingUrl) handleStremioURL(pendingUrl);
+    pendingUrl = null;
+
     if (!app.isDefaultProtocolClient('stremio')) {
         app.setAsDefaultProtocolClient('stremio');
     }

@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync, readdirSync, statSync, existsSync, mkdirSync, unlinkSync } from "fs";
 import { shell } from "electron";
-import { basename, join } from "path";
+import { join } from "path";
 import Properties from "./Properties";
 import { MetaData } from "../interfaces/MetaData";
 import { getLogger } from "../utils/logger";
@@ -58,7 +58,7 @@ class ModManager {
         const saveDir = type === "plugin" ? Properties.pluginsPath : Properties.themesPath;
         if (!existsSync(saveDir)) mkdirSync(saveDir, { recursive: true });
         
-        const filename = basename(new URL(modLink).pathname) || `${type}-${Date.now()}`;
+        const filename = Helpers.getFileNameFromUrl(modLink) || `${type}-${Date.now()}`;
         const filePath = join(saveDir, filename);
 
         const buffer = Buffer.from(await response.arrayBuffer());
