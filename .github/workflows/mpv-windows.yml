@@ -78,13 +78,14 @@ jobs:
         shell: bash
         run: node tools/volume-test.mjs "app/mpv/mpv.exe"
 
-      - name: Keep progress from an external mpv
-        shell: bash
-        run: node tools/external-player-test.mjs "app/release-builds/win-unpacked/Hank.exe" "app/mpv/mpv.exe"
-
       - name: Play through mpv
         shell: bash
         run: node tools/mpv-test.mjs "app/release-builds/win-unpacked/Hank.exe" mpv-shots
+
+      # (after mpv-test.mjs: it uses the ffmpeg the streaming server downloaded there)
+      - name: Keep progress from an external mpv
+        shell: bash
+        run: FFMPEG="$APPDATA/dxbi/streamingserver/ffmpeg.exe" node tools/external-player-test.mjs "app/release-builds/win-unpacked/Hank.exe" "app/mpv/mpv.exe"
 
       - name: Upload screenshots
         if: always()

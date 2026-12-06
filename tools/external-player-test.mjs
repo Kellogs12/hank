@@ -141,7 +141,8 @@ function mpv(socket, command) {
 
 function serveClip() {
   const clip = join(profile, "clip.mp4");
-  execFileSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y",
+  // (FFMPEG: one that isn't on PATH, like the one the streaming server downloads)
+  execFileSync(process.env.FFMPEG || "ffmpeg", ["-hide_banner", "-loglevel", "error", "-y",
     "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=24", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo",
     "-t", String(CLIP_SECONDS), "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac", "-movflags", "+faststart", "-shortest", clip]);
   const size = statSync(clip).size;
