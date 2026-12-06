@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.5.0
 
 - **Fixes.** On desktop, Ctrl+R and zoom (Ctrl+= / Ctrl+-) act on the window you're in, so the mini player no longer reloads or zooms the main window. The Discord post for a prerelease links that prerelease's downloads.
 - **AirPlay on iPhone.** The player has an AirPlay button: send the sound to a speaker, or mirror to an Apple TV.
