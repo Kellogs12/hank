@@ -131,6 +131,8 @@ export default {
       size += e.v.length - (old ? old.l : 0);
       writes.push(e);
       written.add(e.k);
+      // the same key twice in one request mustn't take its stored size off twice
+      have.set(e.k, { t: e.t, l: e.v.length });
     }
     // Only growing past the limit is refused: an account already over it (two devices at once) can still read and shrink
     if (size > MAX_ACCOUNT && size > storedSize) return reply(request, 413, { error: "These profiles are too big to sync." });

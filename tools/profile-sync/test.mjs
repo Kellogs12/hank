@@ -74,6 +74,16 @@ check((await sync("key-u2", { since: 0, entries: [] })).status === 200, "an acco
 check((await sync("key-u2", { since: 0, entries: [{ k: "hidden:c", t: Date.now(), v: "more" }] })).status === 413, "…but can't grow");
 check((await sync("key-u2", { since: 0, entries: [{ k: "hidden:a", t: Date.now(), v: [] }] })).status === 200, "…and can shrink");
 await env.DB.prepare("DELETE FROM entries WHERE account = ?").bind("u2").run();
+// Sending one key many times doesn't make room: its stored size only comes off once
+const piece = JSON.stringify("x".repeat(95 * 1024));
+for (const k of ["hidden:a", ...Array.from({ length: 9 }, (_, i) => `hidden:s${i}`)]) await env.DB.prepare("INSERT INTO entries (account, k, t, v, s) VALUES (?, ?, ?, ?, ?)").bind("u2", k, Date.now() - 5000, piece, 1).run();
+const now2 = Date.now();
+r = await sync("key-u2", { since: 0, entries: [
+  { k: "hidden:a", t: now2 - 2, v: "" }, { k: "hidden:a", t: now2 - 1, v: "" },
+  { k: "hidden:n1", t: now2, v: "x".repeat(95 * 1024) }, { k: "hidden:n2", t: now2, v: "x".repeat(95 * 1024) },
+] });
+check(r.status === 413, "the same key twice in one request can't get an account past 1 MB");
+await env.DB.prepare("DELETE FROM entries WHERE account = ?").bind("u2").run();
 // A device whose clock is days ahead can't win ahead of time: its time counts as now
 r = await sync("key-u1", { since: 0, entries: [{ k: "kidsAllow", t: Date.now() + 3 * 86400000, v: ["fast"] }] });
 check(r.status === 200, "a time far in the future is taken as now");

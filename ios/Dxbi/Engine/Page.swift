@@ -277,7 +277,9 @@ extension Page: WKNavigationDelegate {
         // Embedded trailers stay in the page
         if action.targetFrame?.isMainFrame == false || (url.scheme == "https" && url.host == "web.stremio.com") || url.scheme == "about" { return .allow }
         if url.scheme == "stremio" { return .cancel }
-        // Everything else leaves the app (sign-in pages, links in descriptions…)
+        // Everything else leaves the app (sign-in pages, links in descriptions…), but only web links:
+        // an addon's link can't start a Shortcut, a call or another app
+        guard ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return .cancel }
         await UIApplication.shared.open(url)
         return .cancel
     }

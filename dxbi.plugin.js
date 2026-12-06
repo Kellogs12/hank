@@ -3,7 +3,7 @@
  * @description Netflix-style Stremio: billboard, carousels and hover previews, reviews and ratings, skip intro and up next, a better player, watch parties and more. The Hank look is built in.
  * @version 3.2.0
  * @author dx.bi
- * @updateUrl https://raw.githubusercontent.com/Kellogs12/hank/main/dxbi.plugin.js
+ * @updateUrl https://github.com/Kellogs12/hank/releases/latest/download/dxbi.plugin.js
  */
 // dx.bi — Copyright (C) 2026 dx.bi. Free software under the GNU General Public License, version 3
 // or later (see LICENSE and NOTICE.md at github.com/notdxbi/dxbi-stremio). Versions up to 2.15.9: MIT.
@@ -10514,7 +10514,7 @@
         this.retryAt = 0;
         const received = Array.isArray(answer.entries) ? answer.entries : [];
         // a PIN set here before this device first synced doesn't replace the account's
-        if (first && received.some((e) => e && e.k === "parentPin")) delete store.data.parentPin;
+        if (first && received.some((e) => e && e.k === "parentPin" && e.v)) delete store.data.parentPin;
         this.capTimes(Number(answer.now));
         this.merge(received, new Set(entries.map((e) => e.k)));
         if (Number(answer.now)) this.local(sinceKey, String(answer.now));
@@ -14152,7 +14152,7 @@
       const now = Date.now();
       const vids = (meta.videos || [])
         .filter((v) => v && v.released && (v.season || 0) > 0)
-        .map((v) => ({ id: v.id, t: Date.parse(v.released), s: v.season, e: v.episode, n: String(v.name || v.title || "").slice(0, 80), th: typeof v.thumbnail === "string" ? v.thumbnail : "" }))
+        .map((v) => ({ id: v.id, t: Date.parse(v.released), s: Number(v.season), e: Number(v.episode) || 0, n: String(v.name || v.title || "").slice(0, 80), th: typeof v.thumbnail === "string" ? v.thumbnail : "" }))
         .filter((v) => isFinite(v.t));
       const past = vids.filter((v) => v.t <= now).sort((a, b) => b.t - a.t);
       const entry = {
@@ -14462,7 +14462,7 @@
             ${reminders.has(id) ? `<span class="dxe-air-bell" role="img" aria-label="Reminder on" title="You'll be told when it's out">${ICONS.bell}</span>` : ""}
             <span class="dxe-air-text">
               <b>${esc(e.name || "")}</b>
-              <span>S${ep.s} · E${ep.e}${title ? ` · ${esc(title)}` : ""}${more > 0 ? ` · +${more} more` : ""}</span>
+              <span>S${esc(ep.s)} · E${esc(ep.e)}${title ? ` · ${esc(title)}` : ""}${more > 0 ? ` · +${more} more` : ""}</span>
               <em>${esc(whenText(ep.t))} · <i data-t="${ep.t}">${esc(countdownText(ep.t))}</i></em>
             </span>
           </button>`;

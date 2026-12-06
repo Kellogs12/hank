@@ -17,6 +17,8 @@ for (const name of ["stream-dump", "o", "ytdl", "ytdl-raw-options", "vf", "af", 
 }
 assert.equal(f.unsafeArgs(["loadfile", "https://x/a.mkv", "replace", "-1", "start=0,stream-dump=C:/Startup/a.bat"]), true, "loadfile options");
 assert.equal(f.unsafeArgs(["set", "af", "lavfi=[amovie=/etc/passwd]"]), true);
+assert.equal(f.unsafeArgs(["set", "ao-pcm-file", "C:/Startup/a.bat"]), true, "sound written to a file");
+assert.equal(f.unsafeArgs(["set", "vo", "image"]), true, "frames written to files");
 for (const name of ["volume", "time-pos", "pause", "sid", "aid", "sub-scale", "glsl-shaders"]) assert.equal(f.unsafeProp(name), false, name);
 assert.equal(f.unsafeArgs(["loadfile", "https://x/a.mkv", "replace"]), false);
 console.log("PASS mpv refuses settings that write files or run programs");
