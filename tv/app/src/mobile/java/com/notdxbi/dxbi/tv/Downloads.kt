@@ -294,7 +294,8 @@ object Downloads {
         DownloadService.sendRemoveDownload(context.applicationContext, DownloadsService::class.java, item.id, false)
         TorrentEngine.hashOf(item.stream.optString("url"))?.let { TorrentEngine.drop(context.applicationContext, it, torrentDir(context.applicationContext)) }
         File(context.applicationContext.filesDir, "download-subs/${item.id}").deleteRecursively()
-        prefsOf(context).edit().remove("pos:${item.id}").remove("watched:${item.id}").apply()
+        // (with the addon's headers for it, which can hold a debrid login)
+        prefsOf(context).edit().remove("pos:${item.id}").remove("watched:${item.id}").remove("headers:${item.stream.optString("url")}").apply()
     }
 
     fun pause(context: Context, item: Item) =

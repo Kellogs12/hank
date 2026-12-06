@@ -58,7 +58,7 @@ object Cast {
         }
         // Not connected yet: choose a device first, then it plays
         pending = json
-        cast.sessionManager.addSessionManagerListener(object : SessionManagerListener<CastSession> {
+        val listener = object : SessionManagerListener<CastSession> {
             override fun onSessionStarted(session: CastSession, sessionId: String) {
                 cast.sessionManager.removeSessionManagerListener(this, CastSession::class.java)
                 pending?.let { load(activity, session, JSONObject(it)) }
@@ -76,13 +76,17 @@ object Cast {
             override fun onSessionResumed(session: CastSession, wasSuspended: Boolean) {}
             override fun onSessionResumeFailed(session: CastSession, error: Int) {}
             override fun onSessionSuspended(session: CastSession, reason: Int) {}
-        }, CastSession::class.java)
+        }
+        cast.sessionManager.addSessionManagerListener(listener, CastSession::class.java)
         MediaRouteChooserDialog(activity).apply {
             routeSelector = cast.mergedSelector ?: return fail(activity, "No cast devices found")
             setOnDismissListener {
                 // closed without choosing: back to where they were
                 activity.window.decorView.postDelayed({
-                    if (pending != null && cast.sessionManager.currentCastSession?.isConnected != true) {
+                    // (a device still connecting was chosen: many take a few seconds, and then it plays)
+                    val session = cast.sessionManager.currentCastSession
+                    if (pending != null && session?.isConnected != true && session?.isConnecting != true) {
+                        cast.sessionManager.removeSessionManagerListener(listener, CastSession::class.java)
                         pending = null
                         PlaybackBus.closed(0, 0, ended = false, error = null)
                     }

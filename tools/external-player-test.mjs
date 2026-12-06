@@ -17,7 +17,8 @@ import { fileURLToPath } from "node:url";
 import zlib from "node:zlib";
 
 const target = process.argv[2];
-const mpvPath = process.argv[3] || "";
+// (a full path: the app ignores a relative one)
+const mpvPath = process.argv[3] ? resolve(process.argv[3]) : "";
 const shotPath = process.argv[4] || "";
 const PORT = 9334;
 const CLIP_PORT = 18767;
@@ -141,7 +142,8 @@ function mpv(socket, command) {
 
 function serveClip() {
   const clip = join(profile, "clip.mp4");
-  execFileSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y",
+  // (FFMPEG: one that isn't on PATH, like the one the streaming server downloads)
+  execFileSync(process.env.FFMPEG || "ffmpeg", ["-hide_banner", "-loglevel", "error", "-y",
     "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=24", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo",
     "-t", String(CLIP_SECONDS), "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac", "-movflags", "+faststart", "-shortest", clip]);
   const size = statSync(clip).size;

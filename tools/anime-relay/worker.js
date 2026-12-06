@@ -40,7 +40,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 
 function page(title, body, script = "") {
   return new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hank · ${esc(title)}</title>
-<style>body{font:16px system-ui,sans-serif;background:#111;color:#eee;max-width:32rem;margin:3rem auto;padding:0 1rem}a.b{display:inline-block;margin-top:.6rem;padding:.7rem 1.4rem;border-radius:.4rem;background:#e50914;color:#fff;font-weight:700;text-decoration:none}</style>${body}${script ? `<script>${script}</script>` : ""}`,
+<style>body{font:16px system-ui,sans-serif;background:#111;color:#eee;max-width:32rem;margin:3rem auto;padding:0 1rem}.b{display:inline-block;border:0;font:inherit;cursor:pointer;margin-top:.6rem;padding:.7rem 1.4rem;border-radius:.4rem;background:#e50914;color:#fff;font-weight:700;text-decoration:none}</style>${body}${script ? `<script>${script}</script>` : ""}`,
   { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'" } });
 }
 
@@ -53,18 +53,19 @@ function pending(request) {
   return m && { site: m[1], id: m[2], verifier: m[3] };
 }
 
-// /a/<id> and /m/<id>: ask first (a code someone else shows you would hand them your list), then on to the site
-function start(env, url, site, id) {
+// /a/<id> and /m/<id>: ask first (a code someone else shows you would hand them your list), then on to the site.
+// Going on is a POST from this page itself: a link (or another site's form) can't skip the question
+function start(request, env, url, site, id) {
   const name = site === "a" ? "AniList" : "MyAnimeList";
-  if (!url.searchParams.has("go")) {
-    return page(name, `<h1>Connect ${name} to Hank</h1><p>Only go on if this came from your own Hank screen: whoever showed you this code gets to update your ${name} list.</p><a class="b" href="?go=1">Sign in to ${name}</a>`);
+  if (request.method !== "POST" || request.headers.get("Origin") !== url.origin) {
+    return page(name, `<h1>Connect ${name} to Hank</h1><p>Only go on if this came from your own Hank screen: whoever showed you this code gets to update your ${name} list.</p><form method="post"><button class="b">Sign in to ${name}</button></form>`);
   }
   const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~";
   const verifier = Array.from(crypto.getRandomValues(new Uint8Array(64)), (b) => chars[b % chars.length]).join("");
   const to = site === "a"
     ? `https://anilist.co/api/v2/oauth/authorize?${new URLSearchParams({ client_id: env.ANILIST_CLIENT_ID, response_type: "token" })}`
     : `https://myanimelist.net/v1/oauth2/authorize?${new URLSearchParams({ response_type: "code", client_id: env.MAL_CLIENT_ID, code_challenge: verifier, code_challenge_method: "plain", redirect_uri: `${url.origin}/mal/callback` })}`;
-  return new Response(null, { status: 302, headers: { Location: to, "Cache-Control": "no-store", "Set-Cookie": `hank_signin=${site}.${id}.${verifier}; Max-Age=${HANDOFF_TTL}; Path=/; Secure; HttpOnly; SameSite=Lax` } });
+  return new Response(null, { status: 303, headers: { Location: to, "Cache-Control": "no-store", "Set-Cookie": `hank_signin=${site}.${id}.${verifier}; Max-Age=${HANDOFF_TTL}; Path=/; Secure; HttpOnly; SameSite=Lax` } });
 }
 
 const keep = (env, id, value) => env.HANDOFF.put(`h:${id}`, JSON.stringify(value), { expirationTtl: HANDOFF_TTL });
@@ -156,7 +157,7 @@ export default {
       if (!success) return reply(request, 429, { error: "Too many requests: try again in a minute." });
     }
     let m;
-    if (request.method === "GET" && (m = /^\/([am])\/([^/]+)$/.exec(url.pathname)) && ID.test(m[2])) return start(env, url, m[1], m[2]);
+    if ((request.method === "GET" || request.method === "POST") && (m = /^\/([am])\/([^/]+)$/.exec(url.pathname)) && ID.test(m[2])) return start(request, env, url, m[1], m[2]);
     if (request.method === "GET" && (m = /^\/handoff\/([^/]+)$/.exec(url.pathname)) && ID.test(m[1])) return handoff(request, env, m[1]);
     if (url.pathname === "/mal/callback" && request.method === "GET") return malCallback(request, env, url);
     if (url.pathname === "/anilist/callback" && request.method === "GET") return anilistCallback();

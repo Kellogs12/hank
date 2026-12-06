@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased
+
+- **Fixes.**
+  - **Desktop:**
+    - If mpv crashes mid-film, the player says so and a new mpv starts, instead of nothing playing until a restart.
+    - Theme and marketplace names and descriptions show as text, never as page code.
+    - A mod whose file name has an apostrophe loads.
+    - An update cut short no longer leaves a broken plugin or theme.
+    - Quitting while saving can't empty the downloads list.
+  - **iPhone:**
+    - Closing the player no longer risks a crash.
+    - A download deleted straight away isn't fetched anyway.
+  - **Phones:** a stream that fails to open no longer sends the next one to a download, Cast or another app.
+  - **Android phone:**
+    - Cast waits for a Chromecast that takes a few seconds to connect.
+    - A deleted download's addon login is removed with it.
+  - **Viewer sync:**
+    - A device with a slow clock gets its changes through.
+    - A value too big to sync shows in problem reports.
+    - Your own sync server's address is left out of problem reports.
+    - The settings text now says the parental PIN syncs (as a one-way hash).
+  - **Sync server:** limits hold when requests arrive together, and empty rows count toward them.
+  - **Anime sign-in:** a link can't skip the "only go on if this came from your own Hank screen" question.
+
 ## 3.5.0
 
 - **Fixes.** On desktop, Ctrl+R and zoom (Ctrl+= / Ctrl+-) act on the window you're in, so the mini player no longer reloads or zooms the main window. The Discord post for a prerelease links that prerelease's downloads.

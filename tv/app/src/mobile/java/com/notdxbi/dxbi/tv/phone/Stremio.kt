@@ -238,8 +238,16 @@ class Stremio(context: Context, val engine: Engine, private val scope: Coroutine
             else -> target
         }
         val link = dx("phone.play", option.index) as? String ?: option.play
+        val mine = ++plays
         ask("play", JSONObject().put("link", link))
+        // A stream the page never hands over (it couldn't open it) mustn't leave the choice set: the next
+        // one the page plays by itself (the next episode, a watch party) would go to Cast or another app
+        if (Phone.nextTarget != Phone.Target.Player) {
+            delay(60_000)
+            if (plays == mine) Phone.nextTarget = Phone.Target.Player
+        }
     }
+    private var plays = 0
 
     /**
      * The stream to download for one film or episode in a quality ("best", "2160", "1080", "720",

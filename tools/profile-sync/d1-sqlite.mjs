@@ -12,20 +12,20 @@ export function d1(file = ":memory:") {
     bind: (...values) => statement(sql, values),
     async all() { return { results: db.prepare(sql).all(...args) }; },
     async run() { db.prepare(sql).run(...args); return { success: true }; },
-    _run() { db.prepare(sql).run(...args); },
+    _run() { return db.prepare(sql).run(...args).changes; },
   });
   return {
     prepare: (sql) => statement(sql),
     async batch(list) {
       db.exec("BEGIN");
       try {
-        for (const s of list) s._run();
+        const changes = list.map((s) => s._run());
         db.exec("COMMIT");
+        return changes.map((n) => ({ success: true, meta: { changes: n } }));
       } catch (err) {
         db.exec("ROLLBACK");
         throw err;
       }
-      return list.map(() => ({ success: true }));
     },
     // what's stored, for checks
     dump: () => db.prepare("SELECT * FROM entries").all(),

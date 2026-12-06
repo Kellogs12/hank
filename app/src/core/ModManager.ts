@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync, readdirSync, statSync, existsSync, mkdirSync, unlinkSync } from "fs";
+import { readFileSync, writeFileSync, readdirSync, statSync, existsSync, mkdirSync, unlinkSync, renameSync } from "fs";
 import { shell } from "electron";
 import { join } from "path";
 import Properties from "./Properties";
@@ -62,7 +62,7 @@ class ModManager {
         const filePath = join(saveDir, filename);
 
         const buffer = Buffer.from(await response.arrayBuffer());
-        writeFileSync(filePath, buffer);
+        ModManager.writeAtomic(filePath, buffer);
 
         this.logger.info(`Downloaded ${type} saved to: ${filePath}`);
         return filePath;
@@ -78,7 +78,13 @@ class ModManager {
 
     public static saveModFile(fileName: string, type: "plugin" | "theme", content: string): void {
         const targetPath = join(type === "plugin" ? Properties.pluginsPath : Properties.themesPath, fileName);
-        writeFileSync(targetPath, content, 'utf-8');
+        ModManager.writeAtomic(targetPath, content);
+    }
+
+    // a new file, then a rename: an update cut short leaves the old mod, never half of a new one
+    private static writeAtomic(path: string, data: string | Buffer): void {
+        writeFileSync(path + ".tmp", data);
+        renameSync(path + ".tmp", path);
     }
 
     public static async checkUpdateData(itemFile: string): Promise<{

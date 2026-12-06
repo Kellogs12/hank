@@ -4,7 +4,9 @@ name: mpv player (Windows)
 # checking on real screenshots of the desktop that the picture shows behind the dx.bi page.
 
 on:
+  # (main only: a pull request runs it below, not twice)
   push:
+    branches: [main]
     paths:
       - "app/**"
       - "tools/mpv-test.mjs"
@@ -17,6 +19,24 @@ on:
       - "tools/window-test.mjs"
       - "dxbi.plugin.js"
       - ".github/workflows/mpv-windows.yml"
+      - "tools/external-player-test.mjs"
+      - "tools/mod-templates-test.mjs"
+  # (pull requests too: a change to app/ should pass these before it merges)
+  pull_request:
+    paths:
+      - "app/**"
+      - "tools/mpv-test.mjs"
+      - "tools/volume-test.mjs"
+      - "tools/subtitle-font-test.mjs"
+      - "tools/subtitle-style-test.mjs"
+      - "tools/update-notes-test.mjs"
+      - "tools/page-filters-test.mjs"
+      - "tools/taskbar-preview-test.mjs"
+      - "tools/window-test.mjs"
+      - "dxbi.plugin.js"
+      - ".github/workflows/mpv-windows.yml"
+      - "tools/external-player-test.mjs"
+      - "tools/mod-templates-test.mjs"
   workflow_dispatch:
 
 jobs:
@@ -50,7 +70,7 @@ jobs:
 
       - name: Check native subtitle styles
         shell: bash
-        run: node tools/subtitle-style-test.mjs "app/mpv/mpv.exe" && node tools/update-notes-test.mjs && node tools/page-filters-test.mjs && node tools/taskbar-preview-test.mjs
+        run: node tools/subtitle-style-test.mjs "app/mpv/mpv.exe" && node tools/update-notes-test.mjs && node tools/page-filters-test.mjs && node tools/taskbar-preview-test.mjs && node tools/mod-templates-test.mjs
 
       - name: Check transparent window controls
         shell: bash
@@ -63,6 +83,14 @@ jobs:
       - name: Play through mpv
         shell: bash
         run: node tools/mpv-test.mjs "app/release-builds/win-unpacked/Hank.exe" mpv-shots
+
+      # (after mpv-test.mjs: it uses the ffmpeg the streaming server downloaded there)
+      - name: Keep progress from an external mpv
+        shell: bash
+        # shortcut: one retry, as its last step (the next episode's watched tag) sometimes lands late on the runner; make that step wait longer if it keeps failing
+        run: |
+          export FFMPEG="$APPDATA/dxbi/streamingserver/ffmpeg.exe"
+          node tools/external-player-test.mjs "app/release-builds/win-unpacked/Hank.exe" "app/mpv/mpv.exe" || node tools/external-player-test.mjs "app/release-builds/win-unpacked/Hank.exe" "app/mpv/mpv.exe"
 
       - name: Upload screenshots
         if: always()

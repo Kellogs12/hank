@@ -16,6 +16,10 @@ on:
 env:
   SE_VERSION: v1.2.0
 
+# Read only, unless a job says otherwise: these jobs run programs downloaded from elsewhere
+permissions:
+  contents: read
+
 jobs:
   smoke:
     name: ${{ matrix.name }}
@@ -28,14 +32,17 @@ jobs:
           - name: Windows
             os: windows-latest
             asset: win-unpacked-x64.zip
+            sha256: fdfbb72edb027ccc13a46ffc74e8de8d8303c2f9fdcd25417729de1b64819209
             exe: se/Stremio Enhanced.exe
           - name: macOS (Apple silicon)
             os: macos-latest
             asset: mac-arm64.zip
+            sha256: 94d87af7ebd2424b8e8285de0fa7e869781a2c5956b35cc7989af8a3055d7cbf
             exe: se/mac-arm64/Stremio Enhanced.app/Contents/MacOS/Stremio Enhanced
           - name: Linux
             os: ubuntu-latest
             asset: linux-unpacked.zip
+            sha256: b11ccede96c9387201783e225f21f140c500216233ee69789ff006b919fa7342
             exe: se/linux-unpacked/stremio-enhanced
 
     steps:
@@ -174,6 +181,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release download "$SE_VERSION" -R REVENGE977/stremio-enhanced -p "${{ matrix.asset }}" -O se.zip
+          # the copy GitHub published for that release (its sha256), not whatever is there now
+          got=$( (sha256sum se.zip 2>/dev/null || shasum -a 256 se.zip) | cut -d' ' -f1)
+          [ "$got" = "${{ matrix.sha256 }}" ] || { echo "Stremio Enhanced download doesn't match its published sha256 ($got)"; exit 1; }
           mkdir se
           if [ "$RUNNER_OS" = macOS ]; then ditto -x -k se.zip se; else unzip -q se.zip -d se; fi
           rm se.zip

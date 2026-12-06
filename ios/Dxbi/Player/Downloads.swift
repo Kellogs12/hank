@@ -133,6 +133,8 @@ final class Downloads: NSObject {
             }
             var withSubtitles = payload
             withSubtitles["subtitles"] = saved
+            // deleted while the subtitles came: the film isn't fetched after all
+            guard items.contains(where: { $0.id == id && $0.state == .downloading }) else { return }
             update(id) { $0.payload = withSubtitles }
             var request = URLRequest(url: url)
             for (k, v) in payload.object("headers") ?? [:] {

@@ -1,5 +1,6 @@
 import { MetaData } from '../../interfaces/MetaData';
 import TemplateCache from '../../utils/templateCache';
+import { escapeHtml } from '../../utils/escapeHtml';
 import ExtractMetaData from '../../utils/ExtractMetaData';
 
 interface ModMetaData {
@@ -32,8 +33,8 @@ export async function getModItemTemplate(
         } else {
             // Use the preview image for theme logo
             logoBlock = `
-            <a href="${metaData.preview}" target="_blank" rel="noreferrer" style="cursor: zoom-in;">
-                <img class="logo-WrsGF" src="${metaData.preview}" alt="Theme Preview" loading="lazy">
+            <a href="${escapeHtml(metaData.preview)}" target="_blank" rel="noreferrer" style="cursor: zoom-in;">
+                <img class="logo-WrsGF" src="${escapeHtml(metaData.preview)}" alt="Theme Preview" loading="lazy">
             </a>`;
         }
     } else {
@@ -46,8 +47,8 @@ export async function getModItemTemplate(
         } else {
             // Use the preview image for plugin logo
             logoBlock = `
-            <a href="${metaData.preview}" target="_blank" rel="noreferrer" style="cursor: zoom-in;">
-                <img class="logo-WrsGF" src="${metaData.preview}" alt="Plugin Preview" loading="lazy">
+            <a href="${escapeHtml(metaData.preview)}" target="_blank" rel="noreferrer" style="cursor: zoom-in;">
+                <img class="logo-WrsGF" src="${escapeHtml(metaData.preview)}" alt="Plugin Preview" loading="lazy">
             </a>`;
         }
     }
@@ -67,14 +68,14 @@ export async function getModItemTemplate(
     const metaKeys = ['name', 'description', 'author', 'version'] as const;
     metaKeys.forEach(key => {
         const regex = new RegExp(`{{\\s*${key}\\s*}}`, 'g');
-        template = template.replace(regex, metaData[key] || '');
+        template = template.replace(regex, () => escapeHtml(metaData[key] || ''));
     });
 
     return template
-        .replace(/\{\{\s*type\s*\}\}/g, type)
+        .replace(/\{\{\s*type\s*\}\}/g, () => escapeHtml(type))
         .replace(/\{\{\s*actionbtnTitle\s*\}\}/g, installed ? "Uninstall" : "Install")
         .replace("{{ actionbtnClass }}", installed ? "uninstall-button-container-oV4Yo" : "install-button-container-yfcq5")
-        .replace("{{ download }}", metaData.download)
-        .replace("{{ repo }}", metaData.repo)
+        .replace("{{ download }}", () => escapeHtml(metaData.download))
+        .replace("{{ repo }}", () => escapeHtml(metaData.repo))
         .replace("<!-- theme/plugin preview here -->", logoBlock)
 }
