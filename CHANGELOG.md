@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.3.0
 
 - **Keep Hank in the tray (desktop).** A new setting, under *Settings → Window*: closing the window leaves Hank running in the tray, and it starts hidden when you log in (Windows and macOS), so *Remind me* still tells you about new episodes with the window closed. Quit from the tray icon. Off unless you turn it on.
 - **Security fixes.** Episode numbers from an addon can no longer add markup to the *Airing this week* row. The page can no longer make mpv write sound or frames to a file. The desktop app only takes Hank's own plugin updates from a release, signed with Hank's key, as the TV and phones already did. The iPhone app only opens web links outside the app.
