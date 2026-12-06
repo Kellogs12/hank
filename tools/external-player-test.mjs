@@ -17,7 +17,8 @@ import { fileURLToPath } from "node:url";
 import zlib from "node:zlib";
 
 const target = process.argv[2];
-const mpvPath = process.argv[3] || "";
+// (a full path: the app ignores a relative one)
+const mpvPath = process.argv[3] ? resolve(process.argv[3]) : "";
 const shotPath = process.argv[4] || "";
 const PORT = 9334;
 const CLIP_PORT = 18767;
