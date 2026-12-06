@@ -5,6 +5,9 @@ name: Discord release post
 # release role given by the repository variable DISCORD_RELEASE_ROLE_ID (the role's ID; no ping if unset).
 # Run it by hand to preview the post for a release without sending it.
 
+permissions:
+  contents: read
+
 on:
   release:
     types: [published]
