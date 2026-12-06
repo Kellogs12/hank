@@ -174,6 +174,37 @@ export function setupMpvPlayerToggle(): void {
     }).catch(() => {});
 }
 
+// "Keep Hank in the tray": closing the window hides it, and Hank starts at login, so Remind me
+// still says new episodes with the window closed. Applies at once.
+export function setupTrayToggle(): void {
+    Helpers.waitForElm('#enableTransparentThemes').then(() => {
+        if (document.getElementById("dxbiTray")) return;
+        const option = document.getElementById("enableTransparentThemes")?.closest('[class*="option-"]');
+        if (!option) return;
+        let on = false;
+        try { on = ipcRenderer.sendSync(IPC_CHANNELS.TRAY_STATUS) === true; } catch { return; }
+        const login = process.platform === "linux" ? "" : ", starts it when you log in";
+        const html = `
+<div class="option-vFOAS">
+    <div class="heading-dYMDt">
+        <div class="label-qI6Vh">Keep Hank in the tray</div>
+    </div>
+    <div class="content-P2T0i">
+        <div tabindex="-1" class="toggle-container-lZfHP button-container-zVLH6 ${on ? CLASSES.CHECKED : ""}" id="dxbiTray" style="outline: none;">
+            <div class="toggle-toOWM"></div>
+        </div>
+    </div>
+</div>
+<p style="color:rgb(204, 204, 204);">Closing the window leaves Hank running in the tray${login}, so <i>Remind me</i> still tells you about new episodes. Quit from the tray icon.</p>`;
+        option.insertAdjacentHTML("beforebegin", html);
+        const toggle = document.getElementById("dxbiTray");
+        toggle?.addEventListener("click", () => {
+            toggle.classList.toggle(CLASSES.CHECKED);
+            ipcRenderer.send(IPC_CHANNELS.TRAY_SET_ENABLED, toggle.classList.contains(CLASSES.CHECKED));
+        });
+    }).catch(() => {});
+}
+
 // Where the streaming server keeps torrent data. The server reads "cacheRoot" from its own settings
 // (server-settings.json, also through POST /settings) and puts the cache in <cacheRoot>/stremio-cache;
 // it looks the folder up for every new torrent, so a change applies without a restart. Stremio's

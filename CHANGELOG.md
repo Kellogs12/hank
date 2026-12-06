@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Keep Hank in the tray (desktop).** A new setting, under *Settings → Window*: closing the window leaves Hank running in the tray, and it starts hidden when you log in (Windows and macOS), so *Remind me* still tells you about new episodes with the window closed. Quit from the tray icon. Off unless you turn it on.
+
 ## 3.2.0
 
 - **Debrid on Android phones.** *Debrid accounts* is now in the phone app's Profile, and uncached debrid releases in its stream list say *Add to my debrid*, *Caching 42%* or *Cached: play*, as on the desktop. Tapping one that isn't ready adds it to your account. Keys stay on the phone.

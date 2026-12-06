@@ -14487,7 +14487,8 @@
 
   // ---------------------------------------------------------------------------
   // Remind me: a library show's new episodes, said the moment they're out, as a notification on
-  // desktop and web (in the app on a TV). Each viewer's own, on this device, checked while Hank is open.
+  // desktop and web (in the app on a TV). Each viewer's own, on this device, checked while Hank is open
+  // (the phones also schedule them with the OS; the desktop app can stay in the tray).
   // ---------------------------------------------------------------------------
   const reminders = {
     version: 0,

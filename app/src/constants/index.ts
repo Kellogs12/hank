@@ -107,6 +107,8 @@ export const IPC_CHANNELS = {
     AUTO_UPDATE_AVAILABLE: 'dxbi-auto-update-available',
     AUTO_UPDATE_CHECK: 'dxbi-auto-update-check',
     MPV_SET_ENABLED: 'dxbi-mpv-set-enabled',
+    TRAY_STATUS: 'dxbi-tray-status',
+    TRAY_SET_ENABLED: 'dxbi-tray-set-enabled',
     MINI_OPEN: 'dxbi-mini-open',
     MINI_EXPAND: 'dxbi-mini-expand',
     MINI_CLOSE: 'dxbi-mini-close',

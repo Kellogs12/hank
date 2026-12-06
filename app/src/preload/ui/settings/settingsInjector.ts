@@ -21,6 +21,7 @@ import {
     setupExternalPlayerDropdown,
     setupExternalPlayerPathInputs,
     setupMpvPlayerToggle,
+    setupTrayToggle,
     setupCacheFolder
 } from "./settingsToggles";
 import { type ExternalPlayer } from "../../../interfaces/ExternalPlayerTypes";
@@ -128,6 +129,7 @@ function fillSections(): void {
     setupDiscordRpcToggle();
     setupTransparencyToggle();
     setupMpvPlayerToggle();
+    setupTrayToggle();
     setupCacheFolder();
 
     if(process.platform != "darwin") setupGpuDropdown();
