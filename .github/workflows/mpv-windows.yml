@@ -13,6 +13,7 @@ on:
       - "tools/subtitle-style-test.mjs"
       - "tools/update-notes-test.mjs"
       - "tools/page-filters-test.mjs"
+      - "tools/taskbar-preview-test.mjs"
       - "tools/window-test.mjs"
       - "dxbi.plugin.js"
       - ".github/workflows/mpv-windows.yml"
@@ -49,7 +50,7 @@ jobs:
 
       - name: Check native subtitle styles
         shell: bash
-        run: node tools/subtitle-style-test.mjs "app/mpv/mpv.exe" && node tools/update-notes-test.mjs && node tools/page-filters-test.mjs
+        run: node tools/subtitle-style-test.mjs "app/mpv/mpv.exe" && node tools/update-notes-test.mjs && node tools/page-filters-test.mjs && node tools/taskbar-preview-test.mjs
 
       - name: Check transparent window controls
         shell: bash

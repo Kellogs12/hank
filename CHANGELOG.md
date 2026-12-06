@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Fixes.** On desktop, Ctrl+R and zoom (Ctrl+= / Ctrl+-) act on the window you're in, so the mini player no longer reloads or zooms the main window. The Discord post for a prerelease links that prerelease's downloads.
+
 ## 3.4.0
 
 - **Fixes.** Remind me keeps working for shows past your 80 most recently watched. A busy Real-Debrid or TorBox (429) no longer makes a good key look refused. On an Android phone, a page restart fails waiting actions at once instead of after a minute. On desktop, a plugin's settings file cut short by a crash starts over instead of breaking that plugin's settings, `stremio://` links that open Hank on a Mac are no longer dropped, marketplace mods with `?raw=true` links install and uninstall properly, and `stremio-server.log` no longer grows forever. Viewer sync reads less when there's nothing to save.

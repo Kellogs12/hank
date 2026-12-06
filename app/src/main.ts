@@ -399,17 +399,17 @@ app.on('browser-window-created', (_, window) => {
             // Implements zooming in/out using shortcuts (Ctrl + =, Ctrl + -)
             // (Electron throws for a zoom factor of 0 or less)
             case input.control && input.key === '=':
-            if (mainWindow) mainWindow.webContents.zoomFactor = Math.min(MAX_ZOOM, mainWindow.webContents.zoomFactor + 0.1);
+            window.webContents.zoomFactor = Math.min(MAX_ZOOM, window.webContents.zoomFactor + 0.1);
             event.preventDefault();
             break;
             case input.control && input.key === '-':
-            if (mainWindow) mainWindow.webContents.zoomFactor = Math.max(MIN_ZOOM, mainWindow.webContents.zoomFactor - 0.1);
+            window.webContents.zoomFactor = Math.max(MIN_ZOOM, window.webContents.zoomFactor - 0.1);
             event.preventDefault();
             break;
             
             // Implements reload on Ctrl + R
             case input.control && input.key === 'r':
-            mainWindow?.reload();
+            window.reload();
             event.preventDefault();
             break;
         }
