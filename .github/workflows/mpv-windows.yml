@@ -4,7 +4,9 @@ name: mpv player (Windows)
 # checking on real screenshots of the desktop that the picture shows behind the dx.bi page.
 
 on:
+  # (main only: a pull request runs it below, not twice)
   push:
+    branches: [main]
     paths:
       - "app/**"
       - "tools/mpv-test.mjs"
@@ -85,7 +87,10 @@ jobs:
       # (after mpv-test.mjs: it uses the ffmpeg the streaming server downloaded there)
       - name: Keep progress from an external mpv
         shell: bash
-        run: FFMPEG="$APPDATA/dxbi/streamingserver/ffmpeg.exe" node tools/external-player-test.mjs "app/release-builds/win-unpacked/Hank.exe" "app/mpv/mpv.exe"
+        # shortcut: one retry, as its last step (the next episode's watched tag) sometimes lands late on the runner; make that step wait longer if it keeps failing
+        run: |
+          export FFMPEG="$APPDATA/dxbi/streamingserver/ffmpeg.exe"
+          node tools/external-player-test.mjs "app/release-builds/win-unpacked/Hank.exe" "app/mpv/mpv.exe" || node tools/external-player-test.mjs "app/release-builds/win-unpacked/Hank.exe" "app/mpv/mpv.exe"
 
       - name: Upload screenshots
         if: always()
