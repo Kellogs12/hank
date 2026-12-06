@@ -71,6 +71,8 @@ jobs:
       - name: Remembered tracks and scrobble hooks
         run: node tools/remembered-tracks-test.mjs
       - name: Anime tracking and its relay
+        # bash on Windows too: pwsh only fails a step on its last command
+        shell: bash
         run: |
           node tools/anime-sync-test.mjs
           node tools/tracking-test.mjs

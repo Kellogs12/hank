@@ -8,6 +8,7 @@ import { FILE_EXTENSIONS, URLS } from "../constants";
 import ExtractMetaData from "../utils/ExtractMetaData";
 import RegistryMetaData from "../interfaces/RegistryMetaData";
 import Helpers from "../utils/Helpers";
+import { BUILT_IN_PLUGIN, BUILT_IN_UPDATE_URL, signed } from "./PluginSignature";
 
 class ModManager {
     private static logger = getLogger("ModManager");
@@ -95,7 +96,10 @@ class ModManager {
         if (!installedMetaData?.updateUrl || installedMetaData.updateUrl === "none") return null;
 
         try {
-            const request = await fetch(installedMetaData.updateUrl);
+            // older copies of Hank's plugin name the main branch as their updateUrl
+            const builtIn = itemFile === BUILT_IN_PLUGIN;
+            const url = builtIn ? BUILT_IN_UPDATE_URL : installedMetaData.updateUrl;
+            const request = await fetch(url);
             if (request.status !== 200) return null;
 
             const responseText = await request.text();
@@ -107,6 +111,13 @@ class ModManager {
             }
 
             if (Helpers.isNewerVersion(extractedMetaData.version, installedMetaData.version)) {
+                if (builtIn) {
+                    const sig = await fetch(`${url}.sig`);
+                    if (sig.status !== 200 || !signed(responseText, await sig.text())) {
+                        this.logger.warn(`Refused the ${installedMetaData.name} update: it isn't signed with Hank's key`);
+                        return null;
+                    }
+                }
                 this.logger.info(`New update found for plugin ${installedMetaData.name} (v${installedMetaData.version} -> v${extractedMetaData.version})`)
 
                 let registryVersion = null;

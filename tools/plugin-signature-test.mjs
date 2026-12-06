@@ -21,3 +21,10 @@ assert.ok(!verify(changed, sig), "a changed plugin doesn't");
 const other = generateKeyPairSync("ec", { namedCurve: "prime256v1" }).privateKey.export({ type: "sec1", format: "pem" });
 assert.ok(!verify(plugin, sign(plugin, other)), "another key's signature doesn't");
 console.log("PASS only a plugin signed with Hank's key verifies");
+
+// the desktop app checks its plugin updates with the same key
+const desktop = readFileSync(new URL("../app/src/core/PluginSignature.ts", import.meta.url), "utf8");
+const tvKey = readFileSync(new URL("../tv/plugin-signing.pub", import.meta.url), "utf8").trim();
+assert.equal(desktop.match(/PLUGIN_KEY = "([^"]+)"/)?.[1], tvKey, "the desktop app's key is tv/plugin-signing.pub");
+assert.match(plugin.toString("utf8"), /@updateUrl https:\/\/github\.com\/Kellogs12\/hank\/releases\/latest\/download\/dxbi\.plugin\.js/, "the plugin updates from releases");
+console.log("PASS the desktop app checks its plugin updates with the same key");

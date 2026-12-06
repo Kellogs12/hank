@@ -18,6 +18,8 @@ const UNSAFE_PROPS = new Set([
     "watch-later-directory", "watch-later-dir", "include", "config-dir", "log-file", "dump-stats",
     "ytdl", "ytdl-format", "ytdl-raw-options", "script-opts-append",
     "stream-lavf-o", "demuxer-lavf-o", "vf", "af", "lavfi-complex",
+    // outputs and caches that write files: ao=pcm writes the sound to ao-pcm-file, vo=image writes frames
+    "ao", "ao-pcm-file", "vo", "vo-image-outdir", "cache-on-disk", "demuxer-cache-dir", "gpu-shader-cache-dir", "icc-cache-dir",
 ]);
 // mpv also answers to "options/<name>", "file-local-options/<name>" and list forms like "<name>-append"
 export const unsafeProp = (name: string) =>

@@ -285,7 +285,7 @@ final class Stremio {
         let decode = { (s: Substring) in String(s).removingPercentEncoding ?? String(s) }
         var extra: [[String]] = []
         for pair in (m.output.4 ?? "").split(separator: "&") where pair.contains("=") {
-            let kv = pair.split(separator: "=", maxSplits: 1)
+            let kv = pair.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
             extra.append([decode(kv[0]), decode(kv[1])])
         }
         discover(base: decode(m.output.1), type: decode(m.output.2), catalog: decode(m.output.3), extra: extra)

@@ -26,6 +26,12 @@ git fetch upstream
 git checkout -b upstream-sync origin/main
 git merge upstream/main
 ```'
+# The branch isn't replaced when it has someone's own commits on it (a CI fix, a resolved conflict)
+me=$(git var GIT_COMMITTER_IDENT 2>/dev/null | sed 's/.*<\(.*\)>.*/\1/' || true)
+if [ "$status" = clean ] && git fetch -q origin "+refs/heads/upstream-sync:refs/remotes/origin/upstream-sync" 2>/dev/null &&
+   git log --format=%ce origin/upstream-sync --not "$base" upstream/main | grep -qvxF "$me"; then
+  status=kept
+fi
 if [ "$status" = clean ] && [ "${DRY:-}" != 1 ] && ! git push -q -f origin upstream-sync; then
   status=push-failed   # the Actions token can't push commits that change .github/workflows
 fi
@@ -41,6 +47,13 @@ $files
 Merge them locally:
 
 $local_steps" ;;
+  kept) body="$n new commits from \`notdxbi/dxbi-stremio\` merge cleanly, but \`upstream-sync\` has commits of its own, so it wasn't replaced. Merge them into it locally:
+
+\`\`\`bash
+git fetch upstream
+git checkout upstream-sync && git pull
+git merge upstream/main
+\`\`\`" ;;
   push-failed) body="$n new commits from \`notdxbi/dxbi-stremio\` merge cleanly, but the workflow couldn't push them (they probably change a workflow file). Merge them locally:
 
 $local_steps" ;;

@@ -8,7 +8,8 @@ import { getLogger } from "../utils/logger";
 
 const logger = getLogger("BuiltIn");
 
-export const BUILT_IN_PLUGIN = "dxbi.plugin.js";
+export { BUILT_IN_PLUGIN } from "./PluginSignature";
+import { BUILT_IN_PLUGIN } from "./PluginSignature";
 
 /**
  * dx.bi ships inside the app. It's kept in the plugins folder like any other plugin, so the

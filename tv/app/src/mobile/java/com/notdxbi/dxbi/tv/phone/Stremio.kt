@@ -4,6 +4,7 @@ import android.content.Context
 import com.notdxbi.dxbi.tv.Cast
 import com.notdxbi.dxbi.tv.Phone
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,6 +16,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
@@ -227,9 +229,11 @@ class Stremio(context: Context, val engine: Engine, private val scope: Coroutine
             else com.notdxbi.dxbi.tv.Downloads.toast(app, answer?.optString("error")?.ifEmpty { null } ?: "Couldn't download that one. Try again.", long = true)
             return@launch
         }
+        // the Cast SDK only answers on the main thread (elsewhere it throws, which read as "not connected")
+        val casting = !option.torrent && withContext(Dispatchers.Main) { Cast.connected(app) }
         Phone.nextTarget = when {
             target != Phone.Target.Player -> target
-            !option.torrent && Cast.connected(app) -> Phone.Target.Cast
+            casting -> Phone.Target.Cast
             playInOtherApp.value -> Phone.Target.External
             else -> target
         }
