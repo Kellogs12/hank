@@ -16,6 +16,7 @@
 
 - **Changes.**
   - **Desktop:** one setting for the external player. Hank's own External Player menu is gone: pick VLC or mpv in Settings → Player → Play in external player, which now offers both on Windows, Mac and Linux. Stremio keeps this choice in your account. A player picked in the old menu is moved there once, and the VLC and mpv path boxes stay in Hank's settings. Before, the two menus could disagree, and turning Stremio's off still opened VLC.
+  - **Android phone:** a video played to the end in MX Player or Just Player, after switching to it from Hank's player, counts as watched. Those players report no position when they finish, so Hank used to drop the result. The time an external player sends back (VLC, MX Player, Just Player, mpv) is now checked first: a negative time, a time that isn't a number, or one well past the video's length is ignored.
 
 ## 3.6.0
 

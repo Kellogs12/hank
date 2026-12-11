@@ -118,7 +118,7 @@ These come from the same research but don't fit in 17 weeks:
 | Item | Basis |
 |---|---|
 | ~~Debrid cloud row~~ (unreleased: *Your debrid cloud* Home row, Real-Debrid and TorBox) | R-Kodi, unverified |
-| Progress back from external players (IINA, VLC, MX, Infuse) (unreleased: desktop done, IINA on a Mac too; MX and Infuse on phones still to do) | R-Stremio26 |
+| Progress back from external players (IINA, VLC, MX, Infuse) (unreleased: desktop VLC, mpv and IINA; Android phone VLC, MX Player, Just Player and mpv; iPhone Infuse still to do) | R-Stremio26 |
 | ~~AirPlay on iPhone~~ (unreleased: AirPlay button in the player) | `Page.swift:55` |
 | ~~Chromecast from desktop~~ (unreleased: Cast button in the player, through the streaming server) | Android phone only today |
 | ~~Live TV guide~~ (unreleased: profile menu → Live TV) | R-Stremio26 |
