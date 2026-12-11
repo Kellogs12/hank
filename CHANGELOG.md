@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.7.0
 
 ### All apps
 - A new intro for Hank. It used to show the old dx.bi name. Now a red thread is drawn across the screen and plucked, and HANK rises out of it.
