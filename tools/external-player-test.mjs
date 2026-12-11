@@ -45,7 +45,7 @@ async function waitFor(what, fn, timeout = 60000, every = 500) {
 // dx.bi, in a profile of its own
 
 const profile = mkdtempSync(join(tmpdir(), "dxbi-ext-test-"));
-let app, appLog = "";
+let app, appLog = "", pageLog = "";
 
 function launch() {
   const source = target.endsWith(".js");
@@ -81,6 +81,8 @@ async function connect() {
   ws.onmessage = (m) => {
     const msg = JSON.parse(m.data);
     if (msg.id && pending.has(msg.id)) { pending.get(msg.id)(msg); pending.delete(msg.id); }
+    // the page's side of it (finding the stream, keeping progress), for the report when a check fails
+    else if (msg.method === "Runtime.consoleAPICalled") pageLog += msg.params.args.map((a) => a.value ?? a.description ?? "").join(" ") + "\n";
   };
   await send("Runtime.enable");
   await waitFor("Stremio", () => evaluate("document.readyState === 'complete' && !!document.querySelector('#app') && !!(window.core || window.__permanentCore?.getState)"));
@@ -327,6 +329,7 @@ if (failures.length) {
   exitCode = 1;
   console.log(`\n${failures.length} check(s) failed.`);
   console.log("--- app output (external player lines) ---\n" + appLog.split("\n").filter((l) => /External|Tracker/.test(l)).slice(-60).join("\n"));
+  console.log("--- page output (external player lines) ---\n" + pageLog.split("\n").filter((l) => /External|Tracker|external player/i.test(l)).slice(-60).join("\n"));
 } else {
   console.log("\nAll external player checks passed.");
 }
