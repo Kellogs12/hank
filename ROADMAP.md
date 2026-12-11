@@ -124,9 +124,9 @@ These come from the same research but don't fit in 17 weeks:
 | ~~Live TV guide~~ (unreleased: profile menu → Live TV) | R-Stremio26 |
 | Translations | No locale files today |
 | ~~X-Ray-style pause info~~ (unreleased: Settings → Player → Info when paused) | Prime Video X-Ray |
-| Shared lists | R-Plex |
+| ~~Shared lists~~ (unreleased: Share on a library folder, and Open a shared list) | R-Plex |
 | ~~Self-hostable sync~~ (unreleased: *your own server* setting) | R-Nuvio |
 | Splitting `dxbi.plugin.js` (18k lines) | Codebase |
 | ~~Letterboxd rows~~ (unreleased: *From your Letterboxd* Home row, desktop) | Stremboxd |
 | Low-end TV pass | #56 |
-| Guided setup | `tools/starter-addons-test.mjs` |
+| ~~Guided setup~~ (unreleased: first-run steps, again from Settings) | `tools/starter-addons-test.mjs` |

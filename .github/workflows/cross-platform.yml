@@ -106,6 +106,10 @@ jobs:
         run: node tools/external-choices-test.mjs
       - name: Signed out, Hank starts with its addons (no keys)
         run: node tools/starter-addons-test.mjs
+      - name: Guided setup on a new device (no key fields)
+        run: node tools/guided-setup-test.mjs
+      - name: Shared lists carry only IMDb ids and a plain name
+        run: node tools/shared-lists-test.mjs
       - name: Times follow the device's clock
         run: node tools/device-clock-test.mjs
       - name: Anime links
