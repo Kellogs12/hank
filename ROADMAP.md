@@ -130,3 +130,30 @@ These come from the same research but don't fit in 17 weeks:
 | ~~Letterboxd rows~~ (unreleased: *From your Letterboxd* Home row, desktop) | Stremboxd |
 | ~~Low-end TV pass~~ (unreleased: lighter Home passes, Lite mode from Android's memory) | #56 |
 | ~~Guided setup~~ (unreleased: first-run steps, again from Settings) | `tools/starter-addons-test.mjs` |
+
+## Next: feature ideas (after 3.7)
+
+The Backlog above is done. These are new ideas, roughly in the order they'd pay off. Effort: S (days), M (a week or two), L (more).
+
+| # | Feature | What it does | Effort | Notes |
+|---|---|---|---|---|
+| 1 | Fast start | Pick, and warn about, streams the connection can't keep up with: measure the first seconds of a play, then prefer a cached 1080p over a slow 4K next time, and say "this stream is slower than your connection" instead of a silent spinner | M | From the 3.7 buffering check: a 4K remux needs 25–60 Mbit/s held from the debrid server |
+| 2 | Quality preference per device | "Prefer 1080p on this TV / phone", applied to stream sorting, with a separate cap on mobile data | S | Builds on the stream badges |
+| 3 | Up next on every platform | One "next episode" card with a countdown in the desktop, TV and phone players alike, with skip-credits from TheIntroDB | S | Desktop has parts of it |
+| 4 | Home screen widgets | Android and iPhone widgets for Continue Watching and new episodes | M | Uses the phone apps' native rows |
+| 5 | Apple TV app | A tvOS build of the iPhone app (mpv through MPVKit, focus engine for the remote) | L | Most asked-for missing platform |
+| 6 | Year in review | A yearly "what you watched" page per viewer, from local progress; nothing leaves the device | S | |
+| 7 | Smarter search | Search people, collections and "films like X" across addons, with recent searches per viewer | M | |
+| 8 | Per-viewer subtitle style and language | Each viewer keeps their own subtitle size, colour and languages | S | |
+| 9 | Watch party chat and reactions | Text and emoji alongside the existing party sync | M | Needs a relay; keep it ephemeral |
+| 10 | Offline downloads on iPhone and TV | Bring Downloads (desktop, Android phone today) to iPhone and Android TV | L | Storage limits on TVs |
+| 11 | Voice search on TV | The remote's mic button searches, through Android's speech input | S | |
+| 12 | In-app About and legal | An About page in every app with the version, licence, [terms](TERMS.md) and [privacy](PRIVACY.md) | S | Today they're only in the repository |
+| 13 | Signed auto-update for desktop | Updates downloaded and checked against the release's signature, then installed on restart | M | Follows the 3.7 security pass |
+| 14 | Self-hosted relays | Run the anime and report relays yourself, as sync already allows | S | |
+
+### Security follow-ups
+
+- Turn on GitHub's private vulnerability reporting, so [SECURITY.md](SECURITY.md)'s link works.
+- Move the desktop app towards `contextIsolation` with a small preload API, and `webSecurity` on, so a page script can't reach Node at all.
+- Have a lawyer review TERMS.md, PRIVACY.md and COPYRIGHT.md before any wider launch.
