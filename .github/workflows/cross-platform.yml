@@ -237,11 +237,11 @@ jobs:
           # pinned files, checked before they run (the same sha256s as app/src/constants/index.ts)
           curl -fsSL -o ffmpeg.zip "https://ffmpeg.martin-riedl.de/download/macos/arm64/1766430132_8.0.1/ffmpeg.zip"
           curl -fsSL -o ffprobe.zip "https://ffmpeg.martin-riedl.de/download/macos/arm64/1766430132_8.0.1/ffprobe.zip"
-          curl -fsSL -o server.js https://dl.strem.io/server/v4.20.17/desktop/server.js
+          curl -fsSL -o server.js https://dl.strem.io/server/v4.21.1/desktop/server.js
           shasum -a 256 -c - <<'SUMS'
           c56f4e2b2ce26a61becf890d8da3415347a1d7d4418cb514915f21612358b790  ffmpeg.zip
           ad74fb26500f9a67864611856a655636d910b47a21c9ee2f2f7bc7cbaa45bbb2  ffprobe.zip
-          567a397bb11b788571bf1750fd05dd78927f97bec0c9ddeaa6d9cc1eccee3922  server.js
+          405eb494d6708406a30e716c3cfb5abae7a5e9c7a8b79446d64c3f821385930f  server.js
           SUMS
           for b in ffmpeg ffprobe; do unzip -o -q $b.zip && chmod +x $b; done
           HOME=$PWD/home APP_PATH=$PWD/home FFMPEG_BIN=$PWD/ffmpeg FFPROBE_BIN=$PWD/ffprobe nohup node server.js > server.log 2>&1 &

@@ -138,9 +138,9 @@ export const URLS = {
 
 // server.js (Stremio's streaming server), pinned: it runs with full access to the computer, so only
 // this exact file runs (its sha256). A newer version is a code change here, both lines together.
-export const SERVER_JS_VERSION = "v4.20.17";
+export const SERVER_JS_VERSION = "v4.21.1";
 export const SERVER_JS_URL = `https://dl.strem.io/server/${SERVER_JS_VERSION}/desktop/server.js`;
-export const SERVER_JS_SHA256 = "567a397bb11b788571bf1750fd05dd78927f97bec0c9ddeaa6d9cc1eccee3922";
+export const SERVER_JS_SHA256 = "405eb494d6708406a30e716c3cfb5abae7a5e9c7a8b79446d64c3f821385930f";
 
 // FFmpeg Download URLs: fixed builds (BtbN's month-end builds are kept; "latest" changes daily)
 const BTBN = "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/ffmpeg-N-129410-g7deb6639f9";
