@@ -20829,6 +20829,9 @@
   let phoneStreams = null;
   const api = {
     settings,
+    // Hank's translations, for dx.bi TV's own screens (dxbi-tv.js) and the phone apps
+    t,
+    language: () => (uiLang >= 0 ? UI_LANGS[uiLang] : "en"),
     // (dx.bi TV and the phone apps write what their own player did here, so it's in Report a problem)
     note: (text) => log(text),
     // dx.bi TV: Android says it's running short of memory. Lite mode for the rest of this run (unless
