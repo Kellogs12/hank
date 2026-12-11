@@ -37,10 +37,10 @@ class PhonePlayer(private val host: PlayerHost, private val stream: JSONObject) 
     private val offlineId = stream.optString("offline").ifEmpty { null }
 
     // Carrying on in another app (VLC, mpv…) from where this one is: where it got to is where this
-    // video's progress stands
+    // video's progress stands (MX and Just Player give no position when they played to the end)
     private val elsewhere = activity.registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val r = ExternalPlayer.result(result.data)
-        if (r.positionMs > 0) host.finishWith(ended = r.ended, positionMs = r.positionMs, durationMs = r.durationMs) else host.finishWith()
+        if (r.positionMs > 0 || r.ended) host.finishWith(ended = r.ended, positionMs = r.positionMs, durationMs = r.durationMs) else host.finishWith()
     }
 
     override fun dataSource(online: DataSource.Factory): DataSource.Factory =
