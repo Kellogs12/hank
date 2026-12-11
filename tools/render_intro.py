@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Render the dx.bi intro as a PNG sequence + WAV.
+"""Render the Hank intro as a PNG sequence.
+
+A hank is a coil of thread. One red thread is drawn across the dark, pulled taut and plucked;
+the name rises out of it, holds, sinks back, and the thread draws itself in.
 
 usage: render_intro.py OUT_DIR [--frames 0,60,120] [--w 1920 --h 1080 --fps 60]
 """
 import argparse
 import math
 import os
-import wave
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
@@ -20,7 +22,7 @@ ap.add_argument("--frames", default="")
 ap.add_argument("--w", type=int, default=1920)
 ap.add_argument("--h", type=int, default=1080)
 ap.add_argument("--fps", type=int, default=60)
-ap.add_argument("--sub", type=int, default=5, help="motion-blur subframes")
+ap.add_argument("--sub", type=int, default=4, help="motion-blur subframes")
 args = ap.parse_args()
 
 W, H, FPS = args.w, args.h, args.fps
@@ -28,278 +30,182 @@ DURATION = 4.2
 N = int(DURATION * FPS)
 os.makedirs(args.out, exist_ok=True)
 
+# Red, so the app's accent setting can hue-rotate it to the viewer's colour
 ACCENT = np.array([229, 9, 20], np.float32) / 255.0
-TEXT = "DX.BI"
+TEXT = "HANK"
 
-# Timeline (seconds)
-T_LETTERS = 0.22      # first letter starts
-T_LETTER_STEP = 0.075
-T_LETTER_DUR = 0.55
-T_HIT1 = 1.02         # "ta"
-T_HIT2 = 1.42         # "dum"
-T_DIVE = 1.62         # camera starts diving into the logo
-T_DIVE_END = 3.45
-T_END = 4.0          # fully black
-
-
-def smooth(x):
-    x = min(max(x, 0.0), 1.0)
-    return x * x * (3 - 2 * x)
+# Timeline (seconds). intro_audio.py uses the same numbers.
+T_DRAW, T_TAUT = 0.25, 1.05     # the thread crosses the screen and pulls tight
+T_PLUCK = 1.05                  # it's plucked: a small vibration that settles
+T_RISE, T_RISE_STEP, T_RISE_DUR = 1.12, 0.055, 0.62
+T_SHEEN, T_SHEEN_END = 1.95, 2.75
+T_SINK, T_SINK_STEP, T_SINK_DUR = 3.02, 0.04, 0.38
+T_GATHER, T_GATHER_END = 3.38, 3.85
+T_END = 3.95
 
 
-def ease_out(x):
-    x = min(max(x, 0.0), 1.0)
-    return 1 - (1 - x) ** 3
+def clamp(x):
+    return min(max(x, 0.0), 1.0)
 
 
-# ---------------------------------------------------------------- logo masks
-# Render each letter as its own high-res alpha mask (white on black) so letters can animate.
-LOGO_PX = int(H * 0.30)                 # cap height on screen at scale 1
-SS = 3                                  # supersampling for the masters
-font = ImageFont.truetype(FONT, LOGO_PX * SS)
-spacing = int(LOGO_PX * SS * 0.02)
-glyphs = []
-x = 0
+def ease_out_expo(x):
+    x = clamp(x)
+    return 1.0 if x >= 1 else 1 - 2 ** (-10 * x)
+
+
+def ease_out_quint(x):
+    return 1 - (1 - clamp(x)) ** 5
+
+
+def ease_in_cubic(x):
+    return clamp(x) ** 3
+
+
+def ease_in_out(x):
+    x = clamp(x)
+    return 4 * x ** 3 if x < 0.5 else 1 - (-2 * x + 2) ** 3 / 2
+
+
+# ---------------------------------------------------------------- the wordmark
+SS = 2                                  # everything is drawn at 2x and scaled down
+CAP = int(H * 0.21)                     # cap height on screen
+font = ImageFont.truetype(FONT, int(CAP * SS / 0.7))   # Bebas Neue's caps are ~70% of its size
+TRACK = CAP * SS * 0.05
+
+letters = []                            # (mask, x offset) at 2x
+x = 0.0
 for ch in TEXT:
-    bbox = font.getbbox(ch)
-    gw = bbox[2] - bbox[0]
-    glyphs.append((ch, x - bbox[0], gw))
-    x += gw + spacing
-total_w = x - spacing
-asc, desc = font.getmetrics()
-master_h = asc + desc
-letter_masks = []
-for ch, ox, gw in glyphs:
-    m = Image.new("L", (total_w, master_h), 0)
-    ImageDraw.Draw(m).text((ox, 0), ch, font=font, fill=255)
-    letter_masks.append(m)
-full_mask = Image.new("L", (total_w, master_h), 0)
-for m in letter_masks:
-    full_mask = Image.fromarray(np.maximum(np.asarray(full_mask), np.asarray(m)))
-bb = full_mask.getbbox()
-letter_masks = [m.crop(bb) for m in letter_masks]
-full_mask = full_mask.crop(bb)
-MW, MH = full_mask.size  # master size (supersampled)
-base_scale = 1.0 / SS     # master px -> screen px at zoom 1
-CX, CY = W / 2, H / 2
+    l, t, r, b = font.getbbox(ch)
+    m = Image.new("L", (r - l + 8, b - t + 8), 0)
+    ImageDraw.Draw(m).text((4 - l, 4 - t), ch, font=font, fill=255)
+    letters.append((m, x))
+    x += (r - l) + TRACK
+WORD_W = x - TRACK
+WORD_H = max(m.size[1] for m, _ in letters)
+
+CX, CY = W * SS / 2, H * SS / 2
+BASE = CY + WORD_H / 2                  # the thread lies just under the letters' feet
+GAP = CAP * SS * 0.07
+LINE_Y = BASE + GAP
+HALF = WORD_W / 2 + CAP * SS * 0.38     # the taut thread runs a little past the name
+LINE_W = max(2.0, H * SS / 540)         # a hairline: 2 px at 1080p
 
 
-CAM_END = 1.0  # camera reaches the logo plane (depth 1) when the dive ends
+def push(t):
+    # A slow push-in while the name holds
+    return 1.0 + 0.03 * ease_in_out((t - T_RISE) / (T_SINK + 0.3 - T_RISE))
 
 
-def cam_at(t):
-    """Camera travel towards the logo plane (0 → 1), accelerating like a dolly push."""
-    if t <= T_DIVE:
+def thread_points(t):
+    """The thread as a polyline at 2x, and how bright it is."""
+    if t < T_DRAW or t > T_END:
+        return None, 0.0
+    s = push(t)
+    left_end, right_end = CX - HALF * s, CX + HALF * s
+    # Drawing: the tip runs ahead, the tail follows it in from off-screen
+    tip = -0.08 * W * SS + (right_end + 0.08 * W * SS) * ease_out_expo((t - T_DRAW) / (T_TAUT - T_DRAW))
+    tail = -0.08 * W * SS + (left_end + 0.08 * W * SS) * ease_in_out((t - T_DRAW - 0.1) / (T_TAUT + 0.12 - T_DRAW - 0.1))
+    # Gathering: both ends draw in to the centre
+    g = ease_in_out((t - T_GATHER) / (T_GATHER_END - T_GATHER))
+    tip = tip + (CX - tip) * g
+    tail = tail + (CX - tail) * g
+    if tip - tail < 1:
+        return None, 0.0
+    xs = np.linspace(tail, tip, 160)
+    u = (xs - tail) / (tip - tail)
+    # Slack while it's drawn, gone once it's taut
+    slack = H * SS * 0.05 * (1 - ease_out_quint((t - T_DRAW - 0.15) / (T_TAUT - T_DRAW - 0.1)))
+    ys = LINE_Y + slack * np.sin(np.pi * u) * np.sin(np.pi * u * 0.5 + 0.4)
+    # The pluck: one string mode, damped
+    if t >= T_PLUCK:
+        d = t - T_PLUCK
+        ys = ys + H * SS * 0.012 * math.exp(-d * 7.5) * math.sin(2 * math.pi * 11 * d) * np.sin(np.pi * u)
+    bright = 1.0 - 0.85 * clamp((t - T_GATHER_END + 0.1) / (T_END - T_GATHER_END + 0.1))
+    return list(zip(xs.tolist(), ys.tolist())), bright
+
+
+def layers(t):
+    """Letters and thread as separate float masks, at 2x."""
+    word = Image.new("L", (W * SS, H * SS), 0)
+    s = push(t)
+    for i, (m, off) in enumerate(letters):
+        rise = ease_out_quint((t - T_RISE - i * T_RISE_STEP) / T_RISE_DUR)
+        sink = ease_in_cubic((t - T_SINK - (len(letters) - 1 - i) * T_SINK_STEP) / T_SINK_DUR)
+        up = rise * (1 - sink)
+        if up <= 0:
+            continue
+        mw, mh = int(m.size[0] * s), int(m.size[1] * s)
+        ms = m.resize((mw, mh), Image.LANCZOS)
+        x0 = CX + (off - WORD_W / 2) * s
+        y0 = LINE_Y - GAP - mh + (1 - up) * (mh + GAP * 1.5)
+        word.paste(ms, (int(round(x0)), int(round(y0))), ms)
+    w = np.asarray(word, np.float32) / 255.0
+    # The thread is a horizon: nothing of the name shows below it
+    w[int(LINE_Y - LINE_W):, :] = 0
+
+    line = Image.new("L", (W * SS, H * SS), 0)
+    pts, bright = thread_points(t)
+    if pts:
+        ImageDraw.Draw(line).line(pts, fill=255, width=int(round(LINE_W)), joint="curve")
+    ln = np.asarray(line, np.float32) / 255.0 * bright
+    return w, ln, pts
+
+
+def sheen(t, shape):
+    """One soft diagonal highlight across the name while it holds."""
+    p = (t - T_SHEEN) / (T_SHEEN_END - T_SHEEN)
+    if p <= 0 or p >= 1:
         return 0.0
-    u = min((t - T_DIVE) / (T_DIVE_END - T_DIVE), 1.0)
-    return 0.985 * (u ** 2.4)
+    hh, ww = shape
+    yy, xx = np.mgrid[0:hh, 0:ww].astype(np.float32)
+    pos = (CX - WORD_W * 0.7) + ease_in_out(p) * WORD_W * 1.4
+    d = (xx + (yy - CY) * 0.35) - pos
+    return np.exp(-(d / (CAP * SS * 0.9)) ** 2) * 0.28 * math.sin(math.pi * p)
 
 
-def zoom_at(t):
-    """Screen scale of the logo plane: gentle push during the hold, then perspective dive."""
-    push = 1.0 + 0.055 * smooth((t - 0.9) / (T_DIVE - 0.9))
-    return push / max(1.0 - cam_at(t), 0.015)
-
-
-def logo_layer(t):
-    """Return float32 HxW coverage of the logo at time t (letters animate in)."""
-    z = zoom_at(t)
-    s = base_scale * z
-    # visible window of the master
-    vw, vh = W / s, H / s
-    x0 = MW / 2 - vw / 2
-    y0 = MH / 2 - vh / 2
-    out = np.zeros((H, W), np.float32)
-    for i, m in enumerate(letter_masks):
-        start = T_LETTERS + i * T_LETTER_STEP
-        p = (t - start) / T_LETTER_DUR
-        if p <= 0:
-            continue
-        e = ease_out(p)
-        alpha = smooth(p * 1.6)
-        # letters rise into place and settle from a vertical stretch
-        dy = (1 - e) * 0.22 * MH
-        sy = 1 + (1 - e) * 0.35
-        crop_box = (x0, y0 - dy, x0 + vw, y0 - dy + vh)
-        # emulate vertical stretch by sampling a shorter source window around the letter centre
-        if sy != 1:
-            cyc = y0 - dy + vh / 2
-            hh = vh / sy
-            crop_box = (x0, cyc - hh / 2, x0 + vw, cyc + hh / 2)
-        img = m.transform((W, H), Image.EXTENT, crop_box, resample=Image.BILINEAR)
-        a = np.asarray(img, np.float32) / 255.0
-        if p < 1:
-            blur = (1 - e) * 10
-            if blur > 0.4:
-                a = np.asarray(img.filter(ImageFilter.GaussianBlur(blur)), np.float32) / 255.0
-        out = np.maximum(out, a * alpha)
-    return out
-
-
-# ---------------------------------------------------------------- ribbons
-# A tunnel of vertical light ribbons. Each ribbon lives at a depth Z (logo plane = 1, further = larger).
-# The camera flies forward, so ribbons sweep outward, widen and rush past — continuous, with dark gaps.
-rng = np.random.default_rng(11)
-col_cov = np.asarray(full_mask, np.float32).sum(axis=0)
-col_cov /= col_cov.sum()
-palette = np.array([
-    [229, 9, 20], [229, 9, 20], [229, 9, 20], [190, 4, 16], [255, 32, 52], [140, 0, 18],
-    [255, 64, 96], [205, 16, 110], [110, 8, 54], [255, 110, 50], [255, 200, 110], [70, 110, 255],
-], np.float32) / 255.0
-pal_p = np.array([6, 6, 6, 4, 3, 3, 2, 2, 1.5, 1, 0.6, 0.5])
-pal_p /= pal_p.sum()
-
-NR_LOGO = 70   # born on the letter strokes
-NR_DEEP = 160  # further down the tunnel
-NR = NR_LOGO + NR_DEEP
-push_end = 1.055
-s_logo = base_scale * push_end
-seed_x = (rng.choice(MW, size=NR_LOGO, p=col_cov) - MW / 2) * s_logo
-deep_x = rng.normal(0, W * 0.16, NR_DEEP)
-R_X = np.concatenate([seed_x, deep_x]).astype(np.float32)          # lateral position (px at depth 1)
-R_Z = np.concatenate([np.ones(NR_LOGO), rng.uniform(1.05, 3.2, NR_DEEP)]).astype(np.float32)
-R_w = rng.uniform(1.0, 6.5, NR).astype(np.float32)                 # width (px at depth 1)
-R_w[rng.random(NR) < 0.2] *= 0.3
-R_col = palette[rng.choice(len(palette), size=NR, p=pal_p)]
-R_gain = rng.uniform(0.35, 0.8, NR).astype(np.float32)
-R_gain[NR_LOGO:] *= 0.85
-R_halfh = (LOGO_PX * 0.5 * push_end) * rng.uniform(0.85, 1.15, NR)  # ribbon half-height at depth 1
-
-xs = np.arange(W, dtype=np.float32)
-ys = np.arange(H, dtype=np.float32)
-
-
-def ribbons(t):
-    """Additive RGB of the light ribbons."""
-    if t < T_DIVE:
-        return None
-    cam = cam_at(t)
-    u = (t - T_DIVE) / (T_DIVE_END - T_DIVE)
-    reveal = smooth(u / 0.16)
-    tail = 1 - smooth((u - 0.8) / 0.2)
-    img = np.zeros((H, W, 3), np.float32)
-    for i in range(NR):
-        d = R_Z[i] - cam * (1.0 + 2.6 * u)  # deep ribbons approach faster as we accelerate
-        if d <= 0.02:
-            continue
-        x = CX + R_X[i] / d
-        w = max(R_w[i] / d, 0.7)
-        if x + 4 * w < 0 or x - 4 * w > W:
-            continue
-        fog = np.clip((3.4 - d) / 2.2, 0, 1)
-        near = np.clip((d - 0.02) / 0.22, 0, 1)
-        amp = R_gain[i] * fog * near * reveal * tail
-        if amp < 0.004:
-            continue
-        lo, hi = int(max(0, x - 5 * w)), int(min(W, x + 5 * w + 1))
-        dx = (xs[lo:hi] - x) / w
-        prof = 0.55 * np.exp(-0.5 * dx * dx) + 0.9 * np.exp(-0.5 * (dx * 2.8) ** 2)
-        hh = R_halfh[i] / d
-        # straight bands with softly feathered ends
-        e = np.clip((hh - np.abs(ys - CY)) / max(hh * 0.22, 1.0), 0, 1)
-        vy = e * e * (3 - 2 * e)
-        img[:, lo:hi, :] += (vy[:, None] * prof[None, :])[:, :, None] * (R_col[i] * amp)[None, None, :]
-    return img
-
-
-# ---------------------------------------------------------------- compositing
-def bloom(rgb, radius, strength):
-    small = Image.fromarray(np.clip(rgb * 255, 0, 255).astype(np.uint8)).resize((W // 4, H // 4), Image.BILINEAR)
-    small = small.filter(ImageFilter.GaussianBlur(radius / 4))
-    big = np.asarray(small.resize((W, H), Image.BILINEAR), np.float32) / 255.0
-    return rgb + big * strength
+def blur(a, r):
+    return np.asarray(Image.fromarray(np.uint8(np.clip(a, 0, 1) * 255)).filter(ImageFilter.GaussianBlur(r)), np.float32) / 255.0
 
 
 def frame_at(t):
-    rgb = np.zeros((H, W, 3), np.float32)
-    hit = math.exp(-((t - T_HIT1) / 0.12) ** 2) * 0.5 + math.exp(-((t - T_HIT2) / 0.18) ** 2)
-    u = max(0.0, (t - T_DIVE) / (T_DIVE_END - T_DIVE))
-    if t < T_DIVE_END:
-        logo_alpha = 1 - smooth((u - 0.15) / 0.45)
-        if logo_alpha > 0:
-            a = logo_layer(t)
-            rgb += a[:, :, None] * ACCENT[None, None, :] * logo_alpha * (1.0 + 0.3 * hit)
-    r = ribbons(t)
-    if r is not None:
-        rgb += r
-    # the light floods the screen as we pass through, then fades to black
-    wash = smooth((t - (T_DIVE_END - 0.35)) / 0.3) * (1 - smooth((t - T_DIVE_END) / (T_END - T_DIVE_END)))
-    if wash > 0:
-        yy, xx = np.ogrid[:H, :W]
-        rad = np.sqrt(((xx - CX) / (W * 0.6)) ** 2 + ((yy - CY) / (H * 0.6)) ** 2)
-        rgb += (np.clip(1 - rad, 0, 1) ** 1.6)[:, :, None] * ACCENT[None, None, :] * (0.55 * wash)
-    out_fade = 1 - smooth((t - (T_END - 0.45)) / 0.45)
-    rgb *= out_fade
-    glow = 0.45 + 0.55 * hit + 0.15 * smooth(u / 0.3) * (1 - smooth((u - 0.7) / 0.3))
-    rgb = bloom(rgb, 40, glow)
-    rgb = bloom(rgb, 8, 0.25)
-    # tone map on luminance so bright overlaps roll off without washing out to white/pink
-    lum = rgb.max(axis=2, keepdims=True)
-    mapped = 1 - np.exp(-lum * 1.25)
-    rgb = rgb * (mapped / np.maximum(lum, 1e-5))
-    return rgb
+    # Motion blur from subframes inside the shutter (180°)
+    acc_w = acc_l = None
+    sub = args.sub
+    for k in range(sub):
+        w, ln, _ = layers(t + (k / sub - 0.5) * 0.5 / FPS)
+        acc_w = w if acc_w is None else acc_w + w
+        acc_l = ln if acc_l is None else acc_l + ln
+    w, ln = acc_w / sub, acc_l / sub
+    # Down to the output size
+    w = np.asarray(Image.fromarray(np.uint8(w * 255)).resize((W, H), Image.LANCZOS), np.float32) / 255.0
+    ln = np.asarray(Image.fromarray(np.uint8(np.clip(ln, 0, 1) * 255)).resize((W, H), Image.LANCZOS), np.float32) / 255.0
+
+    sh = sheen(t, (H * SS, W * SS))
+    if not isinstance(sh, float):
+        sh = np.asarray(Image.fromarray(np.uint8(sh * 255)).resize((W, H), Image.LANCZOS), np.float32) / 255.0
+
+    # The thread is hotter than the letters: its core runs toward white
+    rgb = w[..., None] * ACCENT
+    rgb = rgb + (w * sh)[..., None] * (1 - ACCENT) * 0.9
+    rgb = rgb + ln[..., None] * (ACCENT * 0.6 + 0.4)
+    # Bloom: a tight glow and a wide, faint one
+    glow_src = w * 0.55 + ln * 1.8
+    rgb = rgb + (blur(glow_src, H / 140) * 0.55)[..., None] * ACCENT
+    rgb = rgb + (blur(glow_src, H / 28) * 0.35)[..., None] * ACCENT
+    rgb = np.clip(rgb, 0, 1) ** (1 / 1.05)
+    return Image.fromarray(np.uint8(rgb * 255 + 0.5))
 
 
 def render(i):
-    t0 = i / FPS
-    acc = np.zeros((H, W, 3), np.float32)
-    # temporal supersampling = motion blur (only needed while things move fast)
-    sub = args.sub if t0 > T_DIVE - 0.1 else 2
-    for k in range(sub):
-        acc += frame_at(t0 + (k / sub) / FPS)
-    acc /= sub
-    # tiny dither to avoid banding in the gradients
-    acc += (np.random.default_rng(i).random((H, W, 1), np.float32) - 0.5) / 255.0
-    img = Image.fromarray(np.clip(acc * 255 + 0.5, 0, 255).astype(np.uint8))
-    img.save(os.path.join(args.out, f"f{i:04d}.png"), compress_level=1)
-
-
-# ---------------------------------------------------------------- audio
-def write_audio(path, sr=48000):
-    n = int(DURATION * sr)
-    t = np.arange(n) / sr
-    out = np.zeros(n, np.float32)
-
-    def hit(at, f0, f1, decay, level, noise=0.0):
-        mask = t >= at
-        tt = t[mask] - at
-        f = f1 + (f0 - f1) * np.exp(-tt * 18)
-        phase = 2 * np.pi * np.cumsum(f) / sr
-        env = (1 - np.exp(-tt * 400)) * np.exp(-tt / decay)
-        sig = (np.sin(phase) + 0.35 * np.sin(2 * phase) + 0.12 * np.sin(3 * phase)) * env
-        if noise:
-            sig += np.random.default_rng(3).standard_normal(mask.sum()).astype(np.float32) * np.exp(-tt * 60) * noise
-        out[mask] += sig.astype(np.float32) * level
-
-    hit(T_HIT1, 150, 62, 0.22, 0.7, noise=0.25)
-    hit(T_HIT2, 120, 49, 1.1, 1.0, noise=0.3)
-    hit(T_HIT2, 240, 98, 0.6, 0.25)
-    # soft swell under the dive
-    sw = np.clip((t - T_DIVE) / 0.6, 0, 1) * np.clip((T_END - t) / 0.8, 0, 1)
-    swell = np.random.default_rng(5).standard_normal(n).astype(np.float32)
-    # crude low-pass by moving average
-    k = 220
-    swell = np.convolve(swell, np.ones(k) / k, mode="same") * 6
-    out += swell * sw * 0.18
-    # simple room reverb
-    ir_len = int(sr * 0.9)
-    ir = np.random.default_rng(9).standard_normal(ir_len).astype(np.float32) * np.exp(-np.arange(ir_len) / (sr * 0.25))
-    wet = np.convolve(out, ir, mode="full")[:n] * 0.015
-    out = out + wet
-    out /= max(1e-6, np.abs(out).max()) / 0.85
-    pcm = (out * 32767).astype(np.int16)
-    with wave.open(path, "wb") as w:
-        w.setnchannels(1)
-        w.setsampwidth(2)
-        w.setframerate(sr)
-        w.writeframes(pcm.tobytes())
+    path = os.path.join(args.out, f"f{i:04d}.png")
+    frame_at(i / FPS).save(path)
+    return path
 
 
 if __name__ == "__main__":
-    frames = [int(x) for x in args.frames.split(",") if x] or list(range(N))
-    if not args.frames:
-        write_audio(os.path.join(args.out, "audio.wav"))
+    frames = [int(f) for f in args.frames.split(",") if f] or list(range(N))
     from concurrent.futures import ProcessPoolExecutor
-    with ProcessPoolExecutor(max_workers=max(1, (os.cpu_count() or 4) - 2)) as ex:
-        list(ex.map(render, frames))
-    print("rendered", len(frames), "frames")
+    with ProcessPoolExecutor() as ex:
+        for _ in ex.map(render, frames, chunksize=4):
+            pass
+    print(f"{len(frames)} frames in {args.out}")
