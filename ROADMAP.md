@@ -117,7 +117,7 @@ These come from the same research but don't fit in 17 weeks:
 
 | Item | Basis |
 |---|---|
-| Debrid cloud row | R-Kodi, unverified |
+| ~~Debrid cloud row~~ (unreleased: *Your debrid cloud* Home row, Real-Debrid and TorBox) | R-Kodi, unverified |
 | Progress back from external players (IINA, VLC, MX, Infuse) | R-Stremio26 |
 | ~~AirPlay on iPhone~~ (unreleased: AirPlay button in the player) | `Page.swift:55` |
 | Chromecast from desktop | Android phone only today |
@@ -127,6 +127,6 @@ These come from the same research but don't fit in 17 weeks:
 | Shared lists | R-Plex |
 | ~~Self-hostable sync~~ (unreleased: *your own server* setting) | R-Nuvio |
 | Splitting `dxbi.plugin.js` (18k lines) | Codebase |
-| Letterboxd rows | Stremboxd |
+| ~~Letterboxd rows~~ (unreleased: *From your Letterboxd* Home row, desktop) | Stremboxd |
 | Low-end TV pass | #56 |
 | Guided setup | `tools/starter-addons-test.mjs` |

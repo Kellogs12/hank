@@ -87,6 +87,7 @@ jobs:
           node tools/stream-health-test.mjs
           node tools/debrid-accounts-test.mjs
           node tools/caching-progress-test.mjs
+          node tools/home-rows-test.mjs
           node tools/library-folders-test.mjs
           node tools/remind-me-test.mjs
           node tools/phone-debrid-test.mjs
