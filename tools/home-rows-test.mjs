@@ -10,8 +10,8 @@ const source = readFileSync(join(root, "dxbi.plugin.js"), "utf8");
 const start = source.indexOf("  const VIDEO_FILE =");
 const end = source.indexOf("  // Home rows of ours go after");
 assert.ok(start > 0 && end > start, "home rows parsers found");
-const { DEBRID_CLOUD, letterboxdFeed } = vm.runInNewContext(`${source.slice(start, end)}
-  ({ DEBRID_CLOUD, letterboxdFeed })`, { URLSearchParams });
+const { DEBRID_CLOUD, letterboxdFeed, httpsOnly, phoneHomeRows } = vm.runInNewContext(`${source.slice(start, end)}
+  ({ DEBRID_CLOUD, letterboxdFeed, httpsOnly, phoneHomeRows })`, { URLSearchParams });
 const plain = (x) => JSON.parse(JSON.stringify(x));
 
 // Real-Debrid: video downloads with an https link, and finished torrents; nothing else
@@ -29,6 +29,7 @@ const rd = plain(DEBRID_CLOUD.realdebrid.read([
 assert.deepEqual(rd.map((x) => x.name), ["Film.2023.1080p.mkv", "Show.S01.1080p"]);
 assert.equal(rd[0].url, "https://abc.download.real-debrid.com/d/X/Film.mkv");
 assert.equal(rd[1].torrent, "T1");
+assert.equal(rd[0].size, 0);
 assert.deepEqual(plain(DEBRID_CLOUD.realdebrid.read([null, { error: "bad_token" }])), []);
 console.log("PASS Real-Debrid files: videos with https links and finished torrents only");
 
@@ -76,3 +77,27 @@ assert.equal(letterboxdFeed.pick(metas, "Dune", "1984"), "tt1");
 assert.equal(letterboxdFeed.pick(metas, "Dune", "1999"), "");
 assert.equal(letterboxdFeed.pick([{ id: "bad", name: "Dune" }], "Dune", ""), "");
 console.log("PASS TMDB → IMDb from Wikidata, and Cinemeta's match by name and year");
+
+// Only an https link is played (debridCloudPlay hands it to the phone's own player)
+assert.equal(httpsOnly("https://x.download.real-debrid.com/d/C/c.mkv"), "https://x.download.real-debrid.com/d/C/c.mkv");
+for (const bad of ["http://x.example/a.mkv", "javascript:alert(1)", "file:///etc/hosts", "https://x.example/a b.mkv", 'https://x.example/"onload', "", null, undefined, { toString: () => "ftp://x" }]) {
+  assert.equal(httpsOnly(bad), "", String(bad));
+}
+console.log("PASS debrid links: https only");
+
+// api.phone.homeRows: the debrid row's files by opaque id (no link), then the Letterboxd row's titles
+const rows = plain(phoneHomeRows(
+  [{ site: "realdebrid", name: "Film.mkv", size: 2e9, url: "https://abc.download.real-debrid.com/d/X/Film.mkv" }, { site: "torbox", name: "E01.mkv", torrent: "7", file: "0" }, { site: "realdebrid", name: "Film.mkv", size: 2e9, url: "https://abc.download.real-debrid.com/d/Z/Film.mkv" }],
+  [{ _id: "tt0211915", type: "movie", name: "Amélie", poster: "https://a.ltrbxd.com/p.jpg" }, { _id: "tt1", type: "movie", name: "No poster", poster: "http://insecure/p.jpg" }],
+));
+assert.deepEqual(rows, [
+  { name: "Your debrid cloud", kind: "debrid", items: [{ id: "realdebrid:::Film.mkv", name: "Film.mkv", size: 2e9 }, { id: "torbox:7:0:", name: "E01.mkv", size: 0 }] },
+  { name: "From your Letterboxd", kind: "titles", items: [
+    { id: "tt0211915", type: "movie", name: "Amélie", poster: "https://a.ltrbxd.com/p.jpg" },
+    { id: "tt1", type: "movie", name: "No poster", poster: "https://images.metahub.space/poster/small/tt1/img" },
+  ] },
+]);
+assert.ok(!JSON.stringify(rows).includes("download.real-debrid"), "no link in the rows");
+assert.deepEqual(plain(phoneHomeRows([], null)), []);
+assert.deepEqual(plain(phoneHomeRows(null, [])), []);
+console.log("PASS phone Home rows: debrid files by id (once each), Letterboxd titles, empty rows left out");

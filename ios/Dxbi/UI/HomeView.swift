@@ -34,6 +34,19 @@ struct HomeView: View {
                         if kind == nil, !row.items.isEmpty { titleRow(row.name, row.items, see: .library) }
                     }
                     if kind == nil, let forYou = stremio.forYou { titleRow(forYou.name, forYou.items) }
+                    // Your debrid cloud and From your Letterboxd
+                    ForEach(Array(stremio.homeRows.enumerated()), id: \.offset) { _, row in
+                        if kind == nil, !row.files.isEmpty {
+                            Shelf(title: row.name) {
+                                ForEach(row.files) { file in
+                                    Button { stremio.play(cloud: file) } label: { CloudCard(file: file) }
+                                        .buttonStyle(.plain)
+                                }
+                            }
+                        } else if kind == nil, !row.titles.isEmpty {
+                            titleRow(row.name, row.titles)
+                        }
+                    }
                     if kind == nil, !stremio.airing.isEmpty {
                         Shelf(title: "New Episodes This Week") {
                             ForEach(stremio.airing) { item in
@@ -130,6 +143,29 @@ struct HomeView: View {
 }
 
 /** A titled row of cards that scrolls sideways, snapping to each */
+/** A video in Your debrid cloud: its name and size; pressing it plays it */
+private struct CloudCard: View {
+    var file: CloudFile
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            RoundedRectangle(cornerRadius: 12).fill(Dx.raised)
+                .frame(width: 220, height: 124)
+                .overlay {
+                    Image(systemName: "play.fill").font(.title2).foregroundStyle(.white)
+                        .frame(width: 44, height: 44).background(.black.opacity(0.55), in: Circle())
+                        .overlay(Circle().stroke(.white, lineWidth: 1.5))
+                }
+            Text(file.name).font(.footnote).lineLimit(2).frame(width: 220, alignment: .leading)
+            if file.size > 0 {
+                Text(ByteCountFormatter.string(fromByteCount: file.size, countStyle: .file)).font(.caption).foregroundStyle(Dx.muted)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Plays it")
+    }
+}
+
 struct Shelf<Content: View>: View {
     var title: String
     var see: Route?

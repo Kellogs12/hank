@@ -398,8 +398,8 @@
     { key: "fillerGuide", type: "toggle", label: "Anime filler guide", description: "Marks filler and mixed episodes in long anime (from animefillerlist.com) and dims filler in the episode list.", defaultValue: DEFAULTS.fillerGuide },
     { key: "skipFiller", type: "toggle", label: "Skip filler episodes", description: "Up next jumps over filler to the next canon episode, picking the same release.", defaultValue: DEFAULTS.skipFiller },
     { key: "newEpisodes", type: "toggle", label: "New episode badges", description: "Marks shows in your library that have an episode you haven't seen since it came out.", defaultValue: DEFAULTS.newEpisodes },
-    { key: "debridCloud", type: "toggle", label: "Your debrid cloud", description: "A row on Home with the videos already in your Real-Debrid or TorBox account (added in Debrid accounts). Press one to play it. Not on the phone apps' Home yet.", defaultValue: DEFAULTS.debridCloud },
-    { key: "letterboxdUser", type: "input", label: "From your Letterboxd", description: "A Letterboxd username: a Home row with the films from that profile's public feed. Desktop app only (Letterboxd doesn't let other sites read its feed).", defaultValue: DEFAULTS.letterboxdUser },
+    { key: "debridCloud", type: "toggle", label: "Your debrid cloud", description: "A row on Home with the videos already in your Real-Debrid or TorBox account (added in Debrid accounts). Press one to play it.", defaultValue: DEFAULTS.debridCloud },
+    { key: "letterboxdUser", type: "input", label: "From your Letterboxd", description: "A Letterboxd username: a Home row with the films from that profile's public feed. In the desktop and phone apps (Letterboxd doesn't let websites read its feed).", defaultValue: DEFAULTS.letterboxdUser },
     { key: "airingRow", type: "toggle", label: "Airing this week", description: "A row on Home with upcoming episodes of shows in your library, with countdowns.", defaultValue: DEFAULTS.airingRow },
     { key: "rememberPlayback", type: "toggle", label: "Remember volume, speed & fit", description: "Every stream starts at the volume, speed and Fit / Crop / Stretch you last used.", defaultValue: DEFAULTS.rememberPlayback },
     { key: "playerKeys", type: "toggle", label: "Extra keyboard shortcuts", description: "0–9 jump to 0–90% of the video, and ? shows every shortcut.", defaultValue: DEFAULTS.playerKeys },
@@ -15582,9 +15582,9 @@
       // (downloads already have a link to play; a finished torrent's is asked for when it's picked)
       read: ([downloads, torrents]) => [
         ...(Array.isArray(downloads) ? downloads : []).filter((d) => d && VIDEO_FILE.test(d.filename || "") && httpsOnly(d.download))
-          .map((d) => ({ name: String(d.filename), at: Date.parse(d.generated) || 0, url: d.download })),
+          .map((d) => ({ name: String(d.filename), at: Date.parse(d.generated) || 0, size: Number(d.filesize) || 0, url: d.download })),
         ...(Array.isArray(torrents) ? torrents : []).filter((t) => t && t.status === "downloaded" && t.id && Array.isArray(t.links) && t.links.length)
-          .map((t) => ({ name: String(t.filename || "Torrent"), at: Date.parse(t.added) || 0, torrent: String(t.id) })),
+          .map((t) => ({ name: String(t.filename || "Torrent"), at: Date.parse(t.added) || 0, size: Number(t.bytes) || 0, torrent: String(t.id) })),
       ],
       // A torrent's links are its chosen files in order: the biggest video's is unlocked to play
       async link(x, key, send) {
@@ -15603,7 +15603,7 @@
       urls: ["https://api.torbox.app/v1/api/torrents/mylist?bypass_cache=true"],
       read: ([j]) => ((j && Array.isArray(j.data)) ? j.data : []).filter((t) => t && (t.download_finished || t.download_present)).flatMap((t) =>
         (Array.isArray(t.files) ? t.files : []).filter((f) => f && VIDEO_FILE.test(f.name || "")).map((f) => ({
-          name: String(f.short_name || String(f.name).split("/").pop()), at: Date.parse(t.created_at) || 0, torrent: String(t.id), file: String(f.id),
+          name: String(f.short_name || String(f.name).split("/").pop()), at: Date.parse(t.created_at) || 0, size: Number(f.size) || 0, torrent: String(t.id), file: String(f.id),
         }))),
       // (TorBox takes the key in the address here, and only here: it goes to TorBox alone and is never logged)
       async link(x, key, send) {
@@ -15648,6 +15648,20 @@
     },
   };
 
+  // The two rows as the phone apps draw them (api.phone.homeRows). A file is named by an id that says
+  // nothing of its link, so the phone asks for one (debridCloudPlay) only when it's pressed
+  const cloudId = (x) => [x.site, x.torrent || "", x.file || "", x.torrent ? "" : x.name].join(":");
+  function phoneHomeRows(files, films) {
+    // (each id once: the phones' rows are keyed by it, and the same file can be in the account twice)
+    const once = (items) => [...new Map(items.map((x) => [x.id, x])).values()];
+    const rows = [];
+    if (files && files.length) rows.push({ name: "Your debrid cloud", kind: "debrid", items: once(files.map((x) => ({ id: cloudId(x), name: x.name, size: x.size || 0 }))) });
+    if (films && films.length) {
+      rows.push({ name: "From your Letterboxd", kind: "titles", items: once(films.map((i) => ({ id: i._id, type: i.type, name: i.name, poster: httpsOnly(i.poster) || `https://images.metahub.space/poster/small/${i._id}/img` }))) });
+    }
+    return rows;
+  }
+
   // Home rows of ours go after the ones before them, in this order
   function placeRow(content, el, after) {
     if (after ? after.nextElementSibling !== el : content.firstElementChild !== el) {
@@ -15672,6 +15686,22 @@
       const a = debridAccounts.all();
       return Object.keys(DEBRID_CLOUD).filter((id) => a[id] && a[id].key && !a[id].refused && debridAccounts.usable(id));
     },
+    // The sites to show for this viewer (none for kids), and what the list fetched for them is kept under
+    wanted() {
+      const sites = settings.debridCloud && !viewers.current().kids ? this.sites() : [];
+      return { sites, sig: `${viewers.current().id}|${sites.join(",")}` };
+    },
+    fresh(sig) {
+      return this.data && this.data.sig === sig && Date.now() - this.data.t < this.KEEP ? this.data : null;
+    },
+    // Fetches the list once, however many ask while it's on its way
+    need(sites, sig) {
+      if (this.loading !== sig) {
+        this.loading = sig;
+        this.pending = this.load(sites, sig).catch((err) => { this.loading = null; log("debrid cloud failed", err && err.message); });
+      }
+      return this.pending;
+    },
 
     async load(sites, sig) {
       const lists = await Promise.all(sites.map(async (site) => {
@@ -15686,25 +15716,27 @@
       scheduleSync();
     },
 
-    async play(x) {
+    // { url, title } to play one file: an https link only
+    async stream(x) {
       const url = httpsOnly(await DEBRID_CLOUD[x.site].link(x, debridAccounts.key(x.site), (u, i) => debridCache.send(u, i)));
       if (!url) throw new Error("no link");
-      const stream = { url, name: "Hank", title: `${DEBRID_ACCOUNTS[x.site].name} · ${x.name}`, behaviorHints: { filename: x.name } };
+      return { url, title: `${DEBRID_ACCOUNTS[x.site].name} · ${x.name}` };
+    },
+
+    async play(x) {
+      const { url, title } = await this.stream(x);
+      const stream = { url, name: "Hank", title, behaviorHints: { filename: x.name } };
       navigate(`#/player/${encodeURIComponent(await downloads.encode(stream))}`);
     },
 
     ensure() {
       const content = homeContent();
-      const sites = settings.debridCloud && !viewers.current().kids ? this.sites() : [];
+      const { sites, sig } = this.wanted();
       if (!sites.length) this.remove();
       if (!sites.length || !content || currentRoute() !== "board") return;
-      const sig = `${viewers.current().id}|${sites.join(",")}`;
-      const data = this.data && this.data.sig === sig && Date.now() - this.data.t < this.KEEP ? this.data : null;
+      const data = this.fresh(sig);
       if (!data) {
-        if (this.loading !== sig) {
-          this.loading = sig;
-          this.load(sites, sig).catch((err) => { this.loading = null; log("debrid cloud failed", err && err.message); });
-        }
+        this.need(sites, sig);
         if (!this.el) return;
       } else if (!data.list.length) return this.remove();
       if (data && (this.built !== sig || !this.el)) {
@@ -15754,13 +15786,35 @@
 
     // (Letterboxd usernames are letters, numbers and underscores)
     user: () => (/^[A-Za-z0-9_]{1,40}$/.test(settings.letterboxdUser.trim()) ? settings.letterboxdUser.trim().toLowerCase() : ""),
-    // Its feed sends no CORS headers: only the desktop apps, whose page skips that check, can read it
-    reachable: () => !!API || IN_APP,
+    // Its feed sends no CORS headers: the desktop apps' page skips that check, and the phone and TV apps
+    // fetch it themselves (their debridFetch allows this one address shape, as it does the debrid APIs)
+    bridge: () => (typeof window !== "undefined" && window.__dxbiTv && window.__dxbiTv.debridFetch) || null,
+    reachable() { return !!API || IN_APP || !!this.bridge(); },
+
+    async feed(user) {
+      const url = `https://letterboxd.com/${user}/rss/`;
+      const bridge = !API && !IN_APP && this.bridge();
+      if (bridge) {
+        const r = await window.__dxbiTv.debridFetch({ url, method: "GET", headers: {}, body: "" });
+        if (!r || r.status !== 200) throw new Error(`Letterboxd ${(r && r.status) || "didn't answer"}`);
+        return r.body;
+      }
+      const r = await fetch(url, { signal: AbortSignal.timeout(10000) });
+      if (!r.ok) throw new Error(`Letterboxd ${r.status}`);
+      return r.text();
+    },
+
+    // Fetches the feed once per name (a failed one waits for the next launch, as it always has)
+    need(user) {
+      if (this.loading !== user) {
+        this.loading = user;
+        this.pending = this.load(user, user).catch((err) => log("letterboxd failed", err && err.message));
+      }
+      return this.pending;
+    },
 
     async load(user, sig) {
-      const r = await fetch(`https://letterboxd.com/${user}/rss/`, { signal: AbortSignal.timeout(10000) });
-      if (!r.ok) throw new Error(`Letterboxd ${r.status}`);
-      const films = letterboxdFeed.parse(await r.text()).slice(0, this.MAX);
+      const films = letterboxdFeed.parse(await this.feed(user)).slice(0, this.MAX);
       // TMDB film id → IMDb id from Wikidata (P4947), all in one question, as Hank does for shows
       let ids = new Map();
       if (films.length) {
@@ -15796,10 +15850,7 @@
       if (off || !content || currentRoute() !== "board") return;
       const data = this.saved(user);
       if (!data) {
-        if (this.loading !== user) {
-          this.loading = user;
-          this.load(user, user).catch((err) => log("letterboxd failed", err && err.message));
-        }
+        this.need(user);
         return;
       }
       if (!data.list.length) return this.remove();
@@ -21031,6 +21082,36 @@
           name,
           items: list.map((i) => ({ id: i._id, type: i.type, name: i.name, poster: i.poster || (isImdb(i._id) ? `https://images.metahub.space/poster/small/${i._id}/img` : null) })),
         }));
+      },
+      // Your debrid cloud and From your Letterboxd, those that are on and have something: [{ name, kind,
+      // items }]. Waits a little for one still being fetched; the rest come on Home's next refresh
+      async homeRows() {
+        const kids = viewers.current().kids;
+        const user = !kids && letterboxd.reachable() ? letterboxd.user() : "";
+        const { sites, sig } = debridCloud.wanted();
+        const waits = [];
+        if (user && !letterboxd.saved(user)) waits.push(letterboxd.need(user));
+        if (sites.length && !debridCloud.fresh(sig)) waits.push(debridCloud.need(sites, sig));
+        if (waits.length) await Promise.race([Promise.all(waits), new Promise((r) => setTimeout(r, 15000))]);
+        const films = user && letterboxd.saved(user);
+        const files = sites.length && debridCloud.fresh(sig);
+        return phoneHomeRows(files && files.list, films && films.list);
+      },
+      // One of homeRows' debrid files, by its id: { url, title } to play in the app's own player, or { error }
+      async debridCloudPlay(id) {
+        const { sites, sig } = debridCloud.wanted();
+        if (!sites.length) return { error: "Your debrid cloud is off. Turn it on in Settings → Home." };
+        const find = () => ((debridCloud.fresh(sig) || {}).list || []).find((x) => cloudId(x) === String(id));
+        // (the list is only kept a while: fetch it again rather than say it's gone)
+        if (!find()) await debridCloud.need(sites, sig);
+        const x = find();
+        if (!x) return { error: "That file isn't in your debrid account any more." };
+        try {
+          return await debridCloud.stream(x);
+        } catch (err) {
+          log("debrid cloud play failed", err && err.message);
+          return { error: `${DEBRID_ACCOUNTS[x.site].name} didn't give a link to play. Try again in a moment.` };
+        }
       },
       // null while it's still being worked out (ask again shortly)
       forYou() {

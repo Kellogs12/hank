@@ -280,6 +280,24 @@ data class Account(val signedIn: Boolean, val email: String?, val avatar: String
 /** dx.bi's own Home rows (window.__dxbi.phone) */
 data class ListRow(val name: String, val items: List<Title>)
 
+/** A file in the viewer's debrid account (Your debrid cloud): played by [id], which phone.debridCloudPlay turns into a link */
+data class CloudFile(val id: String, val name: String, val size: Long)
+
+/** One of phone.homeRows: From your Letterboxd's titles, or Your debrid cloud's files ("debrid") */
+data class HomeRow(val name: String, val kind: String, val titles: List<Title>, val files: List<CloudFile>) {
+    companion object {
+        fun from(o: JSONObject): HomeRow {
+            val items = o.optJSONArray("items").objects()
+            val debrid = o.optString("kind") == "debrid"
+            return HomeRow(
+                o.optString("name"), o.optString("kind"),
+                if (debrid) emptyList() else items.map(Title::from),
+                if (debrid) items.map { CloudFile(it.optString("id"), it.optString("name"), it.optLong("size")) } else emptyList(),
+            )
+        }
+    }
+}
+
 data class Airing(
     val id: String, val name: String, val background: String?, val still: String?, val season: Int, val episode: Int,
     val title: String, val more: Int, val time: Long, val whenText: String, val countdown: String, val out: Boolean,
