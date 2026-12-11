@@ -49,6 +49,8 @@ import kotlin.concurrent.thread
  */
 @OptIn(UnstableApi::class)
 object Downloads {
+    /** A subtitle file is a few hundred KB at most: anything past this isn't one */
+    private const val MAX_SUBTITLE_BYTES = 5L * 1024 * 1024
 
     class Item(val id: String, val stream: JSONObject, val state: Int, val percent: Float, val bytes: Long, val total: Long, val stopped: Boolean, val watchedAt: Long) {
         val title: String get() = stream.optString("title")
@@ -266,10 +268,22 @@ object Downloads {
                 val ok = runCatching {
                     http.newCall(Request.Builder().url(s.optString("url")).build()).execute().use { r ->
                         if (!r.isSuccessful) return@use false
-                        file.outputStream().use { out -> r.body!!.byteStream().copyTo(out) }
-                        true
+                        // (capped: an addon's "subtitle" that's really gigabytes would fill the phone)
+                        file.outputStream().use { out ->
+                            val input = r.body!!.byteStream()
+                            val buf = ByteArray(16 * 1024)
+                            var total = 0L
+                            var n = input.read(buf)
+                            while (n >= 0 && total + n <= MAX_SUBTITLE_BYTES) {
+                                out.write(buf, 0, n)
+                                total += n
+                                n = input.read(buf)
+                            }
+                            n < 0
+                        }
                     }
                 }.getOrDefault(false)
+                if (!ok) file.delete()
                 // (addons' links often have no extension: the file's first line says what it is)
                 val named = if (!ok) file else runCatching {
                     val head = file.inputStream().use { input -> ByteArray(512).let { b -> String(b, 0, maxOf(0, input.read(b)), Charsets.UTF_8) } }.trimStart('\uFEFF', ' ', '\r', '\n')

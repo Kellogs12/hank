@@ -53,6 +53,7 @@ internal fun byteRange(header: String?, size: Long): Pair<Long, Long>? {
 object TorrentEngine {
     private const val TAG = "dxbi-torrent"
     private const val METADATA_TIMEOUT_S = 60
+    private val HASH = Regex("[0-9a-f]{40}")
     private const val READ_AHEAD_PIECES = 12
     private const val PIECE_WAIT_MS = 90_000L
     // (a download's reader gives up a little sooner than its HTTP client would, then asks again from
@@ -122,8 +123,9 @@ object TorrentEngine {
      * background: the address answers once they're in.
      */
     fun open(context: Context, infoHash: String, fileIdx: Int, trackers: List<String>, nameHint: String): String {
+        // (the addon's value goes into a magnet link: a torrent hash only, so it can't add peers or parameters)
+        val hash = infoHash.lowercase().takeIf { it.matches(HASH) } ?: return ""
         ensure(context)
-        val hash = infoHash.lowercase()
         val current = active
         if (current == null || current.hash != hash) {
             close()
@@ -228,7 +230,7 @@ object TorrentEngine {
      */
     fun resolveDownload(context: Context, uri: Uri, dir: File): Uri {
         ensure(context)
-        val hash = uri.authority?.lowercase()?.takeIf { it.matches(Regex("[0-9a-f]{40}")) } ?: throw IOException("Not a torrent")
+        val hash = uri.authority?.lowercase()?.takeIf { it.matches(HASH) } ?: throw IOException("Not a torrent")
         val address = Uri.parse("http://127.0.0.1:${server!!.listeningPort}/k/$hash")
         synchronized(keptLocks.getOrPut(hash) { Any() }) {
             kept[hash]?.let { k ->

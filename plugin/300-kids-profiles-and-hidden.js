@@ -259,9 +259,9 @@
       const route = currentRoute();
       const block = document.querySelector(".dxe-kids-block");
       const limit = this.kidsAge();
-      if (!limit) { if (block) block.remove(); return; }
+      if (!limit) { if (block) this.unblock(block); return; }
       if (route === "settings" || route === "addons") {
-        if (block) block.remove();
+        if (block) this.unblock(block);
         if (this.unlocked) return;
         navigate("/");
         if (await parentPin.check(t("Settings and Addons need the parental PIN."))) {
@@ -273,13 +273,13 @@
       // the PIN opened Settings and Addons only: anywhere else, kids rules apply and the next visit asks again
       this.unlocked = false;
       const title = this.titleOnScreen();
-      if (!title) { if (block) block.remove(); return; }
+      if (!title) { if (block) this.unblock(block); return; }
       const ok = await this.decide(title.type, title.id);
       const still = this.titleOnScreen();
       if (!still || still.key !== title.key) return;
-      if (ok) { if (block) block.remove(); return; }
+      if (ok) { if (block) this.unblock(block); return; }
       if (block && block.dataset.key === title.key) return;
-      if (block) block.remove();
+      if (block) this.unblock(block);
       this.showBlock(title);
     },
 
@@ -301,15 +301,40 @@
       el.innerHTML = `<div><h2>${esc(t("Not for {name}", { name: viewers.current().name }))}</h2><p>${esc(t("This title isn't rated for this profile."))}</p>
         <div><button class="dxe-who-btn" data-back>${esc(t("Go back"))}</button><button class="dxe-who-btn" data-allow>${esc(t("Allow with PIN"))}</button></div></div>`;
       el.addEventListener("click", async (e) => {
-        if (e.target.closest("[data-back]")) { el.remove(); history.back(); }
+        if (e.target.closest("[data-back]")) { this.unblock(el); history.back(); }
         if (e.target.closest("[data-allow]") && await parentPin.check(t("Let {name} watch this?", { name: viewers.current().name }))) {
           this.toggleAllowed(title.type, title.id);
-          el.remove();
+          this.unblock(el);
           this.apply();
         }
       });
+      // (keys stop here: Stremio's player would take Space and play the video underneath)
+      for (const type of ["keydown", "keyup", "keypress"]) el.addEventListener(type, (e) => e.stopPropagation());
       document.body.append(el);
+      this.trap();
       el.querySelector("[data-back]").focus({ preventScroll: true });
+    },
+
+    // The page under the block stays out of reach: Tab, the remote's arrows and Hank's own row keys
+    // could otherwise focus a stream behind it and play it. #app goes inert, and (for WebViews too old
+    // for inert) focus that lands in it goes back to the block. The PIN prompt is outside #app.
+    trap() {
+      const app = document.querySelector("#app");
+      if (app) app.inert = true;
+      if (!this.onFocus) {
+        this.onFocus = (e) => {
+          const block = document.querySelector(".dxe-kids-block");
+          const page = document.querySelector("#app");
+          if (block && page && page.contains(e.target)) block.querySelector("[data-back]")?.focus({ preventScroll: true });
+        };
+        document.addEventListener("focusin", this.onFocus, true);
+      }
+    },
+
+    unblock(el) {
+      el.remove();
+      const app = document.querySelector("#app");
+      if (app && !document.querySelector(".dxe-kids-block")) app.inert = false;
     },
   };
 

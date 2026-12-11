@@ -4,6 +4,8 @@
   // ---------------------------------------------------------------------------
 
   const VIEWER_COLOURS = ["#e50914", "#2f80ff", "#1db954", "#f5a524", "#8b5cf6", "#ec4899", "#14b8a6", "#f97316"];
+  // A viewer's colour as a #rrggbb only: it comes in with synced data and goes into a style attribute
+  const viewerColour = (x) => (/^#[0-9a-f]{6}$/i.test((x && x.colour) || "") ? x.colour : VIEWER_COLOURS[0]);
 
   const viewers = {
     list() {

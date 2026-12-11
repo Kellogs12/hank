@@ -305,3 +305,5 @@
 "Disconnect" = "Déconnecter";
 "Connect" = "Connecter";
 "Plays it" = "La lit";
+"Infuse can't open this stream. Playing it here." = "Infuse ne peut pas ouvrir ce flux. Lecture ici.";
+"This stream's link can't be played here." = "Le lien de ce flux ne peut pas être lu ici.";

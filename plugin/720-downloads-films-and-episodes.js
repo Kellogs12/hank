@@ -420,6 +420,8 @@
 
     async play(x) {
       if (!x || !x.play) return;
+      // (the player only checks a title it can name, and a download's link may not name one)
+      if (restrict.kidsAge() && !(await restrict.decide(x.type, x.metaId).catch(() => false))) return;
       const stream = {
         url: x.play.url,
         name: "Hank",
@@ -811,7 +813,7 @@
       }
       this.sig = sig;
       const scroll = sheet.querySelector(".dxd-body")?.scrollTop || 0;
-      const count = this.list.length;
+      const count = this.visible().length;
       sheet.innerHTML = `
         <div class="dxe-head"><b>${esc(t("Downloads"))}<small>${esc(t("Films and episodes saved on this computer, to watch without internet"))}</small></b><button class="dxe-btn" data-act="close">${esc(t("Close"))}</button></div>
         <div class="dxd-tabs"><button data-tab="list" class="${this.tab === "list" ? "is-on" : ""}">${esc(t("Downloads"))}${count ? ` (${count})` : ""}</button><button data-tab="settings" class="${this.tab === "settings" ? "is-on" : ""}">${esc(t("Settings"))}</button></div>
@@ -828,13 +830,29 @@
       el.textContent = this.prefs && this.prefs.free > 0 ? t("{saved} · {size} free", { saved, size: this.size(this.prefs.free) }) : saved;
     },
 
+    // Kids profiles see (and play) only the downloads their rules let through; one not looked up yet
+    // stays out until it is
+    visible() {
+      if (!restrict.kidsAge()) return this.list;
+      this.asked = this.asked || new Set();
+      return this.list.filter((x) => {
+        const v = restrict.verdict(x.type, x.metaId);
+        if (v === null && !this.asked.has(`${x.type}:${x.metaId}`)) {
+          this.asked.add(`${x.type}:${x.metaId}`);
+          restrict.decide(x.type, x.metaId).catch(() => false).then(() => this.refreshPage(true));
+        }
+        return v === true;
+      });
+    },
+
     listHtml() {
-      if (!this.list.length) {
+      const list = this.visible();
+      if (!list.length) {
         return `<div class="dxd-empty">${DL_ICONS.down}<b>${esc(t("No downloads yet"))}</b><p>${esc(t("On a film, press Download. On a series, press ⬇ on an episode, or Download season. You choose the quality each time (or once, in Settings), or press ⬇ on any stream in the list to download exactly that one."))}</p></div>`;
       }
-      const watched = this.list.filter((x) => x.watchedAt && x.state === "done").length;
+      const watched = list.filter((x) => x.watchedAt && x.state === "done").length;
       const groups = new Map();
-      for (const x of [...this.list].sort((a, b) => (a.season ?? 0) - (b.season ?? 0) || (a.number ?? 0) - (b.number ?? 0) || a.addedAt - b.addedAt)) {
+      for (const x of [...list].sort((a, b) => (a.season ?? 0) - (b.season ?? 0) || (a.number ?? 0) - (b.number ?? 0) || a.addedAt - b.addedAt)) {
         if (!groups.has(x.metaId)) groups.set(x.metaId, []);
         groups.get(x.metaId).push(x);
       }
@@ -1694,7 +1712,7 @@
       // Who's watching? (choose one with viewers.select)
       viewers() {
         const v = viewers.list();
-        return { current: viewers.current().id, list: v.list.map((x) => ({ id: x.id, name: x.name || "", colour: x.colour || null, kids: !!x.kids })) };
+        return { current: viewers.current().id, list: v.list.map((x) => ({ id: x.id, name: x.name || "", colour: x.colour ? viewerColour(x) : null, kids: !!x.kids })) };
       },
     },
     // dx.bi TV's player: intro, recap and credits times for an episode ([] when nobody has added them)

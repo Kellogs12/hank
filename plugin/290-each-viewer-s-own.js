@@ -382,7 +382,7 @@
       const tiles = v.list.map((x) => `
         <div class="dxe-who-opts">
         <button class="dxe-who-tile${x.id === v.current ? " is-current" : ""}" data-viewer="${esc(x.id)}">
-          <span class="dxe-who-avatar" style="background:${esc(x.colour)}">${esc(initials(x.name))}${this.managing ? `<i data-edit="${esc(x.id)}" title="${esc(t("Rename"))}">${ICONS.pencil}</i>` : ""}${level(x) ? `<b class="dxe-who-kids">${esc(t("Kids"))}</b>` : ""}</span>
+          <span class="dxe-who-avatar" style="background:${viewerColour(x)}">${esc(initials(x.name))}${this.managing ? `<i data-edit="${esc(x.id)}" title="${esc(t("Rename"))}">${ICONS.pencil}</i>` : ""}${level(x) ? `<b class="dxe-who-kids">${esc(t("Kids"))}</b>` : ""}</span>
           <span class="dxe-who-name">${esc(x.name)}</span>
         </button>
         ${this.managing ? `<button class="dxe-who-opt" data-kids="${esc(x.id)}" title="${esc(t(level(x) ? level(x).note : "Everything shows"))}">${esc(t("Kids: {level}", { level: t(level(x) ? level(x).label : "Off") }))}</button>

@@ -30,6 +30,35 @@
 
 ### Security
 - **Desktop:** a script in Stremio's page or a community plugin can no longer reach the computer through Hank's settings screens. Mod names must be plain plugin or theme files, the marketplace never reads its install link back from the page, and a custom player can't be a file in Hank's own folder. Camera, microphone, location and links to other apps are refused, the window can't be redirected to another site, and a plugin update must come over https. server.js and ffmpeg are pinned and checked against their sha256 before they run. The install scripts check the plugin's signature, release builds can't change the release, and the sync and anime sign-in servers check AniList's sign-in state and count sizes in bytes.
+- **Kids profiles hold everywhere.**
+  - A watch party no longer takes a kids profile into a title it's kept from, and the party can't start a video playing under the "Not for…" screen.
+  - The TV, Android phone and iPhone players check a kids profile's rules before they start (they open over the page, so the page's block didn't cover them).
+  - The "Not for…" screen keeps the page under it out of reach: Tab, the remote's arrows and Space no longer get to the streams behind it.
+  - Downloads lists and plays only what the kids profile may watch.
+  - Tracking, Debrid accounts, Customise Home and Guided setup ask for the parental PIN on a kids profile.
+- An addon's artwork link can't restyle the page any more: the Airing this week row, the hover card and Up next take only http(s) art links, with quotes encoded. A synced viewer colour must be a #rrggbb colour.
+- Settings → Keep viewers the same on every device now says plainly that the Stremio login key it sends is a full sign-in to your account.
+- **Android:**
+  - Only https://web.stremio.com stays in the app and gets Hank's script. A plain-http address, or one that only starts like it, opens outside.
+  - An addon's torrent hash must be a real one before it goes into a magnet link.
+  - A subtitle saved with a download is capped at 5 MB.
+- **iPhone:**
+  - A stream's headers go only to that stream, no longer to every subtitle server.
+  - The player and the subtitle downloads open web links only (and a download's own files). Subtitles are capped at 5 MB.
+  - The TMDB and MDBList keys move to the Keychain, and the cached account no longer keeps the addons' addresses, which can hold debrid keys.
+  - The streaming-server check asks only the server in your settings.
+  - Hank no longer claims stremio:// links, which it couldn't open and dropped.
+  - Plain-http loads stay allowed: downloads fetch addons' http streams and subtitles, which ATS would otherwise block.
+
+### Fixes (3.7)
+- **Desktop:**
+  - Cast forgets the Chromecast when you leave the player, so the next video doesn't show the old cast.
+  - The debrid cloud row's "didn't give a link" message is translated.
+- From your Letterboxd reads titles written with hex entities (like `&#xE9;`), and decodes each entity once.
+- A shared list counts only unreadable titles as left out, not titles listed twice.
+- **Android phone:** Tracking's sign-in link and Debrid accounts' "Get your key" no longer crash when no app opens them.
+- **Android:** an update offer lost when the screen restarts (after a page crash) comes back on the next check.
+- **iPhone:** when Infuse can't be given a stream, Hank says so, instead of telling you to install a player.
 
 ## 3.6.0
 

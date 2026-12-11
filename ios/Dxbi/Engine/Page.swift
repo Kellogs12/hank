@@ -1,4 +1,5 @@
 import Foundation
+import Security
 import UIKit
 import WebKit
 
@@ -43,6 +44,8 @@ final class Page: NSObject {
     var onServersFound: (() -> Void)?
 
     private let settings = UserDefaults.standard
+    /** The account's streaming server (Stremio's settings), the one address serverUp may ask */
+    var streamingServer: String?
 
     override init() {
         let config = WKWebViewConfiguration()
@@ -56,6 +59,7 @@ final class Page: NSObject {
         config.websiteDataStore = .default()
         webView = WKWebView(frame: CGRect(x: 0, y: 0, width: 400, height: 800), configuration: config)
         super.init()
+        moveKeysToKeychain()
         let controller = config.userContentController
         controller.add(WeakHandler(self), name: "dxbi")
         installStartScript()
@@ -94,8 +98,38 @@ final class Page: NSObject {
         return text
     }
 
-    private var savedSettings: JSON {
+    /** The plugins' settings as saved in the app's settings, which are plain text: everything but the keys */
+    private var plainSettings: JSON {
         (settings.string(forKey: "plugin-settings")).flatMap { Json.decode($0) as? JSON } ?? [:]
+    }
+
+    /** The plugins' settings, with their keys from the Keychain */
+    private var savedSettings: JSON {
+        var all = plainSettings
+        for (plugin, value) in all {
+            guard var mine = value as? JSON else { continue }
+            for key in SecretSettings.keys where mine[key] == nil {
+                if let secret = SecretSettings.get("\(plugin).\(key)") { mine[key] = secret }
+            }
+            all[plugin] = mine
+        }
+        return all
+    }
+
+    /** Keys saved in the plain settings by versions before 3.7 go to the Keychain (only ones found there are touched) */
+    private func moveKeysToKeychain() {
+        var all = plainSettings
+        var moved = false
+        for (plugin, value) in all {
+            guard var mine = value as? JSON else { continue }
+            for key in SecretSettings.keys where mine[key] != nil {
+                if let secret = mine[key] as? String, !secret.isEmpty { SecretSettings.set("\(plugin).\(key)", secret) }
+                mine[key] = nil
+                moved = true
+            }
+            all[plugin] = mine
+        }
+        if moved { settings.set(Json.encode(all), forKey: "plugin-settings") }
     }
 
     /** The script each page load starts with, holding the settings as saved now (not as they were at launch) */
@@ -219,9 +253,14 @@ final class Page: NSObject {
     }
 
     private func saveSetting(plugin: String, key: String, valueJson: String) {
-        var all = savedSettings
+        var all = plainSettings
         var mine = all[plugin] as? JSON ?? [:]
-        mine[key] = Json.decode(valueJson) ?? NSNull()
+        if SecretSettings.keys.contains(key) {
+            SecretSettings.set("\(plugin).\(key)", Json.decode(valueJson) as? String)
+        } else {
+            mine[key] = Json.decode(valueJson) ?? NSNull()
+        }
+        // (kept even with nothing else saved: the plugin's entry is how its keys are found again)
         all[plugin] = mine
         settings.set(Json.encode(all), forKey: "plugin-settings")
     }
@@ -251,8 +290,12 @@ final class Page: NSObject {
         case "toast": onToast?(body.string("text"))
         case "serverUp":
             let id = body.int("id")
+            // Only the account's own streaming server: anything else would let the page probe the network
+            let url = body.string("url")
+            let trim = { (s: String) in s.trimmingCharacters(in: CharacterSet(charactersIn: "/")) }
+            let allowed = streamingServer.map { !$0.isEmpty && trim($0) == trim(url) } ?? false
             Task { @MainActor in
-                let up = await Self.serverAnswers(body.string("url"))
+                let up = allowed ? await Self.serverAnswers(url) : false
                 js("(function (a) { const f = a && a[\(id)]; if (f) { delete a[\(id)]; f(\(up)); } })(window.__dxbiIos && window.__dxbiIos.answers)")
             }
         case "debridFetch":
@@ -299,5 +342,33 @@ private final class WeakHandler: NSObject, WKScriptMessageHandler {
     init(_ page: Page) { self.page = page }
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         MainActor.assumeIsolated { page?.received(message) }
+    }
+}
+
+/** Plugin settings that are keys: kept in the Keychain (this device only), never in the settings file */
+private enum SecretSettings {
+    static let keys = ["tmdbKey", "mdblistKey"]
+
+    private static func query(_ name: String) -> [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "hank.plugin-settings", kSecAttrAccount as String: name]
+    }
+
+    static func get(_ name: String) -> String? {
+        var q = query(name)
+        q[kSecReturnData as String] = true
+        q[kSecMatchLimit as String] = kSecMatchLimitOne
+        var found: CFTypeRef?
+        guard SecItemCopyMatching(q as CFDictionary, &found) == errSecSuccess, let data = found as? Data else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    /** [value] nil or empty: forgotten */
+    static func set(_ name: String, _ value: String?) {
+        SecItemDelete(query(name) as CFDictionary)
+        guard let value, !value.isEmpty else { return }
+        var q = query(name)
+        q[kSecValueData as String] = Data(value.utf8)
+        q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        SecItemAdd(q as CFDictionary, nil)
     }
 }

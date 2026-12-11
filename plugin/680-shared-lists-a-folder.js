@@ -64,13 +64,17 @@
     if (!data || typeof data !== "object" || !Array.isArray(data.m) || !Array.isArray(data.s)) throw new Error(t("That code is damaged: copy it again."));
     if (data.m.length + data.s.length > SHARED_MAX) throw new Error(t("That list is too big."));
     const items = [];
+    let dropped = 0; // (ids that aren't IMDb's: a title listed twice is only shown once, not "left out")
     for (const [list, type] of [[data.m, "movie"], [data.s, "series"]]) {
-      for (const id of list) if (typeof id === "string" && SHARED_ID.test(id) && !items.some((x) => x.id === id)) items.push({ id, type });
+      for (const id of list) {
+        if (typeof id !== "string" || !SHARED_ID.test(id)) dropped++;
+        else if (!items.some((x) => x.id === id)) items.push({ id, type });
+      }
     }
     if (!items.length) throw new Error(t("That list has no titles Hank can open."));
     // (control characters out: the name is shown as text, never as markup)
     const name = (typeof data.n === "string" ? data.n.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 60) : "") || t("Shared list");
-    return { name, items, dropped: data.m.length + data.s.length - items.length };
+    return { name, items, dropped };
   }
 
   // "A list someone shared with you: 3 titles (1 Hank couldn't read left out)." as whole sentences

@@ -305,3 +305,5 @@
 "Disconnect" = "Disconnect";
 "Connect" = "Connect";
 "Plays it" = "Plays it";
+"Infuse can't open this stream. Playing it here." = "Infuse can't open this stream. Playing it here.";
+"This stream's link can't be played here." = "This stream's link can't be played here.";

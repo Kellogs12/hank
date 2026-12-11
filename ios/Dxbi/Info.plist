@@ -31,14 +31,6 @@
 	<array>
 		<dict>
 			<key>CFBundleURLName</key>
-			<string>com.notdxbi.dxbi.stremio</string>
-			<key>CFBundleURLSchemes</key>
-			<array>
-				<string>stremio</string>
-			</array>
-		</dict>
-		<dict>
-			<key>CFBundleURLName</key>
 			<string>com.notdxbi.dxbi.callback</string>
 			<key>CFBundleURLSchemes</key>
 			<array>

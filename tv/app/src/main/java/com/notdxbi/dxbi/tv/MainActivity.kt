@@ -117,7 +117,8 @@ class MainActivity : AppCompatActivity() {
         web.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
                 // Older WebViews can't run a script before the page: run it as early as possible instead
-                if (!injectedAtStart && url != null && url.startsWith(STREMIO_ORIGIN)) view.evaluateJavascript(startScript, null)
+                // (the parsed scheme and host: a prefix would also match web.stremio.com.example.org)
+                if (!injectedAtStart && url != null && isStremio(Uri.parse(url))) view.evaluateJavascript(startScript, null)
             }
 
             // The page's engine crashed, or Android took its memory back (TVs with 1.5–2 GB): without
@@ -131,7 +132,7 @@ class MainActivity : AppCompatActivity() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val url = request.url
                 // Embedded trailers stay in the page
-                if (!request.isForMainFrame || url.host == "web.stremio.com") return false
+                if (!request.isForMainFrame || isStremio(url)) return false
                 if (url.scheme == "stremio") {
                     openStremioLink(url)
                     return true
@@ -371,6 +372,7 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         // recreate() can bring up the new screen before this one is gone: leave its listener alone
         if (PlaybackBus.listener === playbackListener) PlaybackBus.listener = null
+        Updates.activityGone(this)
         if (::web.isInitialized) web.destroy()
         super.onDestroy()
     }
@@ -382,5 +384,8 @@ class MainActivity : AppCompatActivity() {
         private const val MAX_PAGE_WIDTH = 1920
         // SPLASH_READY in dxbi.plugin.js (Home's rows, a details page, Settings…)
         private const val PAGE_READY = """[class*="meta-item-container"], [class*="metadetails-container"], [class*="player-container"], [class*="settings-content"], [class*="addons-content"]"""
+
+        /** Stremio's page over https: only that stays in the app and gets Hank's script */
+        fun isStremio(url: Uri) = url.scheme == "https" && url.host == "web.stremio.com"
     }
 }

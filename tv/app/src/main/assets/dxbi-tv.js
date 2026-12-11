@@ -752,6 +752,10 @@
       return;
     }
     silenceWebPlayer();
+    // Kids profiles: the plugin's block only covers the page, and this app's player would open over it
+    const kidsPath = state.selected.metaRequest && state.selected.metaRequest.path;
+    const restrict = window.__dxbi && window.__dxbi.restrict;
+    if (restrict && restrict.kidsAge() && !(kidsPath && await restrict.decide(kidsPath.type, kidsPath.id).catch(() => false))) { handoff = null; return; }
 
     const ready = state.stream && state.stream.type === "Ready" && state.stream.content;
     // (for a torrent, Stremio gives a streaming server address even when none is running)

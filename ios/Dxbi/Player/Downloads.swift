@@ -59,6 +59,29 @@ final class Downloads: NSObject {
 
     nonisolated private static func folder(_ id: String) -> URL { folder.appendingPathComponent(id, isDirectory: true) }
 
+    /** A path inside Hank's Downloads (what the player may open from the phone) */
+    nonisolated static func holds(_ path: String) -> Bool {
+        path.hasPrefix("/") && URL(fileURLWithPath: path).standardizedFileURL.path.hasPrefix(folder.standardizedFileURL.path + "/")
+    }
+
+    /** Subtitle files are a few hundred KB: anything past this isn't one */
+    nonisolated private static let maxSubtitleBytes = 5 * 1024 * 1024
+
+    /** A subtitle file from an addon: over http(s), and no bigger than a subtitle */
+    nonisolated private static func subtitle(_ url: URL) async -> Data? {
+        guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
+              let (bytes, response) = try? await URLSession.shared.bytes(from: url),
+              response.expectedContentLength <= maxSubtitleBytes else { return nil }
+        var data = Data()
+        do {
+            for try await byte in bytes {
+                data.append(byte)
+                if data.count > maxSubtitleBytes { return nil }
+            }
+        } catch { return nil }
+        return data
+    }
+
     override init() {
         super.init()
         load()
@@ -124,7 +147,7 @@ final class Downloads: NSObject {
             // subtitles are small: saved first (up to three, already ordered by language)
             var saved: [JSON] = []
             for (i, s) in payload.objects("subtitles").prefix(3).enumerated() {
-                guard let subURL = URL(string: s.string("url")), let (data, _) = try? await URLSession.shared.data(from: subURL) else { continue }
+                guard let subURL = URL(string: s.string("url")), let data = await Self.subtitle(subURL) else { continue }
                 let name = "sub\(i).\(subURL.pathExtension.isEmpty || subURL.pathExtension.count > 4 ? "srt" : subURL.pathExtension)"
                 guard (try? data.write(to: Self.folder(id).appendingPathComponent(name))) != nil else { continue }
                 var local = s

@@ -1,7 +1,5 @@
 package com.notdxbi.dxbi.tv.phone.ui
 
-import android.content.Intent
-import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -84,6 +82,7 @@ import com.notdxbi.dxbi.tv.phone.Load
 import com.notdxbi.dxbi.tv.phone.Stremio
 import com.notdxbi.dxbi.tv.phone.Title
 import com.notdxbi.dxbi.tv.phone.Viewer
+import com.notdxbi.dxbi.tv.phone.openLink
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONArray
@@ -260,7 +259,8 @@ private fun TrackingDialog(stremio: Stremio, onClose: () -> Unit) {
     }
     fun act(op: String, site: String? = null) = scope.launch {
         val r = if (site == null) stremio.tracking(op) else stremio.tracking(op, site)
-        if (op == "connect") (r as? String)?.takeIf { it.isNotEmpty() }?.let { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) }
+        // (openLink: web links only, and no crash when nothing opens it)
+        if (op == "connect") (r as? String)?.takeIf { it.isNotEmpty() }?.let { openLink(context, it) }
         state = stremio.tracking("state") as? JSONObject
     }
     AlertDialog(
@@ -361,7 +361,7 @@ private fun DebridDialog(stremio: Stremio, onClose: () -> Unit) {
                                 TextButton(enabled = typed[id].orEmpty().isNotEmpty(), onClick = { act(id, "add", typed[id].orEmpty()) }) { Text(stringResource(R.string.add)) }
                             }
                             a.optString("page").takeIf { it.startsWith("https://") }?.let { page ->
-                                TextButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page))) }) { Text(stringResource(R.string.get_your_key)) }
+                                TextButton(onClick = { openLink(context, page) }) { Text(stringResource(R.string.get_your_key)) }
                             }
                         }
                         a.optString("note").takeIf { it.isNotEmpty() }?.let { Text(it, color = Dx.Accent, style = MaterialTheme.typography.bodySmall) }
@@ -473,7 +473,7 @@ fun SignInScreen(stremio: Stremio) {
             else Text(stringResource(R.string.sign_in), style = MaterialTheme.typography.labelLarge)
         }
         Spacer(Modifier.height(16.dp))
-        TextButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.stremio.com/register"))) }) {
+        TextButton(onClick = { openLink(context, "https://www.stremio.com/register") }) {
             Text(stringResource(R.string.create_account), color = Dx.Muted)
         }
         TextButton(onClick = { stremio.continueAsGuest() }) {
