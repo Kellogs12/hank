@@ -8155,7 +8155,7 @@
   function sync() {
     const steps = IN_TV
       ? [updateRoute, brandTitle, () => addonTools.ensure(), () => watchParty.ensure(), communitySync]
-      : [updateRoute, brandTitle, () => player.ensure(), () => playerClock.ensure(), () => { convert.ensure().catch(() => { /* player state not ready */ }); }, () => convert.confirmHevc(), () => externalDefault.ensure(), () => placeholder.ensure(), () => playbackHelp.ensure(), () => scrub.ensure(), () => enhance.ensure(), () => watchParty.ensure(), () => skip.ensure(), () => tune.ensure(), () => streamInfo.ensure(), () => addonTools.ensure(), communitySync];
+      : [updateRoute, brandTitle, () => player.ensure(), () => playerClock.ensure(), () => { convert.ensure().catch(() => { /* player state not ready */ }); }, () => convert.confirmHevc(), () => externalDefault.ensure(), () => externalDefault.addChoices(), () => placeholder.ensure(), () => playbackHelp.ensure(), () => scrub.ensure(), () => enhance.ensure(), () => watchParty.ensure(), () => skip.ensure(), () => tune.ensure(), () => streamInfo.ensure(), () => addonTools.ensure(), communitySync];
     steps.push(() => { titleColour.ensure().catch(() => { /* next sync */ }); }, () => webSettings.ensure(), () => settingsPage.ensure());
     if (currentRoute() === "detail") steps.push(() => tracking.ensure().catch(() => {}), () => { streamHealth.refresh().catch(() => { /* next sync */ }); }, () => streamTools.ensure(), () => streamHealth.mark(), () => streamRows.ensure(), () => quickPlay.ensure(), () => webTorrents.ensure(), () => debridCache.ensure());
     if (!IN_TV) steps.push(() => downloads.ensure());
@@ -9007,13 +9007,31 @@
     },
   };
 
+  // The stream in a playlist link (data:…;base64,<m3u>): Stremio gives one when its external player
+  // has no link of its own on this computer, such as VLC on a Mac or anything on Linux
+  function m3uStreamUrl(href) {
+    const comma = href.indexOf(",");
+    if (!/^data:/i.test(href) || comma < 0) return null;
+    let text;
+    try {
+      const body = href.slice(comma + 1);
+      text = /;base64$/i.test(href.slice(0, comma)) ? new TextDecoder().decode(Uint8Array.from(atob(body), (c) => c.charCodeAt(0))) : decodeURIComponent(body);
+    } catch (_) {
+      return null;
+    }
+    const line = text.split(/\r?\n/).map((l) => l.trim()).find((l) => /^https?:\/\//i.test(l));
+    return line || null;
+  }
+
   // Stremio's Settings → Player → "Play in external player" (VLC on Windows, mpv or IINA on Mac) only
   // works in Stremio's own apps. In Stremio Enhanced, stream links become vlc:// addresses that nothing
   // opens, and Play / Continue Watching still use the built-in player, so people waited for an error
   // and pressed VLC every time. Hand those streams to Enhanced's launcher instead. Enhanced's own
-  // Settings → External player, when set, already does this and is left to it.
+  // Settings → External player, when set, already does this and is left to it. Hank (3.7 on) has no
+  // setting of its own: Stremio's is the one, and VLC and mpv are added to it on every computer.
   const externalDefault = {
     lastHash: null,
+    ADDED: [["vlc", "VLC"], ["mpv", "MPV"]],
 
     launcher() {
       const api = window.StremioEnhancedAPI;
@@ -9053,11 +9071,80 @@
       return (ctx && ctx.profile && ctx.profile.settings && ctx.profile.settings.playerType) || null;
     },
 
-    // A stream link Stremio turned into vlc://<url>, mpv://<url> or iina://weblink?url=<url>
+    // Stremio's menu has VLC only on Windows and mpv only on a Mac (and nothing on Linux), but the
+    // launcher opens either anywhere: add the missing ones while the menu is open. Stremio keeps the
+    // choice in the account, like its own.
+    addChoices() {
+      // shortcut: Stremio's class names are hashed, so this matches on parts of them; check it after a big Stremio update
+      const button = document.querySelector('[data-row="external"] [aria-haspopup="listbox"][aria-expanded="true"]');
+      const list = button && document.querySelector('[class*="portal-menu"] [role="listbox"]');
+      if (!list || list.dataset.dxPlayers || !this.launcher()) return;
+      const options = [...list.querySelectorAll('[role="option"]')];
+      // On Linux the only option, Disabled, may be the selected one: copy it without its tick
+      const template = options.find((o) => o.getAttribute("aria-selected") === "false") || options[0];
+      if (!template) return;
+      list.dataset.dxPlayers = "1";
+      const have = new Set(options.map((o) => o.textContent.trim().toLowerCase()));
+      const added = this.ADDED.filter(([value]) => !have.has(value)).map(([value, label]) => {
+        // A copy has no React handlers: this click is ours alone
+        const option = template.cloneNode(true);
+        option.dataset.dxPlayer = value;
+        option.removeAttribute("data-autofocus");
+        option.classList.remove(...[...option.classList].filter((c) => /selected/i.test(c)));
+        [...option.children].filter((c) => !/label/i.test(c.className)).forEach((c) => c.remove());
+        const text = option.querySelector('[class*="label"]') || option;
+        text.textContent = label;
+        const pick = () => {
+          this.choose(value);
+          button.click(); // closes the menu, as picking one of Stremio's does
+        };
+        option.addEventListener("click", pick);
+        option.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            pick();
+          }
+        });
+        return option;
+      });
+      // after Disabled, where Stremio puts its players
+      options[0].after(...added);
+      this.playerType().then((type) => {
+        for (const option of added) option.setAttribute("aria-selected", String(option.dataset.dxPlayer === type));
+      });
+    },
+
+    async choose(value) {
+      const ctx = await core().getState?.("ctx").catch(() => null);
+      const settings = ctx && ctx.profile && ctx.profile.settings;
+      if (settings) core().dispatch({ action: "Ctx", args: { action: "UpdateSettings", args: { ...settings, playerType: value } } });
+    },
+
+    open(type, url) {
+      externalDefault.installed(type).then((which) => {
+        if (which) window.StremioEnhancedAPI.launchExternalPlayer(which, url, externalDefault.customPath(which)).catch(() => { /* Enhanced shows its own error */ });
+        else externalDefault.missing(type);
+      });
+    },
+
+    // A stream link Stremio turned into vlc://<url>, mpv://<url> or iina://weblink?url=<url>, or into
+    // a playlist when the player has no link here (VLC on a Mac, VLC or mpv on Linux, mpv on Windows)
     onClick(e) {
-      const a = e.target instanceof Element && e.target.closest('a[href^="vlc://"], a[href^="mpv://"], a[href^="iina://"]');
+      const a = e.target instanceof Element && e.target.closest('a[href^="vlc://"], a[href^="mpv://"], a[href^="iina://"], a[href^="data:"][download$=".m3u"]');
       if (!a || !externalDefault.launcher()) return;
       const href = a.getAttribute("href");
+      if (href.startsWith("data:")) {
+        // Stops only the download: Stremio's own click handler still notes the stream as opened
+        e.preventDefault();
+        const download = a.getAttribute("download");
+        externalDefault.playerType().then((type) => {
+          const url = type === "vlc" || type === "mpv" ? m3uStreamUrl(href) : null;
+          if (url) externalDefault.open(type, url);
+          // "M3U Playlist", or one of Stremio's own: the playlist they asked for (a copy outside the page, so this handler doesn't see it)
+          else Object.assign(document.createElement("a"), { href, download }).click();
+        });
+        return;
+      }
       let url = null;
       try { url = new URL(href).searchParams.get("url"); } catch (_) { /* not a URL with parameters */ }
       if (!url) url = href.replace(/^[a-z]+:\/\//i, "");
@@ -9065,11 +9152,7 @@
       if (!/^https?:\/\//.test(url)) return;
       // Stops only the vlc:// navigation: Stremio's own click handler still notes the stream as opened
       e.preventDefault();
-      const type = href.slice(0, href.indexOf(":"));
-      externalDefault.installed(type).then((which) => {
-        if (which) window.StremioEnhancedAPI.launchExternalPlayer(which, url, externalDefault.customPath(which)).catch(() => { /* Enhanced shows its own error */ });
-        else externalDefault.missing(type);
-      });
+      externalDefault.open(href.slice(0, href.indexOf(":")), url);
     },
 
     // Play, Continue Watching and the next episode open the built-in player directly

@@ -15,7 +15,7 @@ import { settingsAPI } from './api/settings';
 import { initializeUserSettings, reloadServer, applyUserTheme, loadEnabledPlugins } from "./setup/initialization";
 import { addTitleBar, getTransparencyStatus } from "./ui/titleBar";
 import { checkSettings } from "./ui/settings/settingsInjector";
-import { checkExternalPlayer } from "./ui/externalPlayerInterceptor";
+import { moveExternalPlayerSetting } from "./ui/externalPlayerSetting";
 import { externalPlayerTracker } from "./ui/externalPlayerTracker";
 import { type ExternalPlayerStatus } from "../interfaces/ExternalPlayerTypes";
 import { applyThemeAPI } from "./api/applyTheme";
@@ -98,6 +98,7 @@ window.addEventListener("load", () => {
     reloadServer();
     applyUserTheme();
     loadEnabledPlugins();
+    moveExternalPlayerSetting().catch(() => { /* tried again at the next start */ });
     // The window shows once dx.bi has had a frame to dress the page (main.ts)
     requestAnimationFrame(() => requestAnimationFrame(() => ipcRenderer.send(IPC_CHANNELS.UI_READY)));
 
@@ -110,7 +111,6 @@ window.addEventListener("load", () => {
         if (isTransparencyEnabled) addTitleBar();
         checkSettings();
         externalPlayerTracker.onNavigate();
-        checkExternalPlayer();
         // mpv lists the embedded subtitle and audio tracks itself
         if (!nativePlayer) {
             EmbeddedSubtitles.checkWatching();

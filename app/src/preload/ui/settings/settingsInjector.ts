@@ -18,13 +18,11 @@ import {
     setupDiscordRpcToggle,
     setupTransparencyToggle,
     setupGpuDropdown,
-    setupExternalPlayerDropdown,
     setupExternalPlayerPathInputs,
     setupMpvPlayerToggle,
     setupTrayToggle,
     setupCacheFolder
 } from "./settingsToggles";
-import { type ExternalPlayer } from "../../../interfaces/ExternalPlayerTypes";
 import { modController } from "../mod/modController";
 import { gpuRendererAPI } from "../../api/gpuRenderer";
 import * as newSettings from "./newSettings";
@@ -36,14 +34,13 @@ function writeAbout(): void {
         const checkForUpdatesOnStartup = localStorage.getItem(STORAGE_KEYS.CHECK_UPDATES_ON_STARTUP) === "true";
         const discordRpc = localStorage.getItem(STORAGE_KEYS.DISCORD_RPC) === "true";
         const currentAngle = await gpuRendererAPI.getGpuRenderer();
-        const currentExternalPlayer = (localStorage.getItem(STORAGE_KEYS.EXTERNAL_PLAYER) ?? 'disabled') as ExternalPlayer;
         const vlcCustomPath = localStorage.getItem(STORAGE_KEYS.EXTERNAL_PLAYER_VLC_PATH) ?? '';
         const mpvCustomPath = localStorage.getItem(STORAGE_KEYS.EXTERNAL_PLAYER_MPV_PATH) ?? '';
 
         const aboutCategory = document.querySelector(SELECTORS.ABOUT_CATEGORY);
         if (aboutCategory) {
             aboutCategory.innerHTML += getAboutCategoryTemplate(
-                currentVersion, checkForUpdatesOnStartup, discordRpc, isTransparencyEnabled, currentAngle, currentExternalPlayer, vlcCustomPath, mpvCustomPath
+                currentVersion, checkForUpdatesOnStartup, discordRpc, isTransparencyEnabled, currentAngle, vlcCustomPath, mpvCustomPath
             );
         }
     }).catch(err => logger.error("Failed to write about section: " + err));
@@ -133,7 +130,6 @@ function fillSections(): void {
     setupCacheFolder();
 
     if(process.platform != "darwin") setupGpuDropdown();
-    setupExternalPlayerDropdown();
     setupExternalPlayerPathInputs();
 
     Helpers.waitForElm(SELECTORS.THEMES_CATEGORY).then(() => {

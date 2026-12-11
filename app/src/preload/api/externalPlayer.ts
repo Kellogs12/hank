@@ -1,7 +1,9 @@
 import { ipcRenderer } from 'electron';
-import { IPC_CHANNELS } from '../../constants';
+import { IPC_CHANNELS, STORAGE_KEYS } from '../../constants';
 import { type ExternalPlayer } from '../../interfaces/ExternalPlayerTypes';
 import { externalPlayerTracker } from '../ui/externalPlayerTracker';
+import { discordTracker } from '../ui/discordTracker';
+import PlaybackState from '../../utils/PlaybackState';
 
 export const externalPlayerAPI = {
     // dx.bi's own External player setting and Stremio's "Play in external player" (in the plugin) both
@@ -13,9 +15,15 @@ export const externalPlayerAPI = {
         const { found, options } = player === 'iina'
             ? { found: null, options: {} }
             : await externalPlayerTracker.prepare(streamUrl);
+        // the Discord status shows what's open in the player, so read it before leaving
+        const playing = localStorage.getItem(STORAGE_KEYS.DISCORD_RPC) === "true" ? await PlaybackState.getPlayerState().catch(() => null) : null;
         if (leavePlayer && location.hash.startsWith('#/player')) history.back();
         const result = await ipcRenderer.invoke(IPC_CHANNELS.LAUNCH_EXTERNAL_PLAYER, player, streamUrl, customPath, options) as { success: boolean; error?: string; tracked?: boolean };
         if (result.success && result.tracked && found) externalPlayerTracker.start(found);
+        if (result.success) {
+            discordTracker._externalPlayerActive = true;
+            discordTracker.lastPlayerState = playing;
+        }
         return { success: result.success, error: result.error };
     },
     getExternalPlayerPaths: (): Promise<{ vlc: string | null; mpv: string | null; iina: string | null }> => {

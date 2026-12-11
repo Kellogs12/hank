@@ -192,7 +192,16 @@ async function main() {
   await connect();
   pass(`Hank running in a test profile (${dataDir})`);
 
+  // mpv picked in Hank's old External Player menu: moved to Stremio's setting at the next start
   await evaluate(`localStorage.setItem("checkForUpdatesOnStartup","false"); localStorage.setItem("externalPlayer","mpv"); ${mpvPath ? `localStorage.setItem("externalPlayerMpvPath", ${JSON.stringify(mpvPath)});` : ""} true`);
+
+  await evaluate(`location.reload(); true`);
+  await waitFor("the old setting to move", () => evaluate(`(async () => {
+    const core = window.core || window.__permanentCore;
+    const ctx = core && core.getState ? await core.getState("ctx").catch(() => null) : null;
+    return localStorage.getItem("externalPlayer") === null && ctx && ctx.profile.settings.playerType === "mpv";
+  })()`).catch(() => false), 30000);
+  pass("mpv from Hank's old menu moved to Stremio's \"Play in external player\"");
 
   // 1. Watch a little, skip ahead, close mpv
   console.log("\nFirst watch");
@@ -267,16 +276,21 @@ async function main() {
   const keptAt = kept ? (kept.progress / 100) * CLIP_SECONDS : NaN;
   check(Math.abs(keptAt - leftAt) < 2.5, `after restarting, Continue Watching has it at ${keptAt.toFixed(1)} s (Hank closed at ${leftAt.toFixed(1)} s)`, `after restarting: ${JSON.stringify(kept)}, Hank closed at ${leftAt}`);
 
-  // 4. Stremio's own Settings → Player → "Play in external player" (the plugin opens it): the same
-  console.log("\nStremio's \"Play in external player\" setting");
+  // 4. mpv picked in Stremio's own Settings → Player → "Play in external player", where the plugin
+  // adds it (Stremio offers it only on a Mac): the same
+  console.log("\nmpv picked in Stremio's \"Play in external player\" menu");
+  const playerType = `(async () => (await (window.core || window.__permanentCore).getState("ctx")).profile.settings.playerType)()`;
   await evaluate(`(async () => {
-    localStorage.setItem("externalPlayer", "disabled");
     const core = window.core || window.__permanentCore;
     const ctx = await core.getState("ctx");
-    core.dispatch({ action: "Ctx", args: { action: "UpdateSettings", args: { ...ctx.profile.settings, playerType: "mpv" } } });
+    core.dispatch({ action: "Ctx", args: { action: "UpdateSettings", args: { ...ctx.profile.settings, playerType: null } } });
+    location.hash = "#/settings/player";
     return true;
   })()`);
-  await sleep(1000);
+  await waitFor("the external player menu", () => evaluate(`(() => { const b = document.querySelector('[data-row="external"] [aria-haspopup="listbox"]'); if (b && b.getAttribute("aria-expanded") !== "true") b.click(); return !!b; })()`), 20000);
+  await waitFor("mpv in the menu", () => evaluate(`(() => { const o = document.querySelector('[data-dx-player="mpv"]'); if (o) o.click(); return !!o; })()`), 10000);
+  check(await waitFor("mpv chosen", async () => (await evaluate(playerType)) === "mpv", 5000).catch(() => false), "mpv is in Stremio's menu and picking it sets it", `playerType is ${await evaluate(playerType)}`);
+  check(await evaluate(`!document.querySelector('[data-dx-player]')`), "the menu closed", "the menu stayed open");
   socket = await play([]);
   pass("Play opened the stream in mpv");
   check(await evaluate(`!!document.getElementById("dxbi-ext-progress")`), "the progress pop-up shows", "no progress pop-up");
