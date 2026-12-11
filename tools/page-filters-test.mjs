@@ -39,7 +39,24 @@ for (const p of ["\\\\evil.example\\s\\mpv.exe", "//evil.example/s/mpv", "mpv.ex
   assert.equal(f.customPlayerPath(p, "mpv", exists), null, String(p));
 }
 assert.equal(f.customPlayerPath(local, "mpv", () => false), null, "missing file");
-console.log("PASS a custom player must be a local file named like it");
+// …and never one in Hank's own data folder, where the page can save files (mods)
+const data = process.platform === "win32" ? "C:\\Users\\u\\AppData\\Roaming\\dxbi" : "/home/u/.config/dxbi";
+const planted = process.platform === "win32" ? "C:\\Users\\u\\AppData\\Roaming\\DXBI\\plugins\\mpv.exe" : "/home/u/.config/dxbi/plugins/mpv";
+assert.equal(f.customPlayerPath(planted, "mpv", exists, data), null, "planted in the mods folder");
+assert.equal(f.customPlayerPath(local, "mpv", exists, data), local, "an installed player still works");
+assert.equal(f.customPlayerPath(data + "-other/mpv", "mpv", exists, data), data + "-other/mpv", "a folder that only starts the same isn't inside");
+console.log("PASS a custom player must be a local file named like it, outside Hank's data folder");
+
+// Mod file names from the page: a plain plugin or theme file name, never a path
+assert.equal(f.modFileName("dxbi.plugin.js", "plugin"), "dxbi.plugin.js");
+assert.equal(f.modFileName("Amoled%20Dark.theme.css", "theme"), "Amoled%20Dark.theme.css");
+for (const [n, type] of [
+  ["../../../../.ssh/id_rsa", "plugin"], ["..\\..\\..\\Users\\me\\Documents\\x.docx", "plugin"],
+  ["a/b.plugin.js", "plugin"], ["a\\b.plugin.js", "plugin"], ["C:x.plugin.js", "plugin"], ["..plugin.js", "plugin"],
+  [".plugin.js", "plugin"], ["mpv.exe", "plugin"], ["mpv", "plugin"], ["x.theme.css", "plugin"], ["x.plugin.js", "theme"],
+  ["x.plugin.js\u0000.exe", "plugin"], ["", "plugin"], [5, "plugin"], [null, "theme"], ["a".repeat(300) + ".plugin.js", "plugin"],
+]) assert.equal(f.modFileName(n, type), null, String(n));
+console.log("PASS mod names from the page are plain .plugin.js / .theme.css names, never paths");
 
 // Torrent downloads: through a web server only
 assert.equal(f.torrentServer(""), "http://127.0.0.1:11470");

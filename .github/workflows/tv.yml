@@ -14,8 +14,10 @@ on:
     types: [published]
   workflow_dispatch:
 
+# Read-only by default: the build runs Gradle and its plugins (other people's code), so it never holds
+# a token that can change releases. Only the publish job below can, and it runs nothing but gh.
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   apk:
@@ -26,14 +28,21 @@ jobs:
     env:
       HAS_KEY: ${{ secrets.DXBI_TV_KEYSTORE_B64 != '' }}
     steps:
+      # A release without the key would go out with no apps, and the Discord post would wait for them
+      # for two hours: it fails here instead, where it shows. A run by hand only compiles.
       - name: Signing key needed
         if: env.HAS_KEY != 'true'
         working-directory: .
         run: |
-          echo "::warning::DXBI_TV_KEYSTORE_B64 isn't set: the apps are only compiled, not signed or attached. Attach a locally built, signed hank-tv.apk instead."
-          exit 0
+          if [ "$GITHUB_EVENT_NAME" = release ]; then
+            echo "::error::DXBI_TV_KEYSTORE_B64 isn't set: this release can't get signed apps. Set the secret and re-run this workflow."
+            exit 1
+          fi
+          echo "::warning::DXBI_TV_KEYSTORE_B64 isn't set: the apps are only compiled, not signed or attached."
 
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-java@v4
         with:
@@ -43,7 +52,10 @@ jobs:
 
       - name: Signing key
         if: env.HAS_KEY == 'true'
-        run: echo "${{ secrets.DXBI_TV_KEYSTORE_B64 }}" | base64 -d > "$RUNNER_TEMP/dxbi-tv.jks"
+        # (through env, never pasted into the script: the shell reads it as data)
+        run: printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/dxbi-tv.jks"
+        env:
+          KEYSTORE_B64: ${{ secrets.DXBI_TV_KEYSTORE_B64 }}
 
       # GitHub's Ubuntu runners come with the Android SDK (ANDROID_HOME); Gradle fetches what's missing
       # (with or without the key: the code always compiles and its tests run)
@@ -67,6 +79,26 @@ jobs:
           DXBI_TV_KEY_ALIAS: hank-tv
           DXBI_TV_KEY_PASSWORD: ${{ secrets.DXBI_TV_KEYSTORE_PASSWORD }}
 
+      # The signature of the plugin the apps update to between releases (tools/sign-plugin.mjs; app.yml attaches the plugin)
+      # (signed and checked on every run, so a key that doesn't match the apps' tv/plugin-signing.pub
+      # shows up before a release, not as updates that silently never arrive). The installers check
+      # it too (install.sh / install.ps1), so a release can't go out without it.
+      - name: Sign the plugin
+        if: env.HAS_KEY == 'true'
+        working-directory: .
+        run: |
+          if [ -z "$HANK_PLUGIN_KEY" ]; then
+            if [ "$GITHUB_EVENT_NAME" = release ]; then echo "::error::HANK_PLUGIN_KEY isn't set: the installers refuse a plugin with no signature"; exit 1; fi
+            echo "::warning::HANK_PLUGIN_KEY isn't set: apps get plugin updates only with app releases"; exit 0
+          fi
+          node tools/sign-plugin.mjs dxbi.plugin.js
+          base64 -d < tv/plugin-signing.pub | openssl pkey -pubin -inform DER -out "$RUNNER_TEMP/plugin.pub.pem"
+          base64 -d < dxbi.plugin.js.sig > "$RUNNER_TEMP/plugin.sig"
+          openssl dgst -sha256 -verify "$RUNNER_TEMP/plugin.pub.pem" -signature "$RUNNER_TEMP/plugin.sig" dxbi.plugin.js
+          cp dxbi.plugin.js.sig tv/
+        env:
+          HANK_PLUGIN_KEY: ${{ secrets.HANK_PLUGIN_KEY }}
+
       - uses: actions/upload-artifact@v4
         if: env.HAS_KEY == 'true'
         with:
@@ -74,27 +106,24 @@ jobs:
           path: |
             tv/hank-tv.apk
             tv/hank-mobile.apk
+            tv/dxbi.plugin.js.sig
           if-no-files-found: error
 
+  # Attaches what the build made to the release. The only job with a token that can write, and it
+  # checks out nothing and runs no one else's code.
+  publish:
+    needs: apk
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dxbi-android
       - name: Attach to the release
-        if: env.HAS_KEY == 'true' && github.event_name == 'release'
-        run: gh release upload "${{ github.event.release.tag_name }}" hank-tv.apk hank-mobile.apk --clobber
+        run: gh release upload "$TAG" hank-tv.apk hank-mobile.apk $(ls dxbi.plugin.js.sig 2>/dev/null) --clobber
         env:
           GH_TOKEN: ${{ github.token }}
-
-      # The signature of the plugin the apps update to between releases (tools/sign-plugin.mjs; app.yml attaches the plugin)
-      # (signed and checked on every run, so a key that doesn't match the apps' tv/plugin-signing.pub
-      # shows up before a release, not as updates that silently never arrive)
-      - name: Attach the signed plugin
-        if: env.HAS_KEY == 'true'
-        working-directory: .
-        run: |
-          if [ -z "$HANK_PLUGIN_KEY" ]; then echo "::warning::HANK_PLUGIN_KEY isn't set: apps get plugin updates only with app releases"; exit 0; fi
-          node tools/sign-plugin.mjs dxbi.plugin.js
-          base64 -d < tv/plugin-signing.pub | openssl pkey -pubin -inform DER -out "$RUNNER_TEMP/plugin.pub.pem"
-          base64 -d < dxbi.plugin.js.sig > "$RUNNER_TEMP/plugin.sig"
-          openssl dgst -sha256 -verify "$RUNNER_TEMP/plugin.pub.pem" -signature "$RUNNER_TEMP/plugin.sig" dxbi.plugin.js
-          if [ "${{ github.event_name }}" = release ]; then gh release upload "${{ github.event.release.tag_name }}" dxbi.plugin.js.sig --clobber; fi
-        env:
-          GH_TOKEN: ${{ github.token }}
-          HANK_PLUGIN_KEY: ${{ secrets.HANK_PLUGIN_KEY }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.event.release.tag_name }}

@@ -128,6 +128,32 @@ r = await sync("key-u1", { since: Date.now() + 1000, entries: [{ k: "kidsAllow",
 const won = r.json.entries.find((e) => e.k === "kidsAllow");
 check(won && JSON.stringify(won.v) === '["after"]', "a write that loses gets the winning copy back");
 
+// Sizes are bytes: text that takes several bytes a character (accents, emoji) can't hold 4 MB
+await env.DB.prepare("DELETE FROM entries WHERE account = ?").bind("u5").run();
+const wide = Array.from({ length: 12 }, (_, i) => ({ k: `hidden:w${i}`, t: Date.now(), v: "€".repeat(30 * 1024) })); // 90 KB each, 30 K characters
+r = await sync("key-u5", { since: 0, entries: wide });
+check(r.status === 413, "the 1 MB limit counts bytes, not characters");
+// The account's totals (accounts) follow every insert, change and delete of its rows
+await sync("key-u5", { since: 0, entries: wide.slice(0, 3) });
+await sync("key-u5", { since: 0, entries: [{ k: "hidden:w0", t: Date.now() + 1, v: "small" }] });
+await env.DB.prepare("DELETE FROM entries WHERE account = ? AND k = ?").bind("u5", "hidden:w1").run();
+const totals = (await env.DB.prepare("SELECT n, size FROM accounts WHERE account = ?").bind("u5").all()).results[0];
+const real = (await env.DB.prepare("SELECT COUNT(*) AS n, SUM(LENGTH(CAST(k AS BLOB)) + LENGTH(CAST(v AS BLOB)) + 64) AS size FROM entries WHERE account = ?").bind("u5").all()).results[0];
+check(totals && totals.n === real.n && totals.size === real.size && real.n === 2, `the account's totals match its rows (${totals && totals.n} rows, ${totals && totals.size} bytes)`);
+// Each write checks one row of totals, never the sum of the whole account again
+const seen = [];
+const plain = env.DB;
+env.DB = { ...plain, prepare: (sql) => (seen.push(sql), plain.prepare(sql)) };
+await sync("key-u5", { since: 0, entries: [{ k: "hidden:w9", t: Date.now() + 2, v: "x" }] });
+env.DB = plain;
+check(seen.some((q) => q.includes("INSERT INTO entries")) && !seen.some((q) => q.includes("INSERT INTO entries") && /SUM\(/.test(q)), "a write doesn't add up the whole account");
+// A database error still answers with CORS headers, so the page sees a 503, not a CORS failure
+env.DB = { prepare: () => { throw new Error("D1 is down"); }, batch: () => { throw new Error("D1 is down"); } };
+r = await sync("key-u5", { since: 0, entries: [{ k: "hidden:w9", t: Date.now(), v: "x" }] });
+env.DB = plain;
+check(r.status === 503 && r.cors === "https://web.stremio.com" && typeof r.json.error === "string", "a database error is a 503 with CORS headers");
+await env.DB.prepare("DELETE FROM entries WHERE account = ?").bind("u5").run();
+
 const callsBefore = stremioCalls;
 await sync("key-u1", { since: 0, entries: [] });
 check(stremioCalls === callsBefore, "Stremio isn't asked again for a key it just answered");

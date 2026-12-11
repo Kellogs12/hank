@@ -1,4 +1,5 @@
-import { ipcRenderer, shell } from "electron";
+import { ipcRenderer } from "electron";
+import { openOutside } from "../../../utils/SafeLinks";
 import ModManager from "../../../core/ModManager";
 import { settingsBuilder } from "../settings/settingsBuilder";
 import Properties from "../../../core/Properties";
@@ -251,7 +252,8 @@ export const modController = {
                     if (result === 0) {
                         modController._applyUpdate(type, itemFile, updateData.newContent!, updateData.newMetaData!);
                     } else if (result === 2) {
-                        shell.openExternal(updateData.updateUrl!);
+                        // web links only: the address comes from the mod file itself
+                        openOutside(updateData.updateUrl!);
                     }
                 } else {
                     modController._applyUpdate(type, itemFile, updateData.newContent!, updateData.newMetaData!);

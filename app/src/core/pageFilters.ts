@@ -1,6 +1,6 @@
 // What the page (and any script or addon content in it) may ask of the desktop app. No Electron
 // imports, so tools/page-filters-test.mjs can load it from app/dist.
-import { basename, isAbsolute } from "path";
+import { basename, isAbsolute, relative, resolve } from "path";
 
 // mpv: only playback commands, so the page can't `run` programs
 export const PAGE_COMMANDS = new Set([
@@ -38,11 +38,29 @@ export function safeAudioFilter(value: unknown): boolean {
     return !!m && m[1].split(",").every((f) => SOUND_FILTERS.has(f.split("=")[0]));
 }
 
+// [dir] or a folder inside it (case-insensitive on Windows, where paths are)
+export function isInside(path: string, dir: string): boolean {
+    const fold = (p: string) => (process.platform === "win32" ? resolve(p).toLowerCase() : resolve(p));
+    const rel = relative(fold(dir), fold(path));
+    return rel === "" || (!!rel && !rel.startsWith("..") && !isAbsolute(rel));
+}
+
 // A custom external player: a local file named like the player (a \\server\share or //host path
-// would run a program from another computer)
-export function customPlayerPath(path: unknown, player: string, exists: (p: string) => boolean): string | null {
+// would run a program from another computer). Never one in Hank's own data folder [appData]: the page
+// can put files there (mods), so an "mpv.exe" saved as a mod would otherwise run.
+export function customPlayerPath(path: unknown, player: string, exists: (p: string) => boolean, appData?: string): string | null {
     if (typeof path !== "string" || /^[\\/]{2}/.test(path) || !isAbsolute(path)) return null;
+    if (appData && isInside(path, appData)) return null;
     return exists(path) && basename(path).toLowerCase().replace(/\.exe$/, "") === player ? path : null;
+}
+
+// A mod's file name, as a plugin (.plugin.js) or theme (.theme.css): a plain name only. Names come
+// from the page (element attributes, registry links), so "../x" or "..\\x" must never reach the disk.
+export function modFileName(name: unknown, type: "plugin" | "theme"): string | null {
+    if (typeof name !== "string" || !name || name.length > 200) return null;
+    // both separators on every platform: a Windows path written on a Mac is still refused
+    if (basename(name) !== name || /[\\/:\u0000-\u001f]/.test(name) || name.startsWith(".")) return null;
+    return name.endsWith(type === "plugin" ? ".plugin.js" : ".theme.css") ? name : null;
 }
 
 // The streaming server a torrent download goes through: a web address only (a file: one would read local files)
