@@ -110,3 +110,9 @@ for name, px in (("mdpi", 48), ("hdpi", 72), ("xhdpi", 96), ("xxhdpi", 144), ("x
 banner = gradient(1280, 720).convert("RGBA")
 banner.alpha_composite(mark(1280, 720, "HANK", cap=0.30, thread=0.6))
 save(banner.resize((320, 180), Image.LANCZOS), "tv", "app", "src", "main", "res", "drawable", "banner.png")
+
+# The README's banner: the whole name on black
+readme = Image.new("RGBA", (1600, 416), (0, 0, 0, 255))
+readme.alpha_composite(mark(1600, 416, "HANK", cap=0.36, thread=0.6))
+readme.convert("RGB").save(os.path.join(ROOT, "screenshots", "banner.jpg"), quality=90, optimize=True)
+print(os.path.join(ROOT, "screenshots", "banner.jpg"))
