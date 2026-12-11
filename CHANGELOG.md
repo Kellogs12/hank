@@ -15,6 +15,7 @@
 - Terms of use, a privacy policy (what Hank's own servers and problem reports hold), a copyright policy and a security policy are in the repository, linked from the README.
 
 ### Desktop
+- **Faster starts from Torrentio and other resolve links.** On a Mac (and wherever the browser player is used), the streaming server followed the addon's redirect to the debrid file on every read: the probe, each playlist and each piece of video. From far away that added seconds each time, and a 4K film could take 30 seconds to a minute to start. Hank now follows the link once and gives the server the file's own address: in a test with a slow, distant source, the first picture came 20 seconds sooner.
 - Cast to a Chromecast from the player. The new Cast button lists the Chromecasts on your network and plays the stream on the one you pick, from where you are, torrents included (Stremio's streaming server converts it for the TV). Stop casting from the same button. It shows only when your streaming server can cast.
 - On a Mac, a stream opened in IINA keeps its progress, as VLC and mpv already do: Continue Watching, the resume point, and watched at 70%.
 

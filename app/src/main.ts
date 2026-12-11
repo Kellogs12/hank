@@ -9,7 +9,8 @@ import { IPC_CHANNELS, URLS, SERVER_JS_URL } from "./constants";
 import { app } from 'electron';
 if (process.platform === 'linux') app.commandLine.appendSwitch('gtk-version', '3');
 
-import { BrowserWindow, shell } from "electron";
+import { BrowserWindow, session, shell } from "electron";
+import { rewrite } from "./utils/ResolveOnce";
 import { watchLoad } from "./core/LoadWatch";
 import StreamingServer from "./utils/StreamingServer";
 import Helpers from "./utils/Helpers";
@@ -184,6 +185,10 @@ async function useStremioService() {
 }
 
 app.on("ready", async () => {
+    // Resolve links (Torrentio's and others') are followed once, not on every read the server makes
+    session.defaultSession.webRequest.onBeforeRequest({ urls: ["http://127.0.0.1:11470/hlsv2/*", "http://localhost:11470/hlsv2/*"] }, (details, callback) => {
+        rewrite(details.url).then((redirectURL) => callback(redirectURL ? { redirectURL } : {}), () => callback({}));
+    });
     logger.info("Hank version: v" + Updater.getCurrentVersion());
     logger.info("Running on NodeJS version: " + process.version);
     logger.info("Running on Electron version: v" + process.versions.electron);

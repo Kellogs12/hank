@@ -137,7 +137,7 @@ The Backlog above is done. These are new ideas, roughly in the order they'd pay 
 
 | # | Feature | What it does | Effort | Notes |
 |---|---|---|---|---|
-| 1 | Fast start | Pick, and warn about, streams the connection can't keep up with: measure the first seconds of a play, then prefer a cached 1080p over a slow 4K next time, and say "this stream is slower than your connection" instead of a silent spinner | M | From the 3.7 buffering check: a 4K remux needs 25–60 Mbit/s held from the debrid server |
+| 1 | Fast start | Pick, and warn about, streams the connection can't keep up with: measure the first seconds of a play, then prefer a cached 1080p over a slow 4K next time, and say "this stream is slower than your connection" instead of a silent spinner | M | 3.7 fixed the resolve-link part; a 4K remux still needs 25–60 Mbit/s held from the debrid server, and the Mac player reads the source twice (sound and picture) |
 | 2 | Quality preference per device | "Prefer 1080p on this TV / phone", applied to stream sorting, with a separate cap on mobile data | S | Builds on the stream badges |
 | 3 | Up next on every platform | One "next episode" card with a countdown in the desktop, TV and phone players alike, with skip-credits from TheIntroDB | S | Desktop has parts of it |
 | 4 | Home screen widgets | Android and iPhone widgets for Continue Watching and new episodes | M | Uses the phone apps' native rows |
