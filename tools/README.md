@@ -9,21 +9,25 @@ changing the theme, copy it in before releasing:
 node tools/bundle-theme.mjs
 ```
 
+## Icons
+
+`render_icon.py` draws every icon from code (desktop `.png`/`.ico`/`.icns`, iPhone, Android and TV launcher icons, the TV banner, Discord's logo): an H on the red thread. Run `python3 render_icon.py` (Pillow; `iconutil` on a Mac for `.icns`).
+
 ## Intro
 
 The intro is rendered from code, so you can change it and re-render.
 
 | File | What it does |
 |---|---|
-| `render_intro.py` | Renders the picture (1920×1080, 60 fps) as a PNG sequence: the logo landing letter by letter, the push-in, and the 3D tunnel of light ribbons with motion blur, bloom and a saturation-preserving tone map. |
-| `intro_audio.py` | Renders the matching stereo score (letter ticks, "ta-dum", chord, dive whoosh, room reverb), synced to the same timeline. |
+| `render_intro.py` | Renders the picture (1920×1080, 60 fps) as a PNG sequence: a red thread drawn across the dark, pulled taut and plucked, HANK rising out of it and sinking back, with motion blur and bloom. |
+| `intro_audio.py` | Renders the matching stereo sound (the draw of air, a plucked low string, a soft fall), synced to the same timeline. |
 
 Requirements: Python 3 with `numpy` and `Pillow`, `ffmpeg` with `libsvtav1` and `libopus`, and the
 [Bebas Neue](https://github.com/google/fonts/tree/main/ofl/bebasneue) font in `tools/fonts/BebasNeue-Regular.ttf`.
 
 ```bash
 cd tools
-mkdir -p fonts && curl -L -o fonts/BebasNeue-Regular.ttf https://github.com/google/fonts/raw/main/ofl/bebasneue/BebasNeue-Regular.ttf
+mkdir -p fonts && cp ../tv/app/src/mobile/res/font/bebas_neue.ttf fonts/BebasNeue-Regular.ttf
 
 python3 render_intro.py frames            # ~2–3 min on 16 cores
 python3 intro_audio.py score.wav
