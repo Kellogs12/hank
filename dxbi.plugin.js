@@ -126,6 +126,7 @@
     pip: true,
     sleepTimer: true,
     stillWatching: true,
+    pauseInfo: true,
     topTen: true,
     subtitleStyle: "stremio",
     subtitleFont: "default",
@@ -402,6 +403,7 @@
     { key: "whoIsWatching", type: "toggle", label: "Who's watching?", description: "With more than one viewer, choose who's watching at start. Each viewer has their own library, stats, volume and party name.", defaultValue: DEFAULTS.whoIsWatching },
     { key: "sleepTimer", type: "toggle", label: "Sleep timer", description: "Pauses the video after 15, 30, 45 or 60 minutes, or at the end of this episode. On a computer or iPhone it's the moon in the player; on a TV or Android phone, under Speed.", defaultValue: DEFAULTS.sleepTimer },
     { key: "stillWatching", type: "toggle", label: "Ask \"Are you still watching?\"", description: "When a new episode or film starts and nobody has touched anything for 90 minutes, it waits for you before playing on.", defaultValue: DEFAULTS.stillWatching },
+    { key: "pauseInfo", type: "toggle", label: "Info when paused", description: "Paused for a few seconds, the title, episode, year, runtime, rating, a short synopsis and the cast fade in over the video. Play or any key hides it. Not during a watch party.", defaultValue: DEFAULTS.pauseInfo },
     { key: "pip", type: "toggle", label: "Picture-in-picture button", description: "Keep watching in a small floating window while you use other apps. In the Hank app it also keeps playing while you browse Hank.", defaultValue: DEFAULTS.pip },
     { key: "addonTools", type: "toggle", label: "Addon order & backup", description: "Adds a button to the Addons page to reorder your addons (the order streams and catalogs appear in) and to back them up or restore them.", defaultValue: DEFAULTS.addonTools },
     { key: "externalPlayer", type: "toggle", label: "Open in mpv / VLC button", description: "Adds a button to the player that hands the stream to mpv or VLC (only shown when one is installed). Handy when a file stutters or won't play here: they handle more formats and are lighter on slower PCs.", defaultValue: DEFAULTS.externalPlayer },
@@ -453,7 +455,7 @@
     ["Home", ["topTen", "myList", "forYou", "videoRowsOnly", "billboard", "billboardSource", "billboardInterval", "newEpisodes", "airingRow", "whoIsWatching"]],
     ["Hover cards & trailers", ["previews", "trailers", "trailerDelay"]],
     ["Browsing & library", ["watchedTitles", "librarySort", "streamRows", "streamTools", "addonTools", "watchStats", "reviews", "tmdbKey", "mdblistKey", "profileSync", "syncServer"]],
-    ["Player", ["quickPlay", "quickPlayMemory", "quickPlayQuality", "quickPlayFallback", "tvTorrents", "playerExtras", "remainingTime", "playerClock", "seekPreviews", "enhance", "pictureSound", "streamStats", "rememberPlayback", "sleepTimer", "stillWatching", "playerKeys", "pip", "externalPlayer", "convertVideo"]],
+    ["Player", ["quickPlay", "quickPlayMemory", "quickPlayQuality", "quickPlayFallback", "tvTorrents", "playerExtras", "remainingTime", "playerClock", "seekPreviews", "enhance", "pictureSound", "streamStats", "rememberPlayback", "sleepTimer", "stillWatching", "pauseInfo", "playerKeys", "pip", "externalPlayer", "convertVideo"]],
     ["Subtitles", ["subtitleStyle", "subtitleFont", "subtitleCustomFont", "subtitlesStart", "hdrSubtitles"]],
     ["Episodes & skipping", ["skipButtons", "autoSkip", "upNext", "preloadNext", "fillerGuide", "skipFiller"]],
     ["Watch party", ["watchParty", "partyFollow", "partyActivity", "partySounds"]],
@@ -616,6 +618,7 @@
     people: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14.8c1.6.8 2.6 2.6 3 5.2"/></svg>',
     muted: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>',
     sound: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg>',
+    tv: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M8 2.5l4 3.5 4-3.5"/></svg>',
     pip: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="11.5" width="6.5" height="5" rx="1" fill="currentColor"/></svg>',
     chevronLeft: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
     chevronRight: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>',
@@ -8469,6 +8472,26 @@
   .dx-still p { margin: 0; color: rgba(255,255,255,.7); }
   .dx-still-btns { display: flex; flex-wrap: wrap; gap: .6rem; justify-content: center; }
   .dx-still button { min-height: 2.6rem; padding: 0 1.2rem; border: 1px solid rgba(255,255,255,.3); border-radius: .45rem; background: transparent; color: #fff; font: 700 .95rem Inter, system-ui, sans-serif; cursor: pointer; }
+  .dx-xray { position: absolute; inset: 0 auto 0 0; z-index: 2; width: min(40rem, 70vw); padding: 12vh 4% 8rem; display: flex; flex-direction: column; justify-content: center; gap: .6rem; background: linear-gradient(90deg, rgba(0,0,0,.85), rgba(0,0,0,.55) 65%, transparent); color: #fff; font-family: Inter, system-ui, sans-serif; pointer-events: none; opacity: 0; transition: opacity .6s ease; }
+  .dx-xray.is-on { opacity: 1; }
+  .dx-xray h2 { margin: 0; font-size: clamp(1.5rem, 3vw, 2.4rem); font-weight: 800; line-height: 1.15; }
+  .dx-xray h3 { margin: 0; font-size: 1.05rem; font-weight: 700; color: rgba(255,255,255,.85); }
+  .dx-xray p { margin: 0; color: rgba(255,255,255,.78); font-size: .98rem; line-height: 1.5; }
+  .dx-xray .dx-xray-facts { color: rgba(255,255,255,.6); font-weight: 600; font-size: .88rem; }
+  .dx-xray-cast { margin: .6rem 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr)); gap: .8rem; }
+  .dx-xray-cast li { display: flex; flex-direction: column; align-items: center; gap: .25rem; text-align: center; min-width: 0; }
+  .dx-xray-cast img, .dx-xray-cast i { width: 3.6rem; height: 3.6rem; border-radius: 50%; object-fit: cover; background: rgba(255,255,255,.12); display: grid; place-items: center; font: normal 700 1rem Inter, system-ui, sans-serif; color: rgba(255,255,255,.7); }
+  .dx-xray-cast b { font-size: .8rem; line-height: 1.25; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dx-xray-cast span { font-size: .72rem; color: rgba(255,255,255,.55); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dxtv-sheet { width: 64rem; }
+  .dxtv-body { flex: 1; overflow-y: auto; padding: 0 1.4rem 1.3rem; }
+  .dxtv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: .6rem; }
+  .dxtv-ch { display: flex; flex-direction: column; align-items: flex-start; gap: .35rem; min-width: 0; padding: .7rem; border: 0; border-radius: .6rem; background: rgba(255,255,255,.05); color: #fff; text-align: left; cursor: pointer; font-family: Inter, system-ui, sans-serif; }
+  .dxtv-ch:hover, .dxtv-ch:focus-visible { background: rgba(255,255,255,.13); outline: 2px solid var(--dx-accent, #e50914); outline-offset: 1px; }
+  .dxtv-ch img, .dxtv-ch i { width: 100%; height: 4.5rem; object-fit: contain; border-radius: .4rem; background: rgba(255,255,255,.06); }
+  .dxtv-ch b { max-width: 100%; font: 700 .9rem/1.3 Inter, system-ui, sans-serif !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dxtv-on { max-width: 100%; color: rgba(255,255,255,.6); font: 500 .76rem/1.4 Inter, system-ui, sans-serif !important; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .dxtv-on em { font-style: normal; font-weight: 700; color: rgba(255,255,255,.85); }
   .dx-still button.is-primary { background: #fff; border-color: #fff; color: #000; }
   .dx-still button:focus-visible { outline: 3px solid var(--dx-accent, #e50914); outline-offset: 2px; }
   .dxe-hidden-list { display: flex; flex-direction: column; gap: .5rem; width: min(34rem, 90vw); max-height: 55vh; overflow: auto; }
@@ -13794,6 +13817,7 @@
       };
       const items = [];
       if (settings.watchStats) items.push(make("Your stats", ICONS.chart, () => statsPanel.open()));
+      items.push(make("Live TV", ICONS.tv, () => liveTv.open()));
       items.push(make("Tracking", ICONS.anime, () => animeSync.open()));
       items.push(make("Debrid accounts", ICONS.key, () => debridAccounts.open()));
       if (settings.whoIsWatching) items.push(make("Who's watching?", ICONS.people, () => whoIsWatching.open()));
@@ -13934,6 +13958,273 @@
       this.cancel();
       this.el?.remove();
       this.el = null;
+    },
+  };
+
+  // ---------------------------------------------------------------------------
+  // Reading Stremio metadata for the pause info and the Live TV guide. Plain functions of the
+  // meta, so tools/xray-livetv-test.mjs can run them on their own.
+  // ---------------------------------------------------------------------------
+
+  // Whole sentences up to `max` characters, so it reads at a glance over the video
+  function shortSynopsis(text, max = 320) {
+    const s = String(text || "").replace(/\s+/g, " ").trim();
+    if (s.length <= max) return s;
+    const cut = s.slice(0, max);
+    const end = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("! "), cut.lastIndexOf("? "));
+    return end > max / 2 ? cut.slice(0, end + 1) : `${cut.slice(0, cut.lastIndexOf(" ")).replace(/[,;:]$/, "")}…`;
+  }
+
+  // What the pause info shows, from the player's meta (Stremio's core turns an addon's cast,
+  // imdbRating and so on into `links`) and the id of the video playing (an episode's own id)
+  function pauseDetails(meta, videoId) {
+    if (!meta || typeof meta !== "object" || typeof meta.name !== "string") return null;
+    const num = (x) => (x === null || x === undefined || x === "" || !Number.isFinite(+x) ? null : +x);
+    const video = (Array.isArray(meta.videos) ? meta.videos : []).find((v) => v && v.id === videoId && v.id !== meta.id) || null;
+    const links = Array.isArray(meta.links) ? meta.links : [];
+    const imdbLink = links.find((l) => l && l.category === "imdb");
+    // (the Kitsu addon puts its own score in the "imdb" link: not an IMDb rating)
+    const rating = imdbLink && !/kitsu\./i.test(imdbLink.url || "") ? parseFloat(imdbLink.name) : parseFloat(meta.imdbRating);
+    const https = (u) => (typeof u === "string" && /^https:\/\//.test(u) ? u : null);
+    // Some metadata addons send app_extras.cast, with characters and photos; otherwise the names
+    const extras = meta.app_extras && Array.isArray(meta.app_extras.cast) ? meta.app_extras.cast : [];
+    let cast = extras.filter((p) => p && typeof p.name === "string").map((p) => ({ name: p.name.trim(), role: String(p.character || "").trim(), photo: https(p.photo) }));
+    if (!cast.length) {
+      const named = links.filter((l) => l && l.category === "Cast" && typeof l.name === "string").map((l) => l.name);
+      cast = (named.length ? named : Array.isArray(meta.cast) ? meta.cast.filter((n) => typeof n === "string") : []).map((name) => ({ name: name.trim(), role: "", photo: null }));
+    }
+    const imdb = [meta.imdb_id, meta.id, imdbLink && (/tt\d+/.exec(imdbLink.url || "") || [])[0]].find((x) => /^tt\d+$/.test(x || "")) || null;
+    return {
+      title: meta.name.trim(),
+      type: meta.type,
+      imdb,
+      episode: video ? { season: num(video.season), number: num(video.episode ?? video.number), name: String(video.title || video.name || "").trim() } : null,
+      year: String(meta.releaseInfo || meta.year || "").trim(),
+      runtime: String((video && video.runtime) || meta.runtime || "").trim(),
+      rating: Number.isFinite(rating) && rating > 0 ? rating : null,
+      synopsis: shortSynopsis((video && (video.overview || video.description)) || meta.description),
+      cast: cast.filter((p) => p.name).slice(0, 8),
+    };
+  }
+
+  // A TV channel's "now" and "next": from `videos` with `released` start times (a schedule), or
+  // from the lines EPG addons write in the description ("NOW: …", "Next: …", a list under
+  // "Upcoming"). { now, next }, each { title, at } (at: the start time, or null) or null.
+  function tvNowNext(meta, now = Date.now()) {
+    const clean = (x) => String(x || "").replace(/\s+/g, " ").trim().slice(0, 100);
+    const shows = (Array.isArray(meta && meta.videos) ? meta.videos : [])
+      .map((v) => ({ title: clean(v && (v.title || v.name)), at: Date.parse(v && v.released) }))
+      .filter((v) => v.title && Number.isFinite(v.at))
+      .sort((a, b) => a.at - b.at);
+    if (shows.length) {
+      const i = shows.findIndex((v) => v.at > now);
+      const current = i === -1 ? shows[shows.length - 1] : shows[i - 1];
+      // shortcut: nothing after it in the schedule, so the last show counts as on only for 3 hours
+      // after it starts; a schedule with end times would say for sure
+      const on = current && (i !== -1 || now - current.at < 3 * 3600e3) ? current : null;
+      return { now: on, next: i === -1 ? null : shows[i] };
+    }
+    const text = String((meta && meta.description) || "");
+    const line = (re) => clean((re.exec(text) || [])[1]);
+    const onNow = line(/^[^\p{L}\d\n]*(?:now|on now|live now|now playing)\s*[:\-–]\s*(.+)$/imu);
+    const next = line(/^[^\p{L}\d\n]*(?:next|up next|later)\s*[:\-–]\s*(.+)$/imu) || line(/upcoming\s*:?[^\n]*\n\s*(\S.*)/i);
+    return { now: onNow ? { title: onNow, at: null } : null, next: next ? { title: next, at: null } : null };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Pause info (like X-Ray): paused for a few seconds, what's playing fades in over the video.
+  // It takes no focus and no clicks, so the remote and the mouse work as before; play, any key or
+  // a click hides it. Only where Stremio's own web player plays (Hank's native players have none).
+  // ---------------------------------------------------------------------------
+  const PAUSE_INFO_AFTER = 4000;
+
+  const pauseInfo = {
+    el: null,
+    timer: null,
+    token: null,
+    hash: null,
+    data: null,
+
+    onPause: (e) => { if (e.target.tagName === "VIDEO") pauseInfo.wait(e.target); },
+    onPlay: (e) => { if (e.target.tagName === "VIDEO") pauseInfo.hide(); },
+    onInput: () => pauseInfo.hide(),
+
+    wait(v) {
+      this.hide();
+      // Not in a watch party: anyone's pause pauses everyone, so it would cover every screen each
+      // time someone stops to talk, over the party's own chat
+      if (!settings.pauseInfo || currentRoute() !== "player" || v.ended || watchParty.party?.active) return;
+      const token = (this.token = {});
+      const loading = this.load();
+      this.timer = setTimeout(async () => {
+        const data = await loading;
+        // still paused, and not under "Are you still watching?" or the sleep timer's card
+        if (this.token !== token || !data || !v.paused || !v.isConnected || currentRoute() !== "player" || document.querySelector(".dx-still")) return;
+        this.show(v, data);
+      }, PAUSE_INFO_AFTER);
+    },
+
+    // Once per video: the player's meta, and cast photos when the meta has none
+    load() {
+      if (this.hash === location.hash && this.data) return this.data;
+      const hash = (this.hash = location.hash);
+      this.data = (async () => {
+        const { getState } = core();
+        if (!getState) return null;
+        const s = await getState("player").catch(() => null);
+        const meta = s && s.metaItem && s.metaItem.type === "Ready" ? s.metaItem.content : null;
+        const path = s && s.selected && s.selected.streamRequest && s.selected.streamRequest.path;
+        const d = pauseDetails(meta, path && path.id);
+        if (!d) return null;
+        // The photos Hank's cast screens use: TMDB's with a TMDB key, else Wikipedia's (3s at most)
+        if (d.imdb && d.cast.length && !d.cast.some((p) => p.photo)) {
+          const found = await Promise.race([api.phone.cast(d.type, d.imdb, d.cast).catch(() => null), new Promise((r) => setTimeout(r, 3000, null))]);
+          const people = Array.isArray(found) ? found.filter((p) => p && p.name && p.role !== "Director") : [];
+          if (people.length) d.cast = people.slice(0, 8).map((p) => ({ name: String(p.name), role: String(p.role || ""), photo: /^https:\/\//.test(p.photo || "") ? p.photo : null }));
+        }
+        return d;
+      })();
+      // (not ready yet: the next pause asks again)
+      this.data.then((d) => { if (!d && this.hash === hash) this.hash = null; });
+      return this.data;
+    },
+
+    show(v, d) {
+      ensureExtrasStyle();
+      const ep = d.episode;
+      const number = ep && ep.number !== null ? (ep.season !== null ? `S${ep.season} · E${ep.number}` : `Episode ${ep.number}`) : "";
+      const epLine = ep ? [number, ep.name].filter(Boolean).join("  ") : "";
+      const facts = [d.year, d.runtime, d.rating ? `IMDb ${d.rating.toFixed(1)}` : ""].filter(Boolean);
+      const initials = (name) => name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("");
+      const box = document.createElement("div");
+      box.className = "dx-xray";
+      box.setAttribute("role", "note");
+      box.setAttribute("aria-label", "About this video");
+      box.innerHTML = `<h2>${esc(d.title)}</h2>${epLine ? `<h3>${esc(epLine)}</h3>` : ""}
+        ${facts.length ? `<p class="dx-xray-facts">${facts.map(esc).join(" · ")}</p>` : ""}
+        ${d.synopsis ? `<p>${esc(d.synopsis)}</p>` : ""}
+        ${d.cast.length ? `<ul class="dx-xray-cast">${d.cast.map((p) => `<li>${p.photo ? `<img src="${esc(p.photo)}" alt="" loading="lazy">` : `<i>${esc(initials(p.name))}</i>`}<b>${esc(p.name)}</b>${p.role ? `<span>${esc(p.role)}</span>` : ""}</li>`).join("")}</ul>` : ""}`;
+      (v.closest('[class*="player-container"]') || document.body).append(box);
+      this.el = box;
+      requestAnimationFrame(() => box.classList.add("is-on"));
+    },
+
+    hide() {
+      clearTimeout(this.timer);
+      this.timer = null;
+      this.token = null;
+      this.el?.remove();
+      this.el = null;
+    },
+
+    start() {
+      // (media events don't bubble: caught on the way down)
+      document.addEventListener("pause", this.onPause, true);
+      document.addEventListener("play", this.onPlay, true);
+      for (const t of ["keydown", "pointerdown"]) document.addEventListener(t, this.onInput, true);
+    },
+
+    stop() {
+      document.removeEventListener("pause", this.onPause, true);
+      document.removeEventListener("play", this.onPlay, true);
+      for (const t of ["keydown", "pointerdown"]) document.removeEventListener(t, this.onInput, true);
+      this.hide();
+    },
+  };
+
+  // ---------------------------------------------------------------------------
+  // Live TV (profile menu): the channels in your addons' "tv" catalogs, with what's on now and
+  // next when their metadata says. A channel opens on its Stremio page, as from Discover.
+  // ---------------------------------------------------------------------------
+  const liveTv = {
+    el: null,
+
+    open() {
+      ensureExtrasStyle();
+      this.close();
+      const el = document.createElement("div");
+      el.className = "dxe-modal";
+      el.innerHTML = `<div class="dxe-sheet is-wide dxtv-sheet" role="dialog" aria-label="Live TV">
+        <div class="dxe-head"><b>Live TV<small>Channels from your addons</small></b><button class="dxe-btn" data-act="close">Close</button></div>
+        <div class="dxtv-body"><p class="dxe-empty">Loading channels…</p></div></div>`;
+      for (const type of ["keydown", "keyup", "keypress"]) el.addEventListener(type, (e) => {
+        e.stopPropagation();
+        if (e.type === "keydown" && e.key === "Escape") this.close();
+      });
+      el.addEventListener("click", (e) => {
+        const ch = e.target.closest("[data-ch]");
+        if (e.target === el || e.target.closest("[data-act=close]")) this.close();
+        else if (ch) {
+          this.close();
+          location.hash = `#/detail/tv/${encodeURIComponent(ch.dataset.ch)}`;
+        }
+      });
+      document.body.append(el);
+      this.el = el;
+      this.load(el).catch(() => {
+        if (this.el === el) el.querySelector(".dxtv-body").innerHTML = '<p class="dxe-empty">Couldn\'t load the channels. Try again in a moment.</p>';
+      });
+    },
+
+    close() {
+      if (this.el) this.el.remove();
+      this.el = null;
+    },
+
+    async load(el) {
+      await metadataSource.refresh();
+      const lists = [];
+      for (const addon of metadataSource.addons) {
+        for (const c of Array.isArray(addon.manifest.catalogs) ? addon.manifest.catalogs : []) {
+          if (!c || c.type !== "tv" || (Array.isArray(c.extra) ? c.extra : []).some((x) => x && x.isRequired)) continue;
+          const url = metadataSource.url(addon, "catalog", "tv", c.id);
+          if (url) lists.push({ addon, url, name: [addon.manifest.name, c.name].filter(Boolean).join(" · ") });
+        }
+      }
+      const body = el.querySelector(".dxtv-body");
+      if (!lists.length) {
+        body.innerHTML = '<p class="dxe-empty">None of your addons has TV channels.</p>';
+        return;
+      }
+      await Promise.all(lists.map(async (l) => {
+        const j = await fetch(l.url, { signal: AbortSignal.timeout(8000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+        l.metas = (Array.isArray(j && j.metas) ? j.metas : []).filter((m) => m && typeof m.id === "string" && typeof m.name === "string").slice(0, 200);
+      }));
+      if (this.el !== el) return;
+      const found = lists.filter((l) => l.metas.length);
+      if (!found.length) {
+        body.innerHTML = '<p class="dxe-empty">Your TV addons have no channels right now.</p>';
+        return;
+      }
+      body.innerHTML = found.map((l) => `<div class="dxe-section"><div class="dxe-label">${esc(l.name)}</div><div class="dxtv-grid">${l.metas.map((m) => {
+        const img = [m.logo, m.poster].find((u) => typeof u === "string" && /^https:\/\//.test(u));
+        return `<button class="dxtv-ch" data-ch="${esc(m.id)}">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : "<i></i>"}<b>${esc(m.name)}</b><span class="dxtv-on">${this.lines(tvNowNext(m))}</span></button>`;
+      }).join("")}</div></div>`).join("");
+      // Catalogs often list channels without their schedule: ask the channel's own addon, a few
+      // at a time. shortcut: the first 60 channels only, enough for a screen or two; fetch the rest
+      // as they scroll into view if people keep big channel lists
+      const todo = [];
+      for (const l of found) for (const m of l.metas) {
+        const known = tvNowNext(m);
+        if (!known.now && !known.next && addonServes(l.addon.manifest, "meta", "tv", m.id)) todo.push({ addon: l.addon, m });
+      }
+      const queue = todo.slice(0, 60);
+      const worker = async () => {
+        for (let job; (job = queue.shift()) && this.el === el;) {
+          const url = metadataSource.url(job.addon, "meta", "tv", job.m.id);
+          const j = url ? await fetch(url, { signal: AbortSignal.timeout(6000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null) : null;
+          const html = j && j.meta ? this.lines(tvNowNext(j.meta)) : "";
+          const spot = html && [...el.querySelectorAll(".dxtv-ch")].find((b) => b.dataset.ch === job.m.id);
+          if (spot) spot.querySelector(".dxtv-on").innerHTML = html;
+        }
+      };
+      await Promise.all([worker(), worker(), worker(), worker()]);
+    },
+
+    // "Now" and "Next" as two short lines; nothing when the channel doesn't say
+    lines({ now, next }) {
+      const time = (at) => (at ? `${new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} ` : "");
+      return [now && `<em>Now</em> ${esc(now.title)}`, next && `<em>Next</em> ${esc(time(next.at))}${esc(next.title)}`].filter(Boolean).join("<br>");
     },
   };
 
@@ -18687,6 +18978,7 @@
     animeSync.start();
     tracking.start();
     sleepTimer.start();
+    pauseInfo.start();
     window.addEventListener("message", trailer.onMessage);
     window.addEventListener("beforeunload", onLeave);
     fixThemeLink();
@@ -20414,6 +20706,7 @@
       animeSync.stop();
       tracking.stop();
       sleepTimer.stop();
+      pauseInfo.stop();
       window.__dxbiMpv?.set("sub-font", "sans-serif");
       applyNativeSubtitleStyle("stremio");
       frame.ensure(null);
