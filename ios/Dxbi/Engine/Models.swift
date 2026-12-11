@@ -348,6 +348,30 @@ struct ListRow {
     }
 }
 
+/** A file in the viewer's debrid account (Your debrid cloud): played by id, which phone.debridCloudPlay turns into a link */
+struct CloudFile: Identifiable {
+    var id: String
+    var name: String
+    var size: Int64
+}
+
+/** One of phone.homeRows: From your Letterboxd's titles, or Your debrid cloud's files ("debrid") */
+struct HomeRow {
+    var name: String
+    var kind: String
+    var titles: [Title] = []
+    var files: [CloudFile] = []
+    init(_ o: JSON) {
+        name = o.string("name")
+        kind = o.string("kind")
+        if kind == "debrid" {
+            files = o.objects("items").map { CloudFile(id: $0.string("id"), name: $0.string("name"), size: Int64($0.double("size"))) }
+        } else {
+            titles = o.objects("items").map(Title.init)
+        }
+    }
+}
+
 struct Airing: Identifiable {
     var id: String
     var name: String

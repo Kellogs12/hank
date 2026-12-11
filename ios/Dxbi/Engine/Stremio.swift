@@ -25,6 +25,8 @@ final class Stremio {
     var myList: [ListRow] = []
     var forYou: ListRow?
     var airing: [Airing] = []
+    /** Your debrid cloud and From your Letterboxd (phone.homeRows) */
+    var homeRows: [HomeRow] = []
     var layout = HomeLayout()
     var viewers: [Viewer] = []
     var viewer: Viewer?
@@ -52,6 +54,7 @@ final class Stremio {
     @ObservationIgnored private var board: JSON?
     @ObservationIgnored private var nextTarget = Target.player
     @ObservationIgnored private var extrasTask: Task<Void, Never>?
+    @ObservationIgnored private var homeRowsTask: Task<Void, Never>?
     @ObservationIgnored private var lastContinue: String?
     /**
      * A stream handed to Infuse: the page waits on its player screen until Infuse's x-success link
@@ -73,6 +76,7 @@ final class Stremio {
         myList = (savedList("x.myList") ?? []).map(ListRow.init)
         forYou = savedList("x.forYou")?.first.map(ListRow.init).flatMap { $0.items.isEmpty ? nil : $0 }
         airing = (savedList("x.airing") ?? []).map(Airing.init)
+        homeRows = (savedList("x.homeRows") ?? []).map(HomeRow.init)
         layout = HomeLayout(cache.string(forKey: "x.layout").flatMap { Json.decode($0) as? JSON })
         rows = layout.arrange(Row.list(board))
 
@@ -173,6 +177,16 @@ final class Stremio {
 
     func refreshExtras() {
         extrasTask?.cancel()
+        homeRowsTask?.cancel()
+        // Your debrid cloud and From your Letterboxd fetch from the internet, for up to 15 seconds:
+        // alongside the rest. (An older plugin has no homeRows: the answer is nil and Home stays as it was)
+        homeRowsTask = Task {
+            guard let list = await dx("phone.homeRows") as? [Any], !Task.isCancelled else { return }
+            let rows = list.compactMap { $0 as? JSON }
+            homeRows = rows.map(HomeRow.init)
+            // (the debrid files only while the app's open, as the plugin keeps them: their names say what's in the account)
+            cache.set(Json.encode(rows.filter { $0.string("kind") != "debrid" }), forKey: "x.homeRows")
+        }
         extrasTask = Task {
             if let v = await dx("phone.viewers") as? JSON {
                 viewers = v.objects("list").map { Viewer(id: $0.string("id"), name: $0.string("name")) }
@@ -574,6 +588,21 @@ final class Stremio {
             return .success((code as? String) ?? "")
         } catch {
             return .failure(Page.Failure(message: error.localizedDescription))
+        }
+    }
+
+    /** A file from Your debrid cloud: its service unlocks a link, which plays in dx.bi's own player */
+    func play(cloud file: CloudFile) {
+        Task {
+            let answer = await ask("dx", ["method": "phone.debridCloudPlay", "args": [file.id]], timeout: 45) as? JSON
+            // (the plugin only gives https links; checked again here, as it goes straight to the player)
+            guard let link = answer?.text("url"), let url = URL(string: link), url.scheme == "https", url.host?.isEmpty == false else {
+                show(answer?.text("error") ?? "Couldn't get a link to play that. Try again in a moment.")
+                return
+            }
+            let playback = Playback(payload: ["url": link, "title": answer?.text("title") ?? file.name], stremio: self)
+            self.playback = playback
+            PlayerHost.show(playback, stremio: self)
         }
     }
 
