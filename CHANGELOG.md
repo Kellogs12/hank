@@ -12,8 +12,8 @@
 - Live TV, in the profile menu: every channel from your addons' TV catalogs in one grid, with what's on now and next when the addon says. Pick a channel to open it as usual. With no TV addon installed, it says so.
 - **Shared lists.** Share a library folder with someone: Library → pick a folder → Share gives a link that holds the list itself (no account or server needed). Opening the link in Hank, or pasting it into Library → Open a shared list, shows the titles to add to My List one by one or all at once. Only titles with IMDb ids travel, up to 100 a list.
 - **Guided setup.** On a new device, Hank walks through a few steps you can skip: who's watching (with more than one viewer), Home's free catalog addons, a link to Debrid accounts, and the accent colour and Home layout. It shows once, never on a profile that's already set up, and again from Settings → Hank → Guided setup or the profile menu.
-
 - Terms of use, a privacy policy (what Hank's own servers and problem reports hold), a copyright policy and a security policy are in the repository, linked from the README.
+
 ### Desktop
 - Cast to a Chromecast from the player. The new Cast button lists the Chromecasts on your network and plays the stream on the one you pick, from where you are, torrents included (Stremio's streaming server converts it for the TV). Stop casting from the same button. It shows only when your streaming server can cast.
 - On a Mac, a stream opened in IINA keeps its progress, as VLC and mpv already do: Continue Watching, the resume point, and watched at 70%.
