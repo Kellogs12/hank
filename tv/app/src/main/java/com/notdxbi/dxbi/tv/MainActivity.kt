@@ -191,6 +191,17 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // Android is running short of memory (1.5–2 GB sticks, most often with the player open over the
+    // page): the page goes light for the rest of this run, so its engine is less likely to be closed.
+    // (Android 14 and later no longer send these levels; the WebView frees its own caches either way.)
+    @Suppress("DEPRECATION")
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level == TRIM_MEMORY_RUNNING_LOW || level == TRIM_MEMORY_RUNNING_CRITICAL) {
+            js("window.__dxbi && window.__dxbi.lowMemory && window.__dxbi.lowMemory()")
+        }
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         // Any key skips the intro (and isn't passed on to the page underneath)
         intro?.takeIf { it.showing }?.let {

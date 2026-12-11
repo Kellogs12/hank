@@ -117,16 +117,16 @@ These come from the same research but don't fit in 17 weeks:
 
 | Item | Basis |
 |---|---|
-| Debrid cloud row | R-Kodi, unverified |
-| Progress back from external players (IINA, VLC, MX, Infuse) | R-Stremio26 |
+| ~~Debrid cloud row~~ (unreleased: *Your debrid cloud* Home row, Real-Debrid and TorBox) | R-Kodi, unverified |
+| ~~Progress back from external players (IINA, VLC, MX, Infuse)~~ (unreleased: desktop VLC, mpv and IINA; Android phone VLC, MX Player, Just Player and mpv; Infuse on iPhone. VLC for iOS sends nothing back, so it records nothing) | R-Stremio26 |
 | ~~AirPlay on iPhone~~ (unreleased: AirPlay button in the player) | `Page.swift:55` |
-| Chromecast from desktop | Android phone only today |
-| Live TV guide | R-Stremio26 |
+| ~~Chromecast from desktop~~ (unreleased: Cast button in the player, through the streaming server) | Android phone only today |
+| ~~Live TV guide~~ (unreleased: profile menu → Live TV) | R-Stremio26 |
 | ~~Translations~~ (unreleased: Hank's settings and main screens in Spanish, French, German, Portuguese (Brazil) and Italian, following Stremio's language) | No locale files today |
-| X-Ray-style pause info | Prime Video X-Ray |
-| Shared lists | R-Plex |
+| ~~X-Ray-style pause info~~ (unreleased: Settings → Player → Info when paused) | Prime Video X-Ray |
+| ~~Shared lists~~ (unreleased: Share on a library folder, and Open a shared list) | R-Plex |
 | ~~Self-hostable sync~~ (unreleased: *your own server* setting) | R-Nuvio |
 | Splitting `dxbi.plugin.js` (18k lines) | Codebase |
-| Letterboxd rows | Stremboxd |
-| Low-end TV pass | #56 |
-| Guided setup | `tools/starter-addons-test.mjs` |
+| ~~Letterboxd rows~~ (unreleased: *From your Letterboxd* Home row, desktop) | Stremboxd |
+| ~~Low-end TV pass~~ (unreleased: lighter Home passes, Lite mode from Android's memory) | #56 |
+| ~~Guided setup~~ (unreleased: first-run steps, again from Settings) | `tools/starter-addons-test.mjs` |

@@ -90,6 +90,7 @@ jobs:
           node tools/stream-health-test.mjs
           node tools/debrid-accounts-test.mjs
           node tools/caching-progress-test.mjs
+          node tools/home-rows-test.mjs
           node tools/library-folders-test.mjs
           node tools/remind-me-test.mjs
           node tools/phone-debrid-test.mjs
@@ -100,10 +101,18 @@ jobs:
         run: node tools/sleep-timer-test.mjs
       - name: Just press Play picks the right stream
         run: node tools/quick-play-test.mjs
+      - name: Pause info and the Live TV guide read metadata right
+        run: node tools/xray-livetv-test.mjs
+      - name: Cast to a Chromecast through the streaming server
+        run: node tools/cast-test.mjs
       - name: VLC and mpv added to Stremio's external player menu
         run: node tools/external-choices-test.mjs
       - name: Signed out, Hank starts with its addons (no keys)
         run: node tools/starter-addons-test.mjs
+      - name: Guided setup on a new device (no key fields)
+        run: node tools/guided-setup-test.mjs
+      - name: Shared lists carry only IMDb ids and a plain name
+        run: node tools/shared-lists-test.mjs
       - name: Times follow the device's clock
         run: node tools/device-clock-test.mjs
       - name: Anime links

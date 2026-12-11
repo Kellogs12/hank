@@ -149,6 +149,7 @@
     pip: true,
     sleepTimer: true,
     stillWatching: true,
+    pauseInfo: true,
     topTen: true,
     subtitleStyle: "stremio",
     subtitleFont: "default",
@@ -160,6 +161,8 @@
     preloadNext: true,
     liteMode: "auto",
     forYou: true,
+    debridCloud: true,
+    letterboxdUser: "",
     quickPlay: false,
     quickPlayMemory: "series",
     quickPlayQuality: "best",
@@ -229,7 +232,7 @@
         { label: t("Yellow"), value: "yellow" },
       ],
     },
-    { key: "liteMode", type: "select", label: t("Lite mode"), description: t("For slower TV boxes: loads fewer Home rows at once, skips hover cards and sharper posters, and ignores presses that arrive too late. Auto turns on with 2 GB of memory or less."), defaultValue: DEFAULTS.liteMode, tvOnly: true, options: [{ label: t("Auto"), value: "auto" }, { label: t("On"), value: "on" }, { label: t("Off"), value: "off" }] },
+    { key: "liteMode", type: "select", label: t("Lite mode"), description: t("For slower TV boxes: loads fewer Home rows at once, skips hover cards and sharper posters, and ignores presses that arrive too late. Auto turns on with 2 GB of memory or less, or when the TV runs short of memory."), defaultValue: DEFAULTS.liteMode, tvOnly: true, options: [{ label: t("Auto"), value: "auto" }, { label: t("On"), value: "on" }, { label: t("Off"), value: "off" }] },
     { key: "forYou", type: "toggle", label: t("Because you watched"), description: t("A Home row based on what you watched last, skipped for kids viewers. Popular titles in the same genres, or real recommendations if you add a TMDB key below."), defaultValue: DEFAULTS.forYou },
     { key: "quickPlay", type: "toggle", label: t("Just press Play"), description: t("Play and episode clicks start the best stream straight away, and Hank remembers what you choose. Skips streams that would start a new debrid download."), defaultValue: DEFAULTS.quickPlay },
     { key: "quickPlayMemory", type: "select", label: t("Remember my stream choice"), defaultValue: DEFAULTS.quickPlayMemory, options: [{ label: t("For each series"), value: "series" }, { label: t("Everywhere"), value: "global" }] },
@@ -418,6 +421,8 @@
     { key: "fillerGuide", type: "toggle", label: t("Anime filler guide"), description: t("Marks filler and mixed episodes in long anime (from animefillerlist.com) and dims filler in the episode list."), defaultValue: DEFAULTS.fillerGuide },
     { key: "skipFiller", type: "toggle", label: t("Skip filler episodes"), description: t("Up next jumps over filler to the next canon episode, picking the same release."), defaultValue: DEFAULTS.skipFiller },
     { key: "newEpisodes", type: "toggle", label: t("New episode badges"), description: t("Marks shows in your library that have an episode you haven't seen since it came out."), defaultValue: DEFAULTS.newEpisodes },
+    { key: "debridCloud", type: "toggle", label: t("Your debrid cloud"), description: t("A row on Home with the videos already in your Real-Debrid or TorBox account (added in Debrid accounts). Press one to play it. Not on the phone apps' Home yet."), defaultValue: DEFAULTS.debridCloud },
+    { key: "letterboxdUser", type: "input", label: t("From your Letterboxd"), description: t("A Letterboxd username: a Home row with the films from that profile's public feed. Desktop app only (Letterboxd doesn't let other sites read its feed)."), defaultValue: DEFAULTS.letterboxdUser },
     { key: "airingRow", type: "toggle", label: t("Airing this week"), description: t("A row on Home with upcoming episodes of shows in your library, with countdowns."), defaultValue: DEFAULTS.airingRow },
     { key: "rememberPlayback", type: "toggle", label: t("Remember volume, speed & fit"), description: t("Every stream starts at the volume, speed and Fit / Crop / Stretch you last used."), defaultValue: DEFAULTS.rememberPlayback },
     { key: "playerKeys", type: "toggle", label: t("Extra keyboard shortcuts"), description: t("0–9 jump to 0–90% of the video, and ? shows every shortcut."), defaultValue: DEFAULTS.playerKeys },
@@ -425,6 +430,7 @@
     { key: "whoIsWatching", type: "toggle", label: t("Who's watching?"), description: t("With more than one viewer, choose who's watching at start. Each viewer has their own library, stats, volume and party name."), defaultValue: DEFAULTS.whoIsWatching },
     { key: "sleepTimer", type: "toggle", label: t("Sleep timer"), description: t("Pauses the video after 15, 30, 45 or 60 minutes, or at the end of this episode. On a computer or iPhone it's the moon in the player; on a TV or Android phone, under Speed."), defaultValue: DEFAULTS.sleepTimer },
     { key: "stillWatching", type: "toggle", label: t("Ask \"Are you still watching?\""), description: t("When a new episode or film starts and nobody has touched anything for 90 minutes, it waits for you before playing on."), defaultValue: DEFAULTS.stillWatching },
+    { key: "pauseInfo", type: "toggle", label: t("Info when paused"), description: t("Paused for a few seconds, the title, episode, year, runtime, rating, a short synopsis and the cast fade in over the video. Play or any key hides it. Not during a watch party."), defaultValue: DEFAULTS.pauseInfo },
     { key: "pip", type: "toggle", label: t("Picture-in-picture button"), description: t("Keep watching in a small floating window while you use other apps. In the Hank app it also keeps playing while you browse Hank."), defaultValue: DEFAULTS.pip },
     { key: "addonTools", type: "toggle", label: t("Addon order & backup"), description: t("Adds a button to the Addons page to reorder your addons (the order streams and catalogs appear in) and to back them up or restore them."), defaultValue: DEFAULTS.addonTools },
     { key: "externalPlayer", type: "toggle", label: t("Open in mpv / VLC button"), description: t("Adds a button to the player that hands the stream to mpv or VLC (only shown when one is installed). Handy when a file stutters or won't play here: they handle more formats and are lighter on slower PCs."), defaultValue: DEFAULTS.externalPlayer },
@@ -473,10 +479,10 @@
   // option carries its group's name, and they're listed group by group.
   const SETTING_GROUPS = [
     [t("Look"), ["liteMode", "accent", "posterAccent", "focusColour", "builtInTheme", "crispPosters", "ratings", "animeTitles", "wideContinue"]],
-    [t("Home"), ["topTen", "myList", "forYou", "videoRowsOnly", "billboard", "billboardSource", "billboardInterval", "newEpisodes", "airingRow", "whoIsWatching"]],
+    [t("Home"), ["topTen", "myList", "forYou", "videoRowsOnly", "billboard", "billboardSource", "billboardInterval", "newEpisodes", "airingRow", "debridCloud", "letterboxdUser", "whoIsWatching"]],
     [t("Hover cards & trailers"), ["previews", "trailers", "trailerDelay"]],
     [t("Browsing & library"), ["watchedTitles", "librarySort", "streamRows", "streamTools", "addonTools", "watchStats", "reviews", "tmdbKey", "mdblistKey", "profileSync", "syncServer"]],
-    [t("Player"), ["quickPlay", "quickPlayMemory", "quickPlayQuality", "quickPlayFallback", "tvTorrents", "playerExtras", "remainingTime", "playerClock", "seekPreviews", "enhance", "pictureSound", "streamStats", "rememberPlayback", "sleepTimer", "stillWatching", "playerKeys", "pip", "externalPlayer", "convertVideo"]],
+    [t("Player"), ["quickPlay", "quickPlayMemory", "quickPlayQuality", "quickPlayFallback", "tvTorrents", "playerExtras", "remainingTime", "playerClock", "seekPreviews", "enhance", "pictureSound", "streamStats", "rememberPlayback", "sleepTimer", "stillWatching", "pauseInfo", "playerKeys", "pip", "externalPlayer", "convertVideo"]],
     [t("Subtitles"), ["subtitleStyle", "subtitleFont", "subtitleCustomFont", "subtitlesStart", "hdrSubtitles"]],
     [t("Episodes & skipping"), ["skipButtons", "autoSkip", "upNext", "preloadNext", "fillerGuide", "skipFiller"]],
     [t("Watch party"), ["watchParty", "partyFollow", "partyActivity", "partySounds"]],
@@ -496,9 +502,20 @@
   const settings = { ...DEFAULTS };
   // Slower TV boxes: 2 GB covers the Mi Box, onn and Chromecast models people report as slow
   const lite = {
+    lowMemory: false, // Android said it's short of memory this run (see api.lowMemory)
     get on() {
       if (!IN_TV || settings.liteMode === "off") return false;
-      return settings.liteMode === "on" || (navigator.deviceMemory || 8) <= 2 || (performance.memory?.jsHeapSizeLimit || Infinity) <= 512e6;
+      return settings.liteMode === "on" || this.lowMemory || (navigator.deviceMemory || 8) <= 2 || (performance.memory?.jsHeapSizeLimit || Infinity) <= 512e6 || this.smallDevice;
+    },
+    // Android's own count, for WebViews that don't give navigator.deviceMemory (asked once: it's a call to the app)
+    get smallDevice() {
+      if (this.small === undefined) {
+        try {
+          const mem = window.__dxbiTv?.deviceInfo?.().memoryMB;
+          this.small = !!mem && (mem.lowRam === true || (mem.total > 0 && mem.total <= 2300)); // a "2 GB" box reports about 1.9 GB
+        } catch (_) { this.small = false; }
+      }
+      return this.small;
     },
   };
 
@@ -624,6 +641,7 @@
     bell: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>',
     key: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.8-9.8M17 6l3 3M14 9l2 2"/></svg>',
     anime: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"/><path d="M9 10l2 2 4-4"/></svg>',
+    cast: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6"/><path d="M2 12a9 9 0 0 1 8 8"/><path d="M2 16a5 5 0 0 1 4 4"/><path d="M2 20h.01"/></svg>',
     moon: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>',
     sliders: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>',
     bug: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="8" width="10" height="12" rx="5"/><path d="M12 8v12M9 5l1.5 2M15 5l-1.5 2M3 13h4M17 13h4M4 8l3 2M20 8l-3 2M4 19l3-2M20 19l-3-2"/></svg>',
@@ -639,6 +657,7 @@
     people: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14.8c1.6.8 2.6 2.6 3 5.2"/></svg>',
     muted: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>',
     sound: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg>',
+    tv: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M8 2.5l4 3.5 4-3.5"/></svg>',
     pip: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="11.5" width="6.5" height="5" rx="1" fill="currentColor"/></svg>',
     chevronLeft: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
     chevronRight: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>',
@@ -1806,8 +1825,7 @@
 
   // A series opens on its episodes. Stremio's Continue Watching cards go straight to the last episode's
   // stream list instead. (Its play and remove buttons keep Stremio's native behavior.)
-  function seriesOpensOnEpisodes(card) {
-    const link = card.querySelector('a[class*="meta-item-link"]');
+  function seriesOpensOnEpisodes(card, link = card.querySelector('a[class*="meta-item-link"]')) {
     const m = link && /^#\/detail\/series\/([^/?]+)\/[^/?]/.exec(link.getAttribute("href") || "");
     if (!m) return;
     link.setAttribute("href", `#/detail/series/${m[1]}`);
@@ -1836,20 +1854,25 @@
     if (!settings.ratings) document.querySelectorAll('#app [class*="poster-container"] > .dx-badge').forEach((b) => b.remove());
     if (!settings.newEpisodes) document.querySelectorAll("#app .dxe-new-ep").forEach((b) => b.remove());
     if (!settings.animeTitles) document.querySelectorAll("#app .dx-anime-title").forEach((b) => b.remove());
+    const marks = `${settings.ratings}|${settings.newEpisodes}|${settings.animeTitles}|${episodes.version}|${metadataSource.generation}`;
+    // Every card on every sync, so each is looked into as little as can be: one look for its link,
+    // one for its row (cardInfo's title and poster aren't needed here: this halves a Home sync's lookups)
     for (const card of allCards()) {
-      seriesOpensOnEpisodes(card);
+      const link = card.querySelector('a[class*="meta-item-link"]');
+      seriesOpensOnEpisodes(card, link);
+      const inContinue = !!card.closest('[class*="continue-watching-row"]');
       if (markWatched) {
         // Continue Watching is never dimmed or hidden
-        const watched = !card.closest('[class*="continue-watching-row"]') && !!card.querySelector('[class*="watched-icon-layer"]');
+        const watched = !inContinue && !!card.querySelector('[class*="watched-icon-layer"]');
         if (watched !== card.hasAttribute("data-dx-watched")) card.toggleAttribute("data-dx-watched", watched);
       }
-      const info = cardInfo(card);
+      const info = parseDetailHref((link || card.querySelector("a[href]"))?.getAttribute("href")); // (as cardInfo finds it)
       restrict.card(card, info);
       const key = info ? `${info.type}:${info.id}` : "";
-      const marks = `${settings.ratings}|${settings.newEpisodes}|${settings.animeTitles}|${episodes.version}|${metadataSource.generation}`;
-      if (card.dataset.dxKey === key && card.dataset.dxWide === String(isWideRow(card)) && card.dataset.dxRatings === marks) continue;
+      const wide = String(settings.wideContinue && inContinue); // (isWideRow)
+      if (card.dataset.dxKey === key && card.dataset.dxWide === wide && card.dataset.dxRatings === marks) continue;
       card.dataset.dxKey = key;
-      card.dataset.dxWide = String(isWideRow(card));
+      card.dataset.dxWide = wide;
       card.dataset.dxRatings = marks;
       if (IN_TV) {
         decorateLater.add(card);
@@ -3788,6 +3811,7 @@
       this.ensureExternal(row);
       this.ensurePip(row);
       sleepTimer.ensureButton(row);
+      castTo.ensureButton(row);
       this.labelButtons(root);
 
       // (Stremio's current site has a player-title; the public release dx.bi builds itself, a plain
@@ -7996,6 +8020,7 @@
       el.className = "dxw-settings";
       let group = "";
       let html = `<div class="dxw-head"><h2>HANK</h2><span>${esc(t("Saved in this browser"))}</span></div>`;
+      html += '<div class="dxw-row"><div class="dxw-text"><div class="dxw-label">Guided setup</div><div class="dxw-desc">The first-run steps again: who\'s watching, Home rows, debrid and the look.</div></div><button type="button" class="dxw-select dxw-setup">Start</button></div>';
       for (const o of SCHEMA) {
         // (Stremio Enhanced can do what a browser can't: there every option is shown)
         if (o.tvOnly || (!API && this.HIDDEN.has(o.key)) || (o.key === "profileSync" && !SYNC_ENDPOINT)) continue;
@@ -8010,6 +8035,7 @@
       }
       el.innerHTML = html;
       el.addEventListener("click", (e) => {
+        if (e.target.closest(".dxw-setup")) return guidedSetup.open();
         const sw = e.target.closest(".dxw-switch");
         if (!sw) return;
         const next = sw.getAttribute("aria-checked") !== "true";
@@ -8145,6 +8171,12 @@
         // the TV app fills this (dxbi-tv.js ensureSettingsEntry)
         const list = document.createElement("div");
         list.className = "dxs-sections-container";
+        // (the TV app's entries go in front of this one)
+        const setup = document.createElement("button");
+        setup.className = "dxtv-row dxe-setup-entry";
+        setup.innerHTML = "<span>Guided setup<small>The first-run steps again: who's watching, Home rows, debrid and the look</small></span><b>Start</b>";
+        setup.addEventListener("click", () => guidedSetup.open());
+        list.append(setup);
         page.append(list);
       } else {
         webSettings.style();
@@ -8188,7 +8220,7 @@
     steps.push(() => { quickPlay.note().catch(() => { /* next sync */ }); }, () => { streamHealth.ensure().catch(() => { /* next sync */ }); }, () => reminders.check());
     steps.push(() => reviews.ensure(), () => hideButton.ensure(), () => { endsAt.ensure().catch(() => { /* next sync */ }); }, () => { calendarFill.ensure().catch(() => { /* next sync */ }); }, () => { restrict.guard().catch(() => { /* next sync */ }); });
     if (currentRoute() !== "player") {
-      steps.push(() => cloudSync.watch(), () => hero.ensure(), filterRows, () => homeLayout.ensure(), () => myList.ensure(), () => forYou.ensure(), updateAllArrows, syncCards, () => librarySort.ensure(), () => surprise.ensure(), () => libraryWatched.ensure(), () => libraryFolders.ensure(), applyWatchedTitles);
+      steps.push(() => cloudSync.watch(), () => hero.ensure(), filterRows, () => homeLayout.ensure(), () => myList.ensure(), () => forYou.ensure(), () => debridCloud.ensure(), () => letterboxd.ensure(), updateAllArrows, syncCards, () => librarySort.ensure(), () => surprise.ensure(), () => libraryWatched.ensure(), () => libraryFolders.ensure(), applyWatchedTitles);
     }
     // One failing step must never stop the others
     for (const step of steps) {
@@ -8200,6 +8232,7 @@
     for (const r of records) {
       // Ignore changes we made ourselves
       if (r.target.closest && r.target.closest(".dx-hero, .dx-preview, .dx-row-pages, .dxe-airing, .dxe-upnext, .dxe-playhelp, .dxe-placeholder, .dxe-skip, .dxe-trailer, .dx-wide-art, .dx-player-title, .dx-player-flash, .dx-streambar, .dx-stream-empty, .dx-scrub, .dx-enhance-subs, .dx-player-toast, .dxp-nav-btn, .dxp-player-btn, .dxt-panel, .dx-sub2, .dxl-tools, .dxe-theatre, .dx-scores, .dx-reviews-btn, .dx-hide-btn, .dxe-kids-block, .dxe-toast, .dx-ends, .dx-cal-item, .dxe-report, .dxl-empty, .dxw-settings, .dxs-page")) continue;
+      if (IN_TV && onlyCardMarks(r)) continue;
       scheduleSync();
       // Library's watched filters hide titles in the same frame Stremio draws them (a whole sync
       // later, the wrong titles were on screen for a moment)
@@ -8227,6 +8260,10 @@
       sync();
     });
   }
+  // TV: a card's own marks going in or out (IMDb score, New episode, anime name, wide art) change
+  // nothing a sync looks at, but each set off another whole sync while Home's cards were decorated
+  const CARD_MARKS = /(^|\s)(dx-badge|dxe-new-ep|dx-anime-title|dx-wide-art)(\s|$)/;
+  const onlyCardMarks = (r) => [...r.addedNodes, ...r.removedNodes].every((n) => n.nodeType === 1 && CARD_MARKS.test(n.className));
   const pageAdded = (r) => {
     for (const n of r.addedNodes) {
       if (n.nodeType === 1 && n.childElementCount && n.getElementsByTagName("*").length > 40 && !(n.className && /(^|\s)dx/.test(n.className))) return true;
@@ -8249,7 +8286,7 @@
     preview.onOver(e);
   };
   const onOut = (e) => preview.onOut(e);
-  const onHash = () => { document.body.classList.remove("dx-discover-picked"); updateRoute(); scheduleSync(); };
+  const onHash = () => { document.body.classList.remove("dx-discover-picked"); sharedLists.fromHash(); updateRoute(); scheduleSync(); };
 
   // Discover selects its first title by itself (for its side panel): it only shows as selected once
   // you've picked one
@@ -8356,6 +8393,15 @@
   .dxe-msg { width: 100%; color: rgba(255,255,255,.55); font: 500 .8rem/1.45 Inter, system-ui, sans-serif !important; }
   .dxe-msg.is-bad { color: #ff6b6b; }
   .dxe-msg.is-good { color: #4ade80; }
+  .dxe-share-body, .dxe-setup-body { display: flex; flex-direction: column; gap: .7rem; min-height: 0; padding: 0 1.4rem; overflow-y: auto; }
+  .dxe-share-body .dxe-list { padding: 0; max-height: 50vh; }
+  .dxe-share-body .dxe-row { cursor: default; }
+  .dxe-share-link { width: 100%; max-width: none; font: 500 .75rem ui-monospace, monospace; }
+  .dxe-share-in { width: auto; flex: none; }
+  .dxe-setup-body { padding-bottom: .4rem; }
+  .dxe-setup-accents { display: flex; flex-wrap: wrap; gap: .4rem; }
+  .dxe-setup-accents i { width: .8rem; height: .8rem; border-radius: 50%; }
+  .dxe-setup-accents .is-on { box-shadow: inset 0 0 0 2px #fff; }
   .dxe-sheet.is-wide { width: 62rem; }
   .dxe-sheet.is-keys { width: 44rem; }
   /* one group with the IMDb rating: Stremio spaces that row wider than these chips need */
@@ -8495,6 +8541,26 @@
   .dx-still p { margin: 0; color: rgba(255,255,255,.7); }
   .dx-still-btns { display: flex; flex-wrap: wrap; gap: .6rem; justify-content: center; }
   .dx-still button { min-height: 2.6rem; padding: 0 1.2rem; border: 1px solid rgba(255,255,255,.3); border-radius: .45rem; background: transparent; color: #fff; font: 700 .95rem Inter, system-ui, sans-serif; cursor: pointer; }
+  .dx-xray { position: absolute; inset: 0 auto 0 0; z-index: 2; width: min(40rem, 70vw); padding: 12vh 4% 8rem; display: flex; flex-direction: column; justify-content: center; gap: .6rem; background: linear-gradient(90deg, rgba(0,0,0,.85), rgba(0,0,0,.55) 65%, transparent); color: #fff; font-family: Inter, system-ui, sans-serif; pointer-events: none; opacity: 0; transition: opacity .6s ease; }
+  .dx-xray.is-on { opacity: 1; }
+  .dx-xray h2 { margin: 0; font-size: clamp(1.5rem, 3vw, 2.4rem); font-weight: 800; line-height: 1.15; }
+  .dx-xray h3 { margin: 0; font-size: 1.05rem; font-weight: 700; color: rgba(255,255,255,.85); }
+  .dx-xray p { margin: 0; color: rgba(255,255,255,.78); font-size: .98rem; line-height: 1.5; }
+  .dx-xray .dx-xray-facts { color: rgba(255,255,255,.6); font-weight: 600; font-size: .88rem; }
+  .dx-xray-cast { margin: .6rem 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr)); gap: .8rem; }
+  .dx-xray-cast li { display: flex; flex-direction: column; align-items: center; gap: .25rem; text-align: center; min-width: 0; }
+  .dx-xray-cast img, .dx-xray-cast i { width: 3.6rem; height: 3.6rem; border-radius: 50%; object-fit: cover; background: rgba(255,255,255,.12); display: grid; place-items: center; font: normal 700 1rem Inter, system-ui, sans-serif; color: rgba(255,255,255,.7); }
+  .dx-xray-cast b { font-size: .8rem; line-height: 1.25; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dx-xray-cast span { font-size: .72rem; color: rgba(255,255,255,.55); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dxtv-sheet { width: 64rem; }
+  .dxtv-body { flex: 1; overflow-y: auto; padding: 0 1.4rem 1.3rem; }
+  .dxtv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: .6rem; }
+  .dxtv-ch { display: flex; flex-direction: column; align-items: flex-start; gap: .35rem; min-width: 0; padding: .7rem; border: 0; border-radius: .6rem; background: rgba(255,255,255,.05); color: #fff; text-align: left; cursor: pointer; font-family: Inter, system-ui, sans-serif; }
+  .dxtv-ch:hover, .dxtv-ch:focus-visible { background: rgba(255,255,255,.13); outline: 2px solid var(--dx-accent, #e50914); outline-offset: 1px; }
+  .dxtv-ch img, .dxtv-ch i { width: 100%; height: 4.5rem; object-fit: contain; border-radius: .4rem; background: rgba(255,255,255,.06); }
+  .dxtv-ch b { max-width: 100%; font: 700 .9rem/1.3 Inter, system-ui, sans-serif !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dxtv-on { max-width: 100%; color: rgba(255,255,255,.6); font: 500 .76rem/1.4 Inter, system-ui, sans-serif !important; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .dxtv-on em { font-style: normal; font-weight: 700; color: rgba(255,255,255,.85); }
   .dx-still button.is-primary { background: #fff; border-color: #fff; color: #000; }
   .dx-still button:focus-visible { outline: 3px solid var(--dx-accent, #e50914); outline-offset: 2px; }
   .dxe-hidden-list { display: flex; flex-direction: column; gap: .5rem; width: min(34rem, 90vw); max-height: 55vh; overflow: auto; }
@@ -10192,6 +10258,166 @@
     },
   };
 
+  // ---- Guided setup: on a new device, a few skippable steps instead of finding everything in
+  // Settings (who's watching, Home's catalog addons, debrid, the look). Shown once per device, never
+  // on a profile that was already in use, and again from Settings or the profile menu. It's the
+  // usual sheet (dxe-modal), so the remote moves through its buttons like any other.
+  const guidedSetup = {
+    KEY: "dxbi.setupDone",
+    el: null,
+    list: [],
+    at: 0,
+    note: "",
+    // (read as the plugin loads, before the starter addons mark this device as set up)
+    wasUsed: (() => { try { return !!(localStorage.getItem("dxbi.packOffered") || localStorage.getItem("dxbi.starterSetup")); } catch (_) { return true; } })(),
+
+    // Pure: the steps a first run gets, in order (the look always: it's where setup ends)
+    steps({ viewers, whoOn, signedIn, packMissing, addonTools, debrid }) {
+      return [
+        whoOn && viewers > 1 && "who",
+        // signed out, the starter addons are already in; signed in, the Home pack offer
+        signedIn && addonTools && packMissing && "addons",
+        !debrid && "debrid",
+        "look",
+      ].filter(Boolean);
+    },
+
+    // Pure: a profile in use before (titles in the library, or its own addons on the account)
+    setUp({ library, signedIn, ownAddons }) {
+      return library > 0 || (signedIn && ownAddons > 0);
+    },
+
+    remember() {
+      try { localStorage.setItem(this.KEY, "1"); } catch (_) { /* shown again next start */ }
+    },
+
+    // A while after start (in place of the Home pack offer, which it includes)
+    async maybeShow() {
+      let done = true;
+      try { done = !!localStorage.getItem(this.KEY); } catch (_) { /* no storage: never nag */ }
+      const offer = () => (currentRoute() === "board" && !document.querySelector(".dxe-who") ? addonTools.offerPack() : null);
+      if (done || this.wasUsed) {
+        if (!done) this.remember();
+        return offer();
+      }
+      // after the intro, the viewer picker and anything else that's open
+      for (let i = 0; i < 240 && (currentRoute() !== "board" || document.querySelector(".dx-splash, .dxe-who, .dxe-modal")); i++) await new Promise((r) => setTimeout(r, 500));
+      if (currentRoute() !== "board" || document.querySelector(".dxe-who, .dxe-modal") || restrict.kidsAge()) return; // next start
+      const profile = await addonTools.profile().catch(() => null);
+      if (!profile || !Array.isArray(profile.addons)) return;
+      const signedIn = !!profile.auth;
+      this.remember();
+      if (this.setUp({ library: stremioLibrary().length, signedIn, ownAddons: profile.addons.filter((a) => !(a.flags && a.flags.official)).length })) return offer();
+      try { localStorage.setItem("dxbi.packOffered", "1"); } catch (_) { /* ignore */ }
+      this.open(profile);
+    },
+
+    async open(profile) {
+      profile = profile || (await addonTools.profile().catch(() => null));
+      const addons = (profile && profile.addons) || [];
+      this.list = this.steps({
+        viewers: viewers.list().list.length,
+        whoOn: settings.whoIsWatching,
+        signedIn: !!(profile && profile.auth),
+        packMissing: addonTools.missingPack(addons).length === HOME_PACK.length,
+        addonTools: settings.addonTools,
+        debrid: debridAccounts.keys().length > 0,
+      });
+      this.at = 0;
+      this.note = "";
+      ensureExtrasStyle();
+      this.close();
+      const el = document.createElement("div");
+      el.className = "dxe-modal";
+      for (const type of ["keydown", "keyup", "keypress"]) el.addEventListener(type, (e) => {
+        e.stopPropagation();
+        if (e.type === "keydown" && e.key === "Escape") this.close();
+      });
+      el.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-act]");
+        if (e.target === el) return this.close();
+        if (b) this.action(b.dataset.act, b).catch((err) => log("setup", err));
+      });
+      document.body.append(el);
+      this.el = el;
+      this.render();
+    },
+
+    render() {
+      if (!this.el) return;
+      const step = this.list[this.at];
+      const last = this.at === this.list.length - 1;
+      const body = {
+        who: () => `<p class="dxe-msg">More than one person uses Hank here. Each viewer has their own library, Continue Watching and stats.</p>
+          <div><button class="dxe-btn is-primary" data-act="who">Choose who's watching</button></div>`,
+        addons: () => `<p class="dxe-msg">Home's rows come from catalog addons. Add these free ones (no accounts or keys needed)? You can remove them any time in Addons.</p>
+          <div class="dxe-msg">${addonTools.missingPack([]).map((p) => `• ${esc(p.name)}: ${esc(p.what)}`).join("<br>")}</div>
+          <div><button class="dxe-btn is-primary" data-act="pack">Add them</button></div>`,
+        // (never a key field here: debrid keys go in Debrid accounts only)
+        debrid: () => `<p class="dxe-msg">Have Real-Debrid, TorBox, AllDebrid or Premiumize? Add it in Debrid accounts for faster, cached streams. It's also in your profile menu any time.</p>
+          <div><button class="dxe-btn is-primary" data-act="debrid">Open Debrid accounts</button></div>`,
+        look: () => {
+          const accent = SCHEMA.find((o) => o.key === "accent");
+          return `<p class="dxe-msg">Pick an accent colour, and arrange Home's rows if you like. Both are in Settings later too.</p>
+          <div class="dxe-setup-accents">${(accent ? accent.options : []).map((o) => `<button class="dxe-btn${o.value === settings.accent ? " is-on" : ""}" data-act="accent" data-value="${esc(o.value)}" aria-pressed="${o.value === settings.accent}"><i style="background:${esc(ACCENTS[o.value] || "#fff")}"></i>${esc(o.label)}</button>`).join("")}</div>
+          <div><button class="dxe-btn" data-act="layout">Customise Home</button></div>`;
+        },
+      }[step]();
+      const title = { who: "Who's watching", addons: "Home rows", debrid: "Debrid (optional)", look: "Look and feel" }[step];
+      const was = this.el.contains(document.activeElement) ? document.activeElement : null;
+      const place = was && was.dataset.act ? `[data-act="${was.dataset.act}"]${was.dataset.value ? `[data-value="${CSS.escape(was.dataset.value)}"]` : ""}` : null;
+      this.el.innerHTML = `<div class="dxe-sheet" role="dialog" aria-label="Set up Hank">
+        <div class="dxe-head"><b>Set up Hank: ${esc(title)}<small>Step ${this.at + 1} of ${this.list.length}. Skip anything: it's all in Settings later.</small></b></div>
+        <div class="dxe-setup-body">${body}</div>
+        <div class="dxe-foot">
+          <button class="dxe-btn" data-act="end">${last ? "Close" : "Skip setup"}</button>
+          <span class="dxe-spacer"></span>
+          ${this.at ? '<button class="dxe-btn" data-act="back">Back</button>' : ""}
+          <button class="dxe-btn${last ? " is-primary" : ""}" data-act="next">${last ? "Done" : "Next"}</button>
+          <div class="dxe-msg" role="status">${esc(this.note)}</div>
+        </div>
+      </div>`;
+      ((place && this.el.querySelector(place)) || this.el.querySelector(".dxe-setup-body .is-primary") || this.el.querySelector('[data-act="next"]'))?.focus({ preventScroll: true });
+    },
+
+    // Another panel opened from a step goes on top; the remote comes back here when it closes
+    over(panel) {
+      let seen = false, tries = 0;
+      const wait = setInterval(() => {
+        if (panel.el && panel.el.isConnected) { seen = true; return; }
+        if (!seen && ++tries < 25) return; // (still opening)
+        clearInterval(wait);
+        this.render();
+      }, 400);
+    },
+
+    async action(act, b) {
+      this.note = "";
+      if (act === "end" || (act === "next" && this.at === this.list.length - 1)) return this.close();
+      if (act === "next") this.at++;
+      else if (act === "back") this.at = Math.max(0, this.at - 1);
+      else if (act === "who") { whoIsWatching.open(); this.over(whoIsWatching); }
+      else if (act === "debrid") { debridAccounts.open(); this.over(debridAccounts); }
+      else if (act === "layout") { homeLayout.open(); this.over(homeLayout); }
+      else if (act === "pack") {
+        b.disabled = true;
+        const added = await addonTools.installPack();
+        this.note = added ? `Added ${added} catalog addon${added === 1 ? "" : "s"}.` : "Couldn't reach those addons right now. They're in Addons → Order & backup later.";
+        if (added) this.at++;
+      } else if (act === "accent") {
+        settingsSaved({ ...settings, accent: b.dataset.value });
+        // (the apps keep the settings themselves; a browser keeps them in localStorage)
+        if (API) API.saveSetting("accent", b.dataset.value).catch(() => { /* saved on this device */ });
+      }
+      this.render();
+    },
+
+    close() {
+      this.el?.remove();
+      this.el = null;
+    },
+  };
+
   // ---- Starter addons: signed out (a new install, the web page, after signing out), dx.bi starts
   // with dx.bi's own addons, in dx.bi's order, so Home has rows and titles have streams before
   // anyone makes an account. Stremio's other defaults for visitors (YouTube, WatchHub, Public Domain
@@ -11681,6 +11907,8 @@
 
     // A row with nothing left to show goes too
     rows() {
+      // nothing out of sight (and so no row marked): one look instead of every card of every row
+      if (!document.querySelector("#app [data-dx-off]")) return;
       for (const row of carouselRows()) {
         const cards = [...row.querySelectorAll('[class*="meta-item-container"]')];
         const empty = cards.length > 0 && cards.every((c) => c.hasAttribute("data-dx-off"));
@@ -11966,8 +12194,8 @@
       };
       await safe("settings", () => {
         const copy = { ...settings };
-        // (keys, and the own sync server's address, which can carry a name or a key)
-        for (const k of ["tmdbKey", "mdblistKey", "syncServer"]) copy[k] = settings[k] && String(settings[k]).trim() ? "set" : "not set";
+        // (keys, the own sync server's address, which can carry a name or a key, and the Letterboxd name)
+        for (const k of ["tmdbKey", "mdblistKey", "syncServer", "letterboxdUser"]) copy[k] = settings[k] && String(settings[k]).trim() ? "set" : "not set";
         return copy;
       });
       await safe("viewers", () => {
@@ -13821,11 +14049,14 @@
       };
       const items = [];
       if (settings.watchStats) items.push(make("Your stats", ICONS.chart, () => statsPanel.open()));
+      items.push(make("Live TV", ICONS.tv, () => liveTv.open()));
       items.push(make("Tracking", ICONS.anime, () => animeSync.open()));
       items.push(make("Debrid accounts", ICONS.key, () => debridAccounts.open()));
       if (settings.whoIsWatching) items.push(make("Who's watching?", ICONS.people, () => whoIsWatching.open()));
       if (downloads.api) items.push(make("Downloads", DL_ICONS.down, () => downloads.open()));
       items.push(make("Customise Home", ICONS.sliders, () => homeLayout.open()));
+      // (the desktop app's Settings are its own, so the setup is here too)
+      items.push(make("Guided setup", ICONS.check, () => guidedSetup.open()));
       items.push(make("Report a problem", ICONS.bug, () => report.open()));
       template.before(...items);
     },
@@ -13961,6 +14192,424 @@
     stop() {
       for (const t of ["pointerdown", "keydown", "wheel", "touchstart"]) document.removeEventListener(t, this.onInput, true);
       this.cancel();
+      this.el?.remove();
+      this.el = null;
+    },
+  };
+
+  // ---------------------------------------------------------------------------
+  // Reading Stremio metadata for the pause info and the Live TV guide. Plain functions of the
+  // meta, so tools/xray-livetv-test.mjs can run them on their own.
+  // ---------------------------------------------------------------------------
+
+  // Whole sentences up to `max` characters, so it reads at a glance over the video
+  function shortSynopsis(text, max = 320) {
+    const s = String(text || "").replace(/\s+/g, " ").trim();
+    if (s.length <= max) return s;
+    const cut = s.slice(0, max);
+    const end = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("! "), cut.lastIndexOf("? "));
+    return end > max / 2 ? cut.slice(0, end + 1) : `${cut.slice(0, cut.lastIndexOf(" ")).replace(/[,;:]$/, "")}…`;
+  }
+
+  // What the pause info shows, from the player's meta (Stremio's core turns an addon's cast,
+  // imdbRating and so on into `links`) and the id of the video playing (an episode's own id)
+  function pauseDetails(meta, videoId) {
+    if (!meta || typeof meta !== "object" || typeof meta.name !== "string") return null;
+    const num = (x) => (x === null || x === undefined || x === "" || !Number.isFinite(+x) ? null : +x);
+    const video = (Array.isArray(meta.videos) ? meta.videos : []).find((v) => v && v.id === videoId && v.id !== meta.id) || null;
+    const links = Array.isArray(meta.links) ? meta.links : [];
+    const imdbLink = links.find((l) => l && l.category === "imdb");
+    // (the Kitsu addon puts its own score in the "imdb" link: not an IMDb rating)
+    const rating = imdbLink && !/kitsu\./i.test(imdbLink.url || "") ? parseFloat(imdbLink.name) : parseFloat(meta.imdbRating);
+    const https = (u) => (typeof u === "string" && /^https:\/\//.test(u) ? u : null);
+    // Some metadata addons send app_extras.cast, with characters and photos; otherwise the names
+    const extras = meta.app_extras && Array.isArray(meta.app_extras.cast) ? meta.app_extras.cast : [];
+    let cast = extras.filter((p) => p && typeof p.name === "string").map((p) => ({ name: p.name.trim(), role: String(p.character || "").trim(), photo: https(p.photo) }));
+    if (!cast.length) {
+      const named = links.filter((l) => l && l.category === "Cast" && typeof l.name === "string").map((l) => l.name);
+      cast = (named.length ? named : Array.isArray(meta.cast) ? meta.cast.filter((n) => typeof n === "string") : []).map((name) => ({ name: name.trim(), role: "", photo: null }));
+    }
+    const imdb = [meta.imdb_id, meta.id, imdbLink && (/tt\d+/.exec(imdbLink.url || "") || [])[0]].find((x) => /^tt\d+$/.test(x || "")) || null;
+    return {
+      title: meta.name.trim(),
+      type: meta.type,
+      imdb,
+      episode: video ? { season: num(video.season), number: num(video.episode ?? video.number), name: String(video.title || video.name || "").trim() } : null,
+      year: String(meta.releaseInfo || meta.year || "").trim(),
+      runtime: String((video && video.runtime) || meta.runtime || "").trim(),
+      rating: Number.isFinite(rating) && rating > 0 ? rating : null,
+      synopsis: shortSynopsis((video && (video.overview || video.description)) || meta.description),
+      cast: cast.filter((p) => p.name).slice(0, 8),
+    };
+  }
+
+  // A TV channel's "now" and "next": from `videos` with `released` start times (a schedule), or
+  // from the lines EPG addons write in the description ("NOW: …", "Next: …", a list under
+  // "Upcoming"). { now, next }, each { title, at } (at: the start time, or null) or null.
+  function tvNowNext(meta, now = Date.now()) {
+    const clean = (x) => String(x || "").replace(/\s+/g, " ").trim().slice(0, 100);
+    const shows = (Array.isArray(meta && meta.videos) ? meta.videos : [])
+      .map((v) => ({ title: clean(v && (v.title || v.name)), at: Date.parse(v && v.released) }))
+      .filter((v) => v.title && Number.isFinite(v.at))
+      .sort((a, b) => a.at - b.at);
+    if (shows.length) {
+      const i = shows.findIndex((v) => v.at > now);
+      const current = i === -1 ? shows[shows.length - 1] : shows[i - 1];
+      // shortcut: nothing after it in the schedule, so the last show counts as on only for 3 hours
+      // after it starts; a schedule with end times would say for sure
+      const on = current && (i !== -1 || now - current.at < 3 * 3600e3) ? current : null;
+      return { now: on, next: i === -1 ? null : shows[i] };
+    }
+    const text = String((meta && meta.description) || "");
+    const line = (re) => clean((re.exec(text) || [])[1]);
+    const onNow = line(/^[^\p{L}\d\n]*(?:now|on now|live now|now playing)\s*[:\-–]\s*(.+)$/imu);
+    const next = line(/^[^\p{L}\d\n]*(?:next|up next|later)\s*[:\-–]\s*(.+)$/imu) || line(/upcoming\s*:?[^\n]*\n\s*(\S.*)/i);
+    return { now: onNow ? { title: onNow, at: null } : null, next: next ? { title: next, at: null } : null };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Pause info (like X-Ray): paused for a few seconds, what's playing fades in over the video.
+  // It takes no focus and no clicks, so the remote and the mouse work as before; play, any key or
+  // a click hides it. Only where Stremio's own web player plays (Hank's native players have none).
+  // ---------------------------------------------------------------------------
+  const PAUSE_INFO_AFTER = 4000;
+
+  const pauseInfo = {
+    el: null,
+    timer: null,
+    token: null,
+    hash: null,
+    data: null,
+
+    onPause: (e) => { if (e.target.tagName === "VIDEO") pauseInfo.wait(e.target); },
+    onPlay: (e) => { if (e.target.tagName === "VIDEO") pauseInfo.hide(); },
+    onInput: () => pauseInfo.hide(),
+
+    wait(v) {
+      this.hide();
+      // Not in a watch party: anyone's pause pauses everyone, so it would cover every screen each
+      // time someone stops to talk, over the party's own chat
+      if (!settings.pauseInfo || currentRoute() !== "player" || v.ended || watchParty.party?.active) return;
+      const token = (this.token = {});
+      const loading = this.load();
+      this.timer = setTimeout(async () => {
+        const data = await loading;
+        // still paused, and not under "Are you still watching?" or the sleep timer's card
+        if (this.token !== token || !data || !v.paused || !v.isConnected || currentRoute() !== "player" || document.querySelector(".dx-still")) return;
+        this.show(v, data);
+      }, PAUSE_INFO_AFTER);
+    },
+
+    // Once per video: the player's meta, and cast photos when the meta has none
+    load() {
+      if (this.hash === location.hash && this.data) return this.data;
+      const hash = (this.hash = location.hash);
+      this.data = (async () => {
+        const { getState } = core();
+        if (!getState) return null;
+        const s = await getState("player").catch(() => null);
+        const meta = s && s.metaItem && s.metaItem.type === "Ready" ? s.metaItem.content : null;
+        const path = s && s.selected && s.selected.streamRequest && s.selected.streamRequest.path;
+        const d = pauseDetails(meta, path && path.id);
+        if (!d) return null;
+        // The photos Hank's cast screens use: TMDB's with a TMDB key, else Wikipedia's (3s at most)
+        if (d.imdb && d.cast.length && !d.cast.some((p) => p.photo)) {
+          const found = await Promise.race([api.phone.cast(d.type, d.imdb, d.cast).catch(() => null), new Promise((r) => setTimeout(r, 3000, null))]);
+          const people = Array.isArray(found) ? found.filter((p) => p && p.name && p.role !== "Director") : [];
+          if (people.length) d.cast = people.slice(0, 8).map((p) => ({ name: String(p.name), role: String(p.role || ""), photo: /^https:\/\//.test(p.photo || "") ? p.photo : null }));
+        }
+        return d;
+      })();
+      // (not ready yet: the next pause asks again)
+      this.data.then((d) => { if (!d && this.hash === hash) this.hash = null; });
+      return this.data;
+    },
+
+    show(v, d) {
+      ensureExtrasStyle();
+      const ep = d.episode;
+      const number = ep && ep.number !== null ? (ep.season !== null ? `S${ep.season} · E${ep.number}` : `Episode ${ep.number}`) : "";
+      const epLine = ep ? [number, ep.name].filter(Boolean).join("  ") : "";
+      const facts = [d.year, d.runtime, d.rating ? `IMDb ${d.rating.toFixed(1)}` : ""].filter(Boolean);
+      const initials = (name) => name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("");
+      const box = document.createElement("div");
+      box.className = "dx-xray";
+      box.setAttribute("role", "note");
+      box.setAttribute("aria-label", "About this video");
+      box.innerHTML = `<h2>${esc(d.title)}</h2>${epLine ? `<h3>${esc(epLine)}</h3>` : ""}
+        ${facts.length ? `<p class="dx-xray-facts">${facts.map(esc).join(" · ")}</p>` : ""}
+        ${d.synopsis ? `<p>${esc(d.synopsis)}</p>` : ""}
+        ${d.cast.length ? `<ul class="dx-xray-cast">${d.cast.map((p) => `<li>${p.photo ? `<img src="${esc(p.photo)}" alt="" loading="lazy">` : `<i>${esc(initials(p.name))}</i>`}<b>${esc(p.name)}</b>${p.role ? `<span>${esc(p.role)}</span>` : ""}</li>`).join("")}</ul>` : ""}`;
+      (v.closest('[class*="player-container"]') || document.body).append(box);
+      this.el = box;
+      requestAnimationFrame(() => box.classList.add("is-on"));
+    },
+
+    hide() {
+      clearTimeout(this.timer);
+      this.timer = null;
+      this.token = null;
+      this.el?.remove();
+      this.el = null;
+    },
+
+    start() {
+      // (media events don't bubble: caught on the way down)
+      document.addEventListener("pause", this.onPause, true);
+      // (the Windows app's mpv stand-in sends "playing" but no "play")
+      for (const t of ["play", "playing"]) document.addEventListener(t, this.onPlay, true);
+      for (const t of ["keydown", "pointerdown"]) document.addEventListener(t, this.onInput, true);
+    },
+
+    stop() {
+      document.removeEventListener("pause", this.onPause, true);
+      for (const t of ["play", "playing"]) document.removeEventListener(t, this.onPlay, true);
+      for (const t of ["keydown", "pointerdown"]) document.removeEventListener(t, this.onInput, true);
+      this.hide();
+    },
+  };
+
+  // ---------------------------------------------------------------------------
+  // Live TV (profile menu): the channels in your addons' "tv" catalogs, with what's on now and
+  // next when their metadata says. A channel opens on its Stremio page, as from Discover.
+  // ---------------------------------------------------------------------------
+  const liveTv = {
+    el: null,
+
+    open() {
+      ensureExtrasStyle();
+      this.close();
+      const el = document.createElement("div");
+      el.className = "dxe-modal";
+      el.innerHTML = `<div class="dxe-sheet is-wide dxtv-sheet" role="dialog" aria-label="Live TV">
+        <div class="dxe-head"><b>Live TV<small>Channels from your addons</small></b><button class="dxe-btn" data-act="close">Close</button></div>
+        <div class="dxtv-body"><p class="dxe-empty">Loading channels…</p></div></div>`;
+      for (const type of ["keydown", "keyup", "keypress"]) el.addEventListener(type, (e) => {
+        e.stopPropagation();
+        if (e.type === "keydown" && e.key === "Escape") this.close();
+      });
+      el.addEventListener("click", (e) => {
+        const ch = e.target.closest("[data-ch]");
+        if (e.target === el || e.target.closest("[data-act=close]")) this.close();
+        else if (ch) {
+          this.close();
+          location.hash = `#/detail/tv/${encodeURIComponent(ch.dataset.ch)}`;
+        }
+      });
+      document.body.append(el);
+      this.el = el;
+      this.load(el).catch(() => {
+        if (this.el === el) el.querySelector(".dxtv-body").innerHTML = '<p class="dxe-empty">Couldn\'t load the channels. Try again in a moment.</p>';
+      });
+    },
+
+    close() {
+      if (this.el) this.el.remove();
+      this.el = null;
+    },
+
+    async load(el) {
+      await metadataSource.refresh();
+      const lists = [];
+      for (const addon of metadataSource.addons) {
+        for (const c of Array.isArray(addon.manifest.catalogs) ? addon.manifest.catalogs : []) {
+          if (!c || c.type !== "tv" || (Array.isArray(c.extra) ? c.extra : []).some((x) => x && x.isRequired)) continue;
+          const url = metadataSource.url(addon, "catalog", "tv", c.id);
+          if (url) lists.push({ addon, url, name: [addon.manifest.name, c.name].filter(Boolean).join(" · ") });
+        }
+      }
+      const body = el.querySelector(".dxtv-body");
+      if (!lists.length) {
+        body.innerHTML = '<p class="dxe-empty">None of your addons has TV channels.</p>';
+        return;
+      }
+      await Promise.all(lists.map(async (l) => {
+        const j = await fetch(l.url, { signal: AbortSignal.timeout(8000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+        l.metas = (Array.isArray(j && j.metas) ? j.metas : []).filter((m) => m && typeof m.id === "string" && typeof m.name === "string").slice(0, 200);
+      }));
+      if (this.el !== el) return;
+      const found = lists.filter((l) => l.metas.length);
+      if (!found.length) {
+        body.innerHTML = '<p class="dxe-empty">Your TV addons have no channels right now.</p>';
+        return;
+      }
+      body.innerHTML = found.map((l) => `<div class="dxe-section"><div class="dxe-label">${esc(l.name)}</div><div class="dxtv-grid">${l.metas.map((m) => {
+        const img = [m.logo, m.poster].find((u) => typeof u === "string" && /^https:\/\//.test(u));
+        return `<button class="dxtv-ch" data-ch="${esc(m.id)}">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : "<i></i>"}<b>${esc(m.name)}</b><span class="dxtv-on">${this.lines(tvNowNext(m))}</span></button>`;
+      }).join("")}</div></div>`).join("");
+      // Catalogs often list channels without their schedule: ask the channel's own addon, a few
+      // at a time. shortcut: the first 60 channels only, enough for a screen or two; fetch the rest
+      // as they scroll into view if people keep big channel lists
+      const todo = [];
+      for (const l of found) for (const m of l.metas) {
+        const known = tvNowNext(m);
+        if (!known.now && !known.next && addonServes(l.addon.manifest, "meta", "tv", m.id)) todo.push({ addon: l.addon, m });
+      }
+      const queue = todo.slice(0, 60);
+      const worker = async () => {
+        for (let job; (job = queue.shift()) && this.el === el;) {
+          const url = metadataSource.url(job.addon, "meta", "tv", job.m.id);
+          const j = url ? await fetch(url, { signal: AbortSignal.timeout(6000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null) : null;
+          const html = j && j.meta ? this.lines(tvNowNext(j.meta)) : "";
+          const spot = html && [...el.querySelectorAll(".dxtv-ch")].find((b) => b.dataset.ch === job.m.id);
+          if (spot) spot.querySelector(".dxtv-on").innerHTML = html;
+        }
+      };
+      await Promise.all([worker(), worker(), worker(), worker()]);
+    },
+
+    // "Now" and "Next" as two short lines; nothing when the channel doesn't say
+    lines({ now, next }) {
+      const time = (at) => (at ? `${new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} ` : "");
+      return [now && `<em>Now</em> ${esc(now.title)}`, next && `<em>Next</em> ${esc(time(next.at))}${esc(next.title)}`].filter(Boolean).join("<br>");
+    },
+  };
+
+  // ---------------------------------------------------------------------------
+  // Cast to a Chromecast from the desktop player
+  // ---------------------------------------------------------------------------
+  // Stremio's streaming server finds Chromecasts itself (mDNS and SSDP) and plays a stream on one
+  // through its own converter: /casting/ lists the devices, /casting/<id>/player?source=… plays,
+  // ?time=<ms> seeks and ?stop=1 stops (its Casting and Player modules, server.js 4.20). The TV fetches
+  // the converted stream from this computer, so torrents work too. Only a computer's server has that
+  // route (not Android's), so the button shows where it answers. Stremio's own Cast button needs
+  // Chrome's Google Cast, which the apps don't have.
+  const castTo = {
+    supported: null,
+    checkedFor: null,
+    device: null, // the Chromecast being cast to
+    el: null,
+
+    base: () => streamingServerUrl() + "/casting/",
+    playerPath: (d) => `${encodeURIComponent(d.id)}/player`,
+
+    async call(path, params, wait = 15000) {
+      const qs = params ? `?${new URLSearchParams(params)}` : "";
+      const r = await fetch(this.base() + path + qs, { signal: AbortSignal.timeout(wait) });
+      if (!r.ok) throw new Error(`streaming server said ${r.status}`);
+      const body = await r.json();
+      // a command that failed comes back as its error message, a JSON string
+      if (typeof body === "string") throw new Error(body);
+      return body;
+    },
+
+    check() {
+      const url = this.base();
+      if (this.checkedFor !== url) {
+        this.checkedFor = url;
+        this.supported = this.call("").then(Array.isArray, () => false).then((ok) => {
+          // (the server may still be starting: ask again later)
+          if (!ok) setTimeout(() => { if (this.checkedFor === url) this.checkedFor = null; }, 30000);
+          return ok;
+        });
+      }
+      return this.supported;
+    },
+
+    // it lists VLC and DLNA TVs too: only Chromecasts here
+    async devices() {
+      const list = await this.call("");
+      return (Array.isArray(list) ? list : []).filter((d) => d && d.type === "chromecast" && typeof d.id === "string" && d.id);
+    },
+
+    // The server starts a new stream from the beginning and only seeks one that is playing, so the
+    // place is sent after. Opening it reads the whole stream's details first (slow for a torrent).
+    async play(d, url, atMs) {
+      await this.call(this.playerPath(d), { source: url }, 90000);
+      if (atMs > 5000) await this.call(this.playerPath(d), { time: atMs }, 30000);
+    },
+
+    ensureButton(row) {
+      const existing = row && row.querySelector(":scope > .dx-cast");
+      if (!row || IN_TV || !(IN_APP || window.StremioEnhancedAPI)) {
+        if (existing) existing.remove();
+        return;
+      }
+      if (existing) return;
+      this.check().then((ok) => {
+        if (!ok || !row.isConnected || row.querySelector(":scope > .dx-cast")) return;
+        const b = document.createElement("div");
+        b.className = "dx-seek dx-cast";
+        b.title = "Cast to a Chromecast";
+        b.setAttribute("role", "button");
+        b.innerHTML = ICONS.cast;
+        b.addEventListener("click", (e) => {
+          e.stopPropagation();
+          if (this.device) this.showCasting("");
+          else this.pick();
+        });
+        row.insertBefore(b, row.querySelector(":scope > .dx-sleep") || row.querySelector(":scope > .dx-pip") || row.querySelector(":scope > .dx-external") || row.querySelector(":scope > .dx-player-title") || null);
+      });
+    },
+
+    async pick() {
+      const list = await this.devices().catch(() => []);
+      if (!list.length) return playerToast("No Chromecast found on this network");
+      this.show("Cast to", "", [
+        ...list.map((d) => ({ label: d.name || "Chromecast", run: () => this.start(d) })),
+        { label: "Cancel", run: () => this.close() },
+      ]);
+    },
+
+    async start(d) {
+      const url = await player.streamUrl();
+      if (!url) {
+        this.close();
+        return playerToast("Couldn't get this stream's address");
+      }
+      const v = player.root()?.querySelector("video");
+      const at = v ? Math.floor(v.currentTime * 1000) : 0;
+      v?.pause();
+      this.device = d;
+      this.showCasting("Starting…");
+      try {
+        await this.play(d, url, at);
+        if (this.device === d) this.showCasting("Playing on your TV");
+      } catch (err) {
+        log("casting failed:", err);
+        if (this.device !== d) return;
+        this.device = null;
+        this.close();
+        playerToast(`Couldn't cast to ${d.name || "the Chromecast"}`);
+      }
+    },
+
+    showCasting(text) {
+      const d = this.device;
+      this.show(`Casting to ${d.name || "Chromecast"}`, text, [
+        { label: "Stop casting", primary: true, run: () => this.stop() },
+        { label: "Hide", run: () => this.close() },
+      ]);
+    },
+
+    async stop() {
+      const d = this.device;
+      this.device = null;
+      this.close();
+      if (d) await this.call(this.playerPath(d), { stop: 1 }).catch((err) => log("stop casting failed:", err));
+    },
+
+    show(title, text, buttons) {
+      this.close();
+      const root = document.querySelector('#app [class*="player-container"]');
+      if (!root) return;
+      ensureExtrasStyle();
+      const box = document.createElement("div");
+      box.className = "dx-still";
+      box.setAttribute("role", "dialog");
+      box.setAttribute("aria-label", title);
+      box.innerHTML = `<h2>${esc(title)}</h2>${text ? `<p>${esc(text)}</p>` : ""}<div class="dx-still-btns">${buttons.map((b, i) => `<button data-i="${i}"${b.primary ? ' class="is-primary"' : ""}>${esc(b.label)}</button>`).join("")}</div>`;
+      box.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const b = e.target.closest("button[data-i]");
+        if (b) buttons[Number(b.dataset.i)].run();
+      });
+      root.append(box);
+      this.el = box;
+      box.querySelector("button")?.focus();
+    },
+
+    close() {
       this.el?.remove();
       this.el = null;
     },
@@ -14939,6 +15588,261 @@
         if (after) after.after(this.el);
         else content.prepend(this.el);
       }
+    },
+
+    remove() {
+      if (this.el) this.el.remove();
+      this.el = null;
+      this.built = null;
+    },
+  };
+
+  // ---------------------------------------------------------------------------
+  // Your debrid cloud and From your Letterboxd: two more Home rows built like My List. The parts that
+  // read the services' answers come first (tools/home-rows-test.mjs runs them on their own).
+  // ---------------------------------------------------------------------------
+  const VIDEO_FILE = /\.(mkv|mp4|m4v|avi|mov|webm|ts|m2ts|wmv|mpg|mpeg)$/i;
+  const httpsOnly = (u) => (/^https:\/\/[^\s"'<>]+$/.test(String(u || "")) ? String(u) : "");
+
+  // Each service's files, newest first, as [{ name, at, url? or torrent/file ids }], and how to get a
+  // link to play one. Every call goes only to the service's own API with its own key (debridFetch).
+  const DEBRID_CLOUD = {
+    realdebrid: {
+      urls: ["https://api.real-debrid.com/rest/1.0/downloads?limit=100", "https://api.real-debrid.com/rest/1.0/torrents?limit=100"],
+      // (downloads already have a link to play; a finished torrent's is asked for when it's picked)
+      read: ([downloads, torrents]) => [
+        ...(Array.isArray(downloads) ? downloads : []).filter((d) => d && VIDEO_FILE.test(d.filename || "") && httpsOnly(d.download))
+          .map((d) => ({ name: String(d.filename), at: Date.parse(d.generated) || 0, url: d.download })),
+        ...(Array.isArray(torrents) ? torrents : []).filter((t) => t && t.status === "downloaded" && t.id && Array.isArray(t.links) && t.links.length)
+          .map((t) => ({ name: String(t.filename || "Torrent"), at: Date.parse(t.added) || 0, torrent: String(t.id) })),
+      ],
+      // A torrent's links are its chosen files in order: the biggest video's is unlocked to play
+      async link(x, key, send) {
+        if (x.url) return x.url;
+        const auth = { headers: { Authorization: `Bearer ${key}` } };
+        const info = await send(`https://api.real-debrid.com/rest/1.0/torrents/info/${encodeURIComponent(x.torrent)}`, auth);
+        const chosen = ((info && info.files) || []).filter((f) => f.selected === 1);
+        const best = chosen.map((f, i) => ({ f, i })).filter(({ f }) => VIDEO_FILE.test(f.path || "")).sort((a, b) => b.f.bytes - a.f.bytes)[0];
+        const link = info && Array.isArray(info.links) && info.links[best ? best.i : 0];
+        if (!link) return "";
+        const r = await send("https://api.real-debrid.com/rest/1.0/unrestrict/link", { method: "POST", ...auth, body: new URLSearchParams({ link }) });
+        return r && r.download;
+      },
+    },
+    torbox: {
+      urls: ["https://api.torbox.app/v1/api/torrents/mylist?bypass_cache=true"],
+      read: ([j]) => ((j && Array.isArray(j.data)) ? j.data : []).filter((t) => t && (t.download_finished || t.download_present)).flatMap((t) =>
+        (Array.isArray(t.files) ? t.files : []).filter((f) => f && VIDEO_FILE.test(f.name || "")).map((f) => ({
+          name: String(f.short_name || String(f.name).split("/").pop()), at: Date.parse(t.created_at) || 0, torrent: String(t.id), file: String(f.id),
+        }))),
+      // (TorBox takes the key in the address here, and only here: it goes to TorBox alone and is never logged)
+      async link(x, key, send) {
+        const r = await send(`https://api.torbox.app/v1/api/torrents/requestdl?token=${encodeURIComponent(key)}&torrent_id=${encodeURIComponent(x.torrent)}&file_id=${encodeURIComponent(x.file)}`, { headers: { Authorization: `Bearer ${key}` } });
+        return r && r.data;
+      },
+    },
+  };
+
+  // Letterboxd's RSS feed: one item per diary entry or review, with the film's TMDB id. Lists in the
+  // feed have no film id and are skipped, and a film logged twice is shown once.
+  const letterboxdFeed = {
+    text: (s) => String(s || "").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+      .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Math.min(Number(n), 0x10ffff)))
+      .replace(/&(quot|apos|lt|gt|amp);/g, (_, e) => ({ quot: '"', apos: "'", lt: "<", gt: ">", amp: "&" }[e])),
+    parse(xml) {
+      const out = new Map();
+      for (const [, item] of String(xml || "").matchAll(/<item>([\s\S]*?)<\/item>/g)) {
+        const tag = (name) => (new RegExp(`<${name}>([\\s\\S]*?)</${name}>`).exec(item) || [])[1];
+        const tmdb = (/^\s*(\d{1,10})\s*$/.exec(tag("tmdb:movieId") || "") || [])[1];
+        const name = this.text(tag("letterboxd:filmTitle")).trim();
+        if (!tmdb || !name || out.has(tmdb)) continue;
+        const poster = httpsOnly(this.text((/<img src="([^"]+)"/.exec(tag("description") || "") || [])[1]));
+        out.set(tmdb, { tmdb, name: name.slice(0, 200), year: (/^\d{4}$/.exec(tag("letterboxd:filmYear") || "") || [])[0] || "", poster });
+      }
+      return [...out.values()];
+    },
+    // Wikidata's answer to "which IMDb id has each of these TMDB film ids": tmdb → tt
+    ids(json) {
+      const map = new Map();
+      for (const b of (json && json.results && json.results.bindings) || []) {
+        const tt = b && b.imdb && b.imdb.value;
+        if (b.tmdb && /^tt\d+$/.test(tt || "") && !map.has(b.tmdb.value)) map.set(b.tmdb.value, tt);
+      }
+      return map;
+    },
+    // A Cinemeta search's best match: same name and year, else same year, else nothing
+    pick(metas, name, year) {
+      const list = (Array.isArray(metas) ? metas : []).filter((m) => m && /^tt\d+$/.test(m.id || "") && (!year || String(m.releaseInfo || "").startsWith(year)));
+      const same = (m) => String(m.name || "").toLowerCase() === name.toLowerCase();
+      return (list.find(same) || list[0] || {}).id || "";
+    },
+  };
+
+  // Home rows of ours go after the ones before them, in this order
+  function placeRow(content, el, after) {
+    if (after ? after.nextElementSibling !== el : content.firstElementChild !== el) {
+      if (after) after.after(el);
+      else content.prepend(el);
+    }
+  }
+  const homeContent = () => document.querySelector('[class*="board-content-"]:not([class*="board-content-container"])');
+  const lastHomeRowBefore = (content, mine) => [letterboxd.el, debridCloud.el, forYou.el, myList.els[myList.els.length - 1]].slice([letterboxd.el, debridCloud.el].indexOf(mine) + 1).find(Boolean)
+    || content.querySelector(':scope > [class*="continue-watching-row"]') || content.querySelector(":scope > .dxe-airing") || content.querySelector(":scope > .dx-hero");
+
+  const debridCloud = {
+    el: null,
+    built: null,
+    loading: null,
+    data: null, // { sig, t, list }: kept in memory only (file names say what's in the account)
+    MAX: 30,
+    KEEP: 10 * 60e3,
+
+    // Real-Debrid and TorBox, when their key is here and this app can reach them (no key: nothing asked)
+    sites() {
+      const a = debridAccounts.all();
+      return Object.keys(DEBRID_CLOUD).filter((id) => a[id] && a[id].key && !a[id].refused && debridAccounts.usable(id));
+    },
+
+    async load(sites, sig) {
+      const lists = await Promise.all(sites.map(async (site) => {
+        const key = debridAccounts.key(site);
+        const answers = await Promise.all(DEBRID_CLOUD[site].urls.map((url) => debridCache.send(url, { headers: { Authorization: `Bearer ${key}` } }).catch(() => null)));
+        return DEBRID_CLOUD[site].read(answers).map((x) => ({ ...x, site }));
+      }));
+      const list = lists.flat().sort((a, b) => b.at - a.at).slice(0, this.MAX);
+      this.data = { sig, t: Date.now(), list };
+      this.built = null;
+      this.loading = null;
+      scheduleSync();
+    },
+
+    async play(x) {
+      const url = httpsOnly(await DEBRID_CLOUD[x.site].link(x, debridAccounts.key(x.site), (u, i) => debridCache.send(u, i)));
+      if (!url) throw new Error("no link");
+      const stream = { url, name: "Hank", title: `${DEBRID_ACCOUNTS[x.site].name} · ${x.name}`, behaviorHints: { filename: x.name } };
+      navigate(`#/player/${encodeURIComponent(await downloads.encode(stream))}`);
+    },
+
+    ensure() {
+      const content = homeContent();
+      const sites = settings.debridCloud && !viewers.current().kids ? this.sites() : [];
+      if (!sites.length) this.remove();
+      if (!sites.length || !content || currentRoute() !== "board") return;
+      const sig = `${viewers.current().id}|${sites.join(",")}`;
+      const data = this.data && this.data.sig === sig && Date.now() - this.data.t < this.KEEP ? this.data : null;
+      if (!data) {
+        if (this.loading !== sig) {
+          this.loading = sig;
+          this.load(sites, sig).catch((err) => { this.loading = null; log("debrid cloud failed", err && err.message); });
+        }
+        if (!this.el) return;
+      } else if (!data.list.length) return this.remove();
+      if (data && (this.built !== sig || !this.el)) {
+        const looks = myList.looks();
+        if (!looks) return;
+        this.remove();
+        const list = data.list;
+        this.el = myList.row(["Your debrid cloud", list.map((x, i) => ({ _id: String(i), type: "other", name: x.name, poster: "" }))], looks);
+        this.el.classList.add("dxe-debrid-cloud");
+        this.el.querySelector('[class*="see-all-container"]')?.remove();
+        // (not a title page: pressing one asks the service for a link and plays it)
+        this.el.querySelectorAll('[class*="meta-items-container"] a').forEach((a, i) => { a.setAttribute("href", "#/"); a.dataset.dxCloud = i; });
+        this.el.addEventListener("click", (e) => {
+          const a = e.target.closest("a[data-dx-cloud]");
+          if (!a) return;
+          e.preventDefault();
+          e.stopPropagation();
+          const x = list[Number(a.dataset.dxCloud)];
+          if (x) this.play(x).catch((err) => { log("debrid cloud play failed", err && err.message); this.tell(`${DEBRID_ACCOUNTS[x.site].name} didn't give a link to play. Try again in a moment.`); });
+        }, true);
+        this.built = sig;
+      }
+      placeRow(content, this.el, lastHomeRowBefore(content, this));
+    },
+
+    tell(text) {
+      ensureExtrasStyle();
+      const el = Object.assign(document.createElement("div"), { className: "dxe-toast", textContent: text });
+      el.setAttribute("role", "status");
+      document.body.append(el);
+      setTimeout(() => el.remove(), 6000);
+    },
+
+    remove() {
+      if (this.el) this.el.remove();
+      this.el = null;
+      this.built = null;
+    },
+  };
+
+  const letterboxd = {
+    el: null,
+    built: null,
+    loading: null,
+    MAX: 30,
+    KEEP: 6 * 3600e3,
+
+    // (Letterboxd usernames are letters, numbers and underscores)
+    user: () => (/^[A-Za-z0-9_]{1,40}$/.test(settings.letterboxdUser.trim()) ? settings.letterboxdUser.trim().toLowerCase() : ""),
+    // Its feed sends no CORS headers: only the desktop apps, whose page skips that check, can read it
+    reachable: () => !!API || IN_APP,
+
+    async load(user, sig) {
+      const r = await fetch(`https://letterboxd.com/${user}/rss/`, { signal: AbortSignal.timeout(10000) });
+      if (!r.ok) throw new Error(`Letterboxd ${r.status}`);
+      const films = letterboxdFeed.parse(await r.text()).slice(0, this.MAX);
+      // TMDB film id → IMDb id from Wikidata (P4947), all in one question, as Hank does for shows
+      let ids = new Map();
+      if (films.length) {
+        const query = `SELECT ?tmdb ?imdb WHERE { VALUES ?tmdb { ${films.map((f) => `"${f.tmdb}"`).join(" ")} } ?item wdt:P4947 ?tmdb ; wdt:P345 ?imdb . }`;
+        ids = await fetch(`https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(query)}`, { headers: { Accept: "application/sparql-results+json" }, signal: AbortSignal.timeout(12000) })
+          .then((x) => (x.ok ? x.json() : null)).then((j) => letterboxdFeed.ids(j)).catch(() => new Map());
+      }
+      // the few Wikidata doesn't know: a Cinemeta search by name and year
+      for (const f of films.filter((x) => !ids.has(x.tmdb)).slice(0, 10)) {
+        const j = await fetch(`https://v3-cinemeta.strem.io/catalog/movie/top/search=${encodeURIComponent(f.name)}.json`, { signal: AbortSignal.timeout(10000) }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+        const tt = letterboxdFeed.pick(j && j.metas, f.name, f.year);
+        if (tt) ids.set(f.tmdb, tt);
+      }
+      const list = films.filter((f) => ids.has(f.tmdb)).map((f) => ({ _id: ids.get(f.tmdb), type: "movie", name: f.name, poster: f.poster }));
+      try { localStorage.setItem("dxbi.letterboxd", JSON.stringify({ sig, t: Date.now(), list })); } catch (_) { /* full */ }
+      this.built = null;
+      this.loading = null;
+      scheduleSync();
+    },
+
+    saved(sig) {
+      try {
+        const data = JSON.parse(localStorage.getItem("dxbi.letterboxd") || "null");
+        return data && data.sig === sig && Date.now() - data.t < this.KEEP ? data : null;
+      } catch (_) { return null; }
+    },
+
+    ensure() {
+      const content = homeContent();
+      const user = this.user();
+      const off = !user || !this.reachable() || viewers.current().kids;
+      if (off) this.remove();
+      if (off || !content || currentRoute() !== "board") return;
+      const data = this.saved(user);
+      if (!data) {
+        if (this.loading !== user) {
+          this.loading = user;
+          this.load(user, user).catch((err) => log("letterboxd failed", err && err.message));
+        }
+        return;
+      }
+      if (!data.list.length) return this.remove();
+      if (this.built !== user || !this.el) {
+        const looks = myList.looks();
+        if (!looks) return;
+        this.remove();
+        this.el = myList.row(["From your Letterboxd", data.list], looks);
+        this.el.classList.add("dxe-letterboxd");
+        this.el.querySelector('[class*="see-all-container"]')?.remove();
+        this.built = user;
+      }
+      placeRow(content, this.el, lastHomeRowBefore(content, this));
     },
 
     remove() {
@@ -18210,7 +19114,8 @@
       this.note = "";
       if (act === "all") { this.pick = ""; this.editing = false; this.asking = ""; }
       else if (act === "pick") { this.pick = b.dataset.id; this.editing = false; this.asking = ""; }
-      else if (act === "new" || act === "rename") this.asking = act;
+      else if (act === "new" || act === "rename" || act === "open") this.asking = act;
+      else if (act === "share") { const f = this.current(); if (f) sharedLists.share(f).catch((err) => log("share list", err)); }
       else if (act === "cancel") this.asking = "";
       else if (act === "save") this.saveName(b.closest(".dxl-folders").querySelector(".dxl-name"));
       else if (act === "edit") this.editing = !this.editing;
@@ -18221,6 +19126,12 @@
     },
 
     saveName(input) {
+      if (this.asking === "open") {
+        const text = String((input && input.value) || "").trim();
+        this.asking = "";
+        if (text) sharedLists.open(text).catch((err) => log("shared list", err));
+        return;
+      }
       const name = String((input && input.value) || "").trim().slice(0, 40);
       if (!name) return;
       if (this.asking === "new") this.create(name);
@@ -18251,7 +19162,9 @@
       const btn = (act, label, on = false, extra = "") => `<button class="dxl-opt${on ? " is-on" : ""}" data-f="${act}"${extra}>${esc(label)}</button>`;
       if (this.asking) {
         const value = this.asking === "rename" && f ? f.name : "";
-        bar.innerHTML = `<input class="dxe-input dxl-name" maxlength="40" aria-label="Folder name" placeholder="Folder name" value="${esc(value)}">${btn("save", "Save")}${btn("cancel", "Cancel")}`;
+        bar.innerHTML = this.asking === "open"
+          ? `<input class="dxe-input dxl-name" maxlength="${SHARED_CODE_MAX + 200}" aria-label="Shared list link or code" placeholder="Paste a shared list link or code">${btn("save", "Open")}${btn("cancel", "Cancel")}`
+          : `<input class="dxe-input dxl-name" maxlength="40" aria-label="Folder name" placeholder="Folder name" value="${esc(value)}">${btn("save", "Save")}${btn("cancel", "Cancel")}`;
         const input = bar.querySelector(".dxl-name");
         input.focus();
         input.select(); // (a rename starts with the old name selected, so typing replaces it)
@@ -18262,11 +19175,13 @@
         btn("all", "All", !this.pick),
         ...list.map((x) => btn("pick", `${x.name} (${x.items.length})`, x.id === this.pick, ` data-id="${esc(x.id)}"`)),
         btn("new", "+ New folder"),
+        btn("open", "Open a shared list"),
         ...(f ? [
           '<span class="dxl-sep" aria-hidden="true"></span>',
           btn("edit", this.editing ? "Done" : "Add or remove titles", this.editing),
           this.busy ? '<span class="dxl-note">Marking…</span>' : `${btn("watched", sure("watched", "Mark all watched"))}${btn("unwatched", sure("unwatched", "Mark all unwatched"))}`,
           btn("rename", "Rename"),
+          btn("share", "Share"),
           btn("delete", sure("delete", "Delete folder")),
         ] : []),
         this.editing ? '<span class="dxl-note">Press a title to put it in this folder or take it out</span>' : "",
@@ -18310,6 +19225,199 @@
         c.classList.toggle("dxl-in-folder", !!f && this.editing && has);
       }
       lib.classList.toggle("dxl-picking", !!f && this.editing);
+    },
+  };
+
+
+  // ---------------------------------------------------------------------------
+  // Shared lists: a folder sent to someone else with no server in between. The link (or code) is the
+  // list itself: a name and IMDb ids, compressed and base64url-encoded. Opening one shows the titles
+  // to add to My List. Whatever is decoded is untrusted: only ids shaped like IMDb's get through, the
+  // name is only ever shown as text, and nothing in it becomes a link or an address to fetch.
+  // ---------------------------------------------------------------------------
+  const SHARED_ID = /^tt\d{1,10}$/;
+  const SHARED_MAX = 100; // titles in a list
+  const SHARED_CODE_MAX = 4000; // characters in a code (100 titles take about 900)
+  const SHARED_JSON_MAX = 16384; // bytes once unpacked: a small code can't unpack into megabytes
+  const SHARED_PARAM = "hank-list";
+
+  // { code, count } for a name and [{ id, type }]. "1" codes are deflated; "0" is plain, for a
+  // WebView too old for CompressionStream
+  async function encodeSharedList(name, items) {
+    const m = [], s = [];
+    for (const x of items) {
+      if (!x || !SHARED_ID.test(x.id) || m.includes(x.id) || s.includes(x.id) || m.length + s.length >= SHARED_MAX) continue;
+      (x.type === "series" ? s : m).push(x.id);
+    }
+    let bytes = new TextEncoder().encode(JSON.stringify({ v: 1, n: String(name || "").trim().slice(0, 60), m, s }));
+    let tag = "0";
+    if (typeof CompressionStream === "function") {
+      bytes = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream("deflate"))).arrayBuffer());
+      tag = "1";
+    }
+    let bin = "";
+    for (const b of bytes) bin += String.fromCharCode(b);
+    return { code: tag + btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""), count: m.length + s.length };
+  }
+
+  // A pasted link or code → { name, items: [{ id, type }], dropped }. Throws with a sentence to show.
+  async function decodeSharedList(text) {
+    const raw = String(text || "").trim();
+    const code = (raw.match(new RegExp(`[?&]${SHARED_PARAM}=([^&#\\s]*)`)) || [null, raw])[1];
+    if (code.length > SHARED_CODE_MAX) throw new Error("That list is too big.");
+    if (!/^[01][A-Za-z0-9_-]+$/.test(code)) throw new Error("That isn't a Hank list link or code.");
+    let bytes;
+    try {
+      const b64 = code.slice(1).replace(/-/g, "+").replace(/_/g, "/");
+      bytes = Uint8Array.from(atob(b64 + "=".repeat((4 - (b64.length % 4)) % 4)), (c) => c.charCodeAt(0));
+    } catch (_) { throw new Error("That code is damaged: copy it again."); }
+    if (code[0] === "1") {
+      if (typeof DecompressionStream !== "function") throw new Error("This app is too old to open shared lists: update it (or its WebView) first.");
+      const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate")).getReader();
+      const parts = [];
+      let size = 0;
+      try {
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          size += value.length;
+          if (size > SHARED_JSON_MAX) { reader.cancel().catch(() => {}); throw new Error("That list is too big."); }
+          parts.push(value);
+        }
+      } catch (err) {
+        throw err.message === "That list is too big." ? err : new Error("That code is damaged: copy it again.");
+      }
+      bytes = new Uint8Array(await new Blob(parts).arrayBuffer());
+    }
+    if (bytes.length > SHARED_JSON_MAX) throw new Error("That list is too big.");
+    let data;
+    try { data = JSON.parse(new TextDecoder().decode(bytes)); } catch (_) { data = null; }
+    if (!data || typeof data !== "object" || !Array.isArray(data.m) || !Array.isArray(data.s)) throw new Error("That code is damaged: copy it again.");
+    if (data.m.length + data.s.length > SHARED_MAX) throw new Error("That list is too big.");
+    const items = [];
+    for (const [list, type] of [[data.m, "movie"], [data.s, "series"]]) {
+      for (const id of list) if (typeof id === "string" && SHARED_ID.test(id) && !items.some((x) => x.id === id)) items.push({ id, type });
+    }
+    if (!items.length) throw new Error("That list has no titles Hank can open.");
+    // (control characters out: the name is shown as text, never as markup)
+    const name = (typeof data.n === "string" ? data.n.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 60) : "") || "Shared list";
+    return { name, items, dropped: data.m.length + data.s.length - items.length };
+  }
+
+  const sharedLists = {
+    el: null,
+
+    link: (code) => `https://web.stremio.com/#/?${SHARED_PARAM}=${code}`,
+
+    // A folder's titles, with their types from the library (only IMDb titles can travel)
+    async share(folder) {
+      const types = new Map(stremioLibrary().map((i) => [i._id, i.type]));
+      const items = folder.items.map((id) => ({ id, type: types.get(id) })).filter((x) => x.type === "movie" || x.type === "series");
+      const { code, count } = await encodeSharedList(folder.name, items);
+      if (!count) return this.sheet("Nothing to share", `<p class="dxe-msg">Only titles with IMDb ids can be shared, and this folder has none.</p>`, "");
+      const left = folder.items.length - count;
+      const link = this.link(code);
+      const copy = navigator.clipboard && typeof navigator.clipboard.writeText === "function";
+      const send = typeof navigator.share === "function";
+      this.sheet(`Share “${folder.name}”`,
+        `<p class="dxe-msg">${count} title${count === 1 ? "" : "s"}${left > 0 ? ` (${left} without IMDb ids left out)` : ""}. Send this link: in Hank (or Stremio with Hank's plugin) it opens the list. Or paste it into Library → Open a shared list.</p>
+        <input class="dxe-input dxe-share-link" readonly value="${esc(link)}" aria-label="Link to the list">`,
+        `${send ? '<button class="dxe-btn is-primary" data-act="send">Share…</button>' : ""}${copy ? `<button class="dxe-btn${send ? "" : " is-primary"}" data-act="copy">Copy link</button>` : ""}`,
+        async (act) => {
+          if (act === "send") navigator.share({ title: folder.name, url: link }).catch(() => { /* closed */ });
+          if (act === "copy") navigator.clipboard.writeText(link).then(() => this.say("Copied.", "good"), () => this.say("Couldn't copy: select the link and copy it.", "bad"));
+        });
+      this.el?.querySelector(".dxe-share-link")?.addEventListener("focus", (e) => e.target.select());
+    },
+
+    // A link or code someone sent → the list, each title to add to My List
+    async open(text) {
+      let list;
+      try { list = await decodeSharedList(text); } catch (err) {
+        return this.sheet("Shared list", `<p class="dxe-msg is-bad">${esc(err.message)}</p>`, "");
+      }
+      const have = () => new Set(stremioLibrary().filter((i) => !i.removed).map((i) => i._id));
+      const names = new Map();
+      const rows = () => {
+        const mine = have();
+        return list.items.map((x) => `<div class="dxe-row" data-id="${esc(x.id)}">
+          <img class="dxe-logo dxe-share-poster" src="https://images.metahub.space/poster/small/${esc(x.id)}/img" alt="" loading="lazy">
+          <div class="dxe-name">${esc(names.get(x.id) || x.id)}<span>${x.type === "series" ? "Series" : "Film"}</span></div>
+          ${mine.has(x.id) ? '<span class="dxe-msg dxe-share-in">In My List</span>' : `<button class="dxe-btn" data-act="add" data-id="${esc(x.id)}">Add to My List</button>`}
+        </div>`).join("");
+      };
+      const add = (x) => {
+        const { dispatch } = core();
+        if (!dispatch) return false;
+        const poster = `https://images.metahub.space/poster/small/${x.id}/img`;
+        dispatch({ action: "Ctx", args: { action: "AddToLibrary", args: { id: x.id, type: x.type, name: names.get(x.id) || x.id, poster, posterShape: "poster" } } });
+        return true;
+      };
+      const redraw = () => { const l = this.el && this.el.querySelector(".dxe-list"); if (l) l.innerHTML = rows(); };
+      this.sheet(list.name, `<div class="dxe-list">${rows()}</div>
+        <p class="dxe-msg">A list someone shared with you: ${list.items.length} title${list.items.length === 1 ? "" : "s"}${list.dropped ? ` (${list.dropped} Hank couldn't read left out)` : ""}.</p>`,
+        '<button class="dxe-btn is-primary" data-act="all">Add all to My List</button>',
+        (act, b) => {
+          const mine = have();
+          const todo = act === "all" ? list.items.filter((x) => !mine.has(x.id)) : list.items.filter((x) => x.id === b.dataset.id);
+          let n = 0;
+          for (const x of todo) if (add(x)) n++;
+          sfx.play("confirm");
+          this.say(n ? `Added ${n} title${n === 1 ? "" : "s"} to My List.` : "They're all in My List already.", "good");
+          // (Stremio writes the library a moment later)
+          setTimeout(redraw, 600);
+        });
+      this.el?.querySelectorAll("img.dxe-share-poster").forEach((img) => img.addEventListener("error", () => img.replaceWith(Object.assign(document.createElement("div"), { className: "dxe-logo" })), { once: true }));
+      // The names come from Cinemeta, by id (the list carries no names but its own)
+      const el = this.el;
+      await Promise.all(list.items.map((x) => fetch(`https://v3-cinemeta.strem.io/meta/${x.type}/${x.id}.json`, { signal: AbortSignal.timeout(10000) })
+        .then((r) => (r.ok ? r.json() : null)).then((j) => { if (j && j.meta && typeof j.meta.name === "string") names.set(x.id, j.meta.name.slice(0, 200)); }).catch(() => { /* the id shows instead */ })));
+      if (this.el === el) redraw();
+    },
+
+    // A link that opened Hank: #/?hank-list=… shows the list over Home
+    fromHash() {
+      const m = location.hash.match(new RegExp(`^#/?\\?(?:.*&)?${SHARED_PARAM}=([^&]*)`));
+      if (!m) return;
+      history.replaceState(history.state, "", "#/");
+      this.open(m[1]).catch((err) => log("shared list", err));
+    },
+
+    // The plugin's usual sheet: title, body, buttons; act(name, button) for [data-act] presses
+    sheet(title, body, buttons, act) {
+      ensureExtrasStyle();
+      this.close();
+      const el = document.createElement("div");
+      el.className = "dxe-modal";
+      el.innerHTML = `<div class="dxe-sheet" role="dialog" aria-label="${esc(title)}">
+        <div class="dxe-head"><b>${esc(title)}</b></div>
+        <div class="dxe-share-body">${body}</div>
+        <div class="dxe-foot">${buttons}<span class="dxe-spacer"></span><button class="dxe-btn" data-act="close">Close</button><div class="dxe-msg dxe-share-say" role="status"></div></div>
+      </div>`;
+      for (const type of ["keydown", "keyup", "keypress"]) el.addEventListener(type, (e) => {
+        e.stopPropagation();
+        if (e.type === "keydown" && e.key === "Escape") this.close();
+      });
+      el.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-act]");
+        if (e.target === el || b?.dataset.act === "close") return this.close();
+        if (b && act) act(b.dataset.act, b);
+      });
+      document.body.append(el);
+      this.el = el;
+      el.querySelector(".dxe-btn")?.focus({ preventScroll: true });
+    },
+
+    say(text, kind) {
+      const msg = this.el && this.el.querySelector(".dxe-share-say");
+      if (!msg) return;
+      msg.textContent = text;
+      msg.className = `dxe-msg dxe-share-say is-${kind}`;
+    },
+
+    close() {
+      this.el?.remove();
+      this.el = null;
     },
   };
 
@@ -18708,6 +19816,8 @@
       stats.load();
       setTimeout(() => subtitlesStart.apply().catch(() => { /* core not ready */ }), 3000);
       if (!miniPlayer.info) whoIsWatching.maybeShow().catch(() => { /* nothing to show */ });
+      // a shared list's link that opened Hank: shown once the intro is out of the way
+      setTimeout(() => sharedLists.fromHash(), 2500);
       store.ready.then(() => restrict.apply()).catch(() => { /* next sync */ });
       scheduleSync();
     });
@@ -18717,14 +19827,15 @@
     animeSync.start();
     tracking.start();
     sleepTimer.start();
+    pauseInfo.start();
     window.addEventListener("message", trailer.onMessage);
     window.addEventListener("beforeunload", onLeave);
     fixThemeLink();
     builtInTheme.ensure();
     hwConvert.start();
     starterAddons.start();
-    // Offer the Home pack after the intro (and the viewer picker), never on top of them
-    setTimeout(() => { if (currentRoute() === "board" && !document.querySelector(".dxe-who")) addonTools.offerPack().catch(() => { /* core not ready */ }); }, 7000);
+    // Offer the Home pack after the intro (and the viewer picker), never on top of them; on a new device, the guided setup instead (the offer is one of its steps)
+    setTimeout(() => { guidedSetup.maybeShow().catch(() => { /* core not ready */ }); }, 7000);
     // Prepare the sounds after the intro so they never compete with it
     setTimeout(() => { if (settings.uiSounds) sfx.ensure(); }, 4500);
     sync();
@@ -19720,6 +20831,16 @@
     settings,
     // (dx.bi TV and the phone apps write what their own player did here, so it's in Report a problem)
     note: (text) => log(text),
+    // dx.bi TV: Android says it's running short of memory. Lite mode for the rest of this run (unless
+    // it's set to Off), and pictures decoded ahead are let go, so the page is less likely to be closed
+    lowMemory() {
+      if (lite.lowMemory || !IN_TV) return;
+      lite.lowMemory = true;
+      decoded.clear();
+      log("low memory: lite mode for this run");
+      applyAccent();
+      scheduleSync();
+    },
     sync,
     downloads,
     sfx,
@@ -19729,6 +20850,7 @@
     restrict,
     whoIsWatching,
     homeLayout,
+    guidedSetup,
     episodes,
     calendarFill,
     report,
@@ -20444,6 +21566,7 @@
       animeSync.stop();
       tracking.stop();
       sleepTimer.stop();
+      pauseInfo.stop();
       window.__dxbiMpv?.set("sub-font", "sans-serif");
       applyNativeSubtitleStyle("stremio");
       frame.ensure(null);

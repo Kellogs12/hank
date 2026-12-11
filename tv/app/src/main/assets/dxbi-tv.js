@@ -1003,6 +1003,20 @@
     }
   }
 
+  // How long a video is, in ms, as Stremio knows it: from when it was last played, else its runtime
+  // ("45 min", "1h 30min"), else the length of the episode last played; 0 when none of those
+  async function knownDurationMs(videoId) {
+    const state = await playerState();
+    const lib = state && state.libraryItem && state.libraryItem.state;
+    if (lib && lib.duration > 0 && lib.video_id === videoId) return lib.duration;
+    const meta = (state && state.metaItem && state.metaItem.content) || {};
+    const video = videoId && (meta.videos || []).find((v) => v.id === videoId);
+    const runtime = String((video && video.runtime) || meta.runtime || "");
+    const h = /(\d+)\s*h/i.exec(runtime), m = /(\d+)\s*m/i.exec(runtime);
+    const ms = ((h ? +h[1] * 60 : 0) + (m ? +m[1] : 0)) * 60000;
+    return ms || (lib && lib.duration > 0 ? lib.duration : 0);
+  }
+
   // picked: { audioLang, subLang }, the languages chosen in the player (missing: none chosen)
   async function closeHandoff(timeMs, durationMs, ended, error, next, picked) {
     tv.partyVideo = null;
@@ -1014,6 +1028,11 @@
       handoff.paused = true; // (the last progress report below isn't a pause)
     }
     if (handoff && /^#\/player\//.test(location.hash)) {
+      // Infuse (iPhone) says where it got to but not how long the video is: Stremio's own idea of it.
+      // None known: no progress, rather than a made-up one
+      if (timeMs > 0 && !(durationMs > 0)) durationMs = await knownDurationMs(handoff.videoId);
+      if (!(durationMs > 0)) timeMs = 0;
+      else if (timeMs > durationMs) timeMs = timeMs > durationMs * 1.5 ? 0 : durationMs;
       if (timeMs > 0) tv.onProgress(timeMs, durationMs, true);
       if (ended) dispatch({ action: "Player", args: { action: "Ended" } });
       // The phone apps: finished (played to the end, or closed past the end credits) is marked

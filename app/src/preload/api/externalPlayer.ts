@@ -12,9 +12,8 @@ export const externalPlayerAPI = {
     // going back, Stremio may already have let the stream go and its progress isn't kept.
     leavesPlayer: true,
     launchExternalPlayer: async (player: ExternalPlayer | 'iina', streamUrl: string, customPath?: string, leavePlayer = false): Promise<{ success: boolean; error?: string }> => {
-        const { found, options } = player === 'iina'
-            ? { found: null, options: {} }
-            : await externalPlayerTracker.prepare(streamUrl);
+        // IINA too: it's mpv inside and answers on mpv's socket (see externalPlayerController)
+        const { found, options } = await externalPlayerTracker.prepare(streamUrl);
         // the Discord status shows what's open in the player, so read it before leaving
         const playing = localStorage.getItem(STORAGE_KEYS.DISCORD_RPC) === "true" ? await PlaybackState.getPlayerState().catch(() => null) : null;
         if (leavePlayer && location.hash.startsWith('#/player')) history.back();

@@ -15,6 +15,8 @@ struct OtherApp: Identifiable, Hashable {
         OtherApp(id: "senplayer", name: "SenPlayer") { "senplayer://x-callback-url/play?url=\($0)" },
     ]
 
+    static var infuse: OtherApp { all[0] }
+
     static func == (a: OtherApp, b: OtherApp) -> Bool { a.id == b.id }
     func hash(into h: inout Hasher) { h.combine(id) }
 
@@ -33,5 +35,11 @@ struct OtherApp: Identifiable, Hashable {
         let url = payload.string("url")
         guard !url.isEmpty, let encoded = url.addingPercentEncoding(withAllowedCharacters: .alphanumerics) else { return nil }
         return URL(string: link(id == "outplayer" ? url : encoded))
+    }
+
+    /** Infuse's link from [start] seconds, which opens [callback] when it closes, with where it got to */
+    func link(_ payload: JSON, start: Double, callback: String) -> URL? {
+        guard let base = link(payload)?.absoluteString, let back = callback.addingPercentEncoding(withAllowedCharacters: .alphanumerics) else { return nil }
+        return URL(string: base + (start >= 1 ? "&position=\(Int(start))" : "") + "&x-success=" + back)
     }
 }

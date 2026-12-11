@@ -7,9 +7,24 @@
 - A new app icon on every device, and a new TV banner. They said DX.BI; now it's an H standing on the same red thread.
 - The README's banner and intro preview show HANK too.
 - Hank speaks your language: with Stremio set to Spanish, French, German, Portuguese or Italian (Settings → Interface), Hank's settings, Home rows, player buttons and panels, watch party, Who's watching?, messages and alerts are in it too. Portuguese is Brazilian Portuguese. A few screens (Tracking, Debrid accounts, Downloads, Report a problem, title pages) are still in English.
+- Two new Home rows. **Your debrid cloud** shows the videos already in your Real-Debrid or TorBox account (once its key is in Debrid accounts); press one to play it. Turn it off in Settings → Home. **From your Letterboxd** shows the films from a Letterboxd profile's public feed: type the username in Settings → Home. The Letterboxd row is desktop only, and neither row is on the phone apps' Home yet.
+- Pause a video for a few seconds and what you're watching fades in: the title, the episode, the year, runtime and rating, a short synopsis and the cast, with photos when Hank can find them. Play or any key hides it. It stays away during a watch party. Turn it off in Settings → Player → Info when paused.
+- Live TV, in the profile menu: every channel from your addons' TV catalogs in one grid, with what's on now and next when the addon says. Pick a channel to open it as usual. With no TV addon installed, it says so.
+- **Shared lists.** Share a library folder with someone: Library → pick a folder → Share gives a link that holds the list itself (no account or server needed). Opening the link in Hank, or pasting it into Library → Open a shared list, shows the titles to add to My List one by one or all at once. Only titles with IMDb ids travel, up to 100 a list.
+- **Guided setup.** On a new device, Hank walks through a few steps you can skip: who's watching (with more than one viewer), Home's free catalog addons, a link to Debrid accounts, and the accent colour and Home layout. It shows once, never on a profile that's already set up, and again from Settings → Hank → Guided setup or the profile menu.
+
+### Desktop
+- Cast to a Chromecast from the player. The new Cast button lists the Chromecasts on your network and plays the stream on the one you pick, from where you are, torrents included (Stremio's streaming server converts it for the TV). Stop casting from the same button. It shows only when your streaming server can cast.
+- On a Mac, a stream opened in IINA keeps its progress, as VLC and mpv already do: Continue Watching, the resume point, and watched at 70%.
+
+### TV
+- **Lighter on 1–2 GB sticks** (Chromecast with Google TV, Fire TV Stick Lite and 4K, older Android TVs). Each pass over Home looks into each title half as often (about a quarter less work per pass), and a title's own IMDb score or *New episode* mark going in no longer sets off another pass, so Home loading took about half the passes. Lite mode also turns on by itself when Android says the TV has 2 GB or less but the web engine doesn't, and for the rest of a run when Android says it's running short of memory (most often with the player open), so the page is less likely to be closed. *Lite mode: Off* still keeps it off (#56).
 
 - **Changes.**
   - **Desktop:** one setting for the external player. Hank's own External Player menu is gone: pick VLC or mpv in Settings → Player → Play in external player, which now offers both on Windows, Mac and Linux. Stremio keeps this choice in your account. A player picked in the old menu is moved there once, and the VLC and mpv path boxes stay in Hank's settings. Before, the two menus could disagree, and turning Stremio's off still opened VLC.
+  - **Android phone:** "This stream didn't play here → Open in another app" keeps your place too. Hank's player now waits for the other app to close and records where it got to, as the player's own "Play with external player" does.
+  - **iPhone:** Infuse keeps your place. When you close it, Infuse tells Hank where you got to, and that goes to Continue Watching (watched past 90%), with the video's length from Stremio. Before, opening a video in Infuse marked it watched straight away. Switching to Infuse from Hank's player carries on where you were. VLC can't say where it got to, so opening a video in VLC no longer marks it watched.
+  - **Android phone:** a video played to the end in MX Player or Just Player, after switching to it from Hank's player, counts as watched. Those players report no position when they finish, so Hank used to drop the result. The time an external player sends back (VLC, MX Player, Just Player, mpv) is now checked first: a negative time, a time that isn't a number, or one well past the video's length is ignored.
 
 ## 3.6.0
 

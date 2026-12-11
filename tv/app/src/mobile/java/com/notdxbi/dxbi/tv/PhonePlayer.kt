@@ -37,10 +37,10 @@ class PhonePlayer(private val host: PlayerHost, private val stream: JSONObject) 
     private val offlineId = stream.optString("offline").ifEmpty { null }
 
     // Carrying on in another app (VLC, mpv…) from where this one is: where it got to is where this
-    // video's progress stands
+    // video's progress stands (MX and Just Player give no position when they played to the end)
     private val elsewhere = activity.registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val r = ExternalPlayer.result(result.data)
-        if (r.positionMs > 0) host.finishWith(ended = r.ended, positionMs = r.positionMs, durationMs = r.durationMs) else host.finishWith()
+        if (r.positionMs > 0 || r.ended) host.finishWith(ended = r.ended, positionMs = r.positionMs, durationMs = r.durationMs) else host.finishWith()
     }
 
     override fun dataSource(online: DataSource.Factory): DataSource.Factory =
@@ -94,6 +94,28 @@ class PhonePlayer(private val host: PlayerHost, private val stream: JSONObject) 
         } catch (_: Exception) {
             ExternalPlayer.noApp(activity)
         }
+    }
+
+    // Other players (VLC, mpv, MX Player) bring their own decoders and often play what this one can't.
+    // Opened with [elsewhere], so the position they report when they close is kept, as from the menu
+    override fun offerElsewhere(reason: String, declined: () -> Unit): Boolean {
+        if (offlineId != null || activity.isFinishing) return false
+        val chooser = ExternalPlayer.chooser(stream) ?: return false
+        android.app.AlertDialog.Builder(activity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("This stream didn't play here")
+            .setMessage("Hank's player stopped: $reason.\n\nAnother video app (VLC, mpv or MX Player) may play it.")
+            .setPositiveButton("Open in another app") { _, _ ->
+                try {
+                    elsewhere.launch(chooser)
+                } catch (_: Exception) {
+                    ExternalPlayer.noApp(activity)
+                    declined()
+                }
+            }
+            .setNegativeButton("Pick another stream") { _, _ -> declined() }
+            .setOnCancelListener { declined() }
+            .show()
+        return true
     }
 
     // A download wasn't handed over by the page: its place is kept here instead

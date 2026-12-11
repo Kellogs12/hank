@@ -44,15 +44,29 @@ object ExternalPlayer {
         return Intent.createChooser(view, "Play with")
     }
 
-    /** Where the other app got to (each says it its own way) */
+    /**
+     * Where the other app got to, each saying it its own way: VLC `extra_position`/`extra_duration`
+     * (Long, ms); MX Player, Just Player and mpv `position`/`duration` (Int, ms), and MX and Just
+     * Player `end_by` ("playback_completion" when it played to the end, with no position then).
+     * Only the app this launcher opened can answer it, but what it says is still checked: a time
+     * that isn't a real number, is negative, or is past the end isn't kept.
+     */
+    @Suppress("DEPRECATION")
     fun result(data: Intent?): Result {
         val extras = data?.extras
-        @Suppress("DEPRECATION")
-        fun long(vararg keys: String): Long = keys.firstNotNullOfOrNull { k -> (extras?.get(k) as? Number)?.toLong() } ?: 0L
-        val position = long("position", "extra_position")
-        val duration = long("duration", "extra_duration")
-        val ended = extras?.getString("end_by") == "playback_completion" || (duration > 0 && position >= duration - 1000)
-        return Result(position, duration, ended)
+        return parse { k -> extras?.get(k) }
+    }
+
+    /** [result] without Android's Intent, so it can be tested */
+    fun parse(extra: (String) -> Any?): Result {
+        fun ms(vararg keys: String): Long = keys.firstNotNullOfOrNull { k ->
+            (extra(k) as? Number)?.toDouble()?.takeIf { it.isFinite() && it >= 0 }?.toLong()
+        } ?: 0L
+        val duration = ms("extra_duration", "duration")
+        // (a little past the end is a rounding difference; much further is nonsense)
+        val position = ms("extra_position", "position").takeIf { duration == 0L || it <= duration + 5_000 } ?: 0L
+        val ended = extra("end_by") == "playback_completion" || (duration > 0 && position >= duration - 1000)
+        return Result(position.coerceAtMost(if (duration > 0) duration else position), duration, ended)
     }
 
     fun noApp(context: Context) =

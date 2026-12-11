@@ -53,6 +53,11 @@ final class Stremio {
     @ObservationIgnored private var nextTarget = Target.player
     @ObservationIgnored private var extrasTask: Task<Void, Never>?
     @ObservationIgnored private var lastContinue: String?
+    /**
+     * A stream handed to Infuse: the page waits on its player screen until Infuse's x-success link
+     * says where it got to. [token] is in that link, so only the answer to this hand-off counts
+     */
+    @ObservationIgnored private var inInfuse: (token: String, url: String, duration: Double, since: Date)?
 
     /** Where the page waits, out of sight: a screen Stremio has nothing on */
     private static let parked = "#/dxbi"
@@ -461,9 +466,12 @@ final class Stremio {
             return
         }
         if target == .otherApp {
-            if let app = OtherApp.find(otherApp), let url = app.link(payload) {
+            if let app = OtherApp.find(otherApp), app.id == "infuse" {
+                if handToInfuse(payload, from: payload.double("startMs") / 1000, duration: 0) { return }
+            } else if let app = OtherApp.find(otherApp), let url = app.link(payload) {
                 UIApplication.shared.open(url)
-                watchedElsewhere(payload)
+                // (VLC says nothing back either, but opening a video in it isn't watching it)
+                if app.id != "vlc" { watchedElsewhere(payload) }
                 closed(position: 0, duration: 0, ended: false, error: nil)
                 return
             }
@@ -483,9 +491,57 @@ final class Stremio {
             show("No external player found: install Infuse, VLC, Outplayer or SenPlayer.")
             return
         }
-        watchedElsewhere(playback.payload)
+        if app.id == "infuse" {
+            // (the player closing tells the page where it is, and it waits for Infuse on its player screen)
+            if handToInfuse(playback.payload, from: playback.position, duration: playback.duration) { playback.finish(ended: false) }
+            return
+        }
+        if app.id != "vlc" { watchedElsewhere(playback.payload) }
         playback.finish(ended: false)
         UIApplication.shared.open(url)
+    }
+
+    /** Opens [payload] in Infuse from [start] seconds; false when there's no link to open it with */
+    private func handToInfuse(_ payload: JSON, from start: Double, duration: Double) -> Bool {
+        let token = UUID().uuidString
+        guard let url = OtherApp.infuse.link(payload, start: start, callback: "hank://x-callback-url/played/\(token)") else { return false }
+        inInfuse = (token, payload.string("url"), duration, Date())
+        UIApplication.shared.open(url) { [weak self] opened in
+            if !opened { self?.backFromInfuse(nil) }
+        }
+        return true
+    }
+
+    /**
+     * Back from Infuse: [link] is its x-success (hank://x-callback-url/played/<token>?lastPlayedUrl=…&position=<seconds>),
+     * nil when it didn't say. Only the hand-off waiting, within a day, with a real position, counts
+     */
+    func backFromInfuse(_ link: URL?) {
+        guard let waiting = inInfuse else { return }
+        var position = 0.0
+        if let link {
+            guard link.host == "x-callback-url", link.pathComponents.dropFirst().elementsEqual(["played", waiting.token]) else { return }
+            let query = URLComponents(url: link, resolvingAgainstBaseURL: false)?.queryItems ?? []
+            let played = query.first { $0.name == "lastPlayedUrl" }?.value
+            if Date().timeIntervalSince(waiting.since) < 24 * 3600, played == nil || played == waiting.url,
+               let at = query.first(where: { $0.name == "position" })?.value.flatMap({ Double($0) }), at.isFinite, at >= 0,
+               waiting.duration <= 0 || at <= waiting.duration + 5 {
+                position = waiting.duration > 0 ? min(at, waiting.duration) : at
+            }
+        }
+        inInfuse = nil
+        // (no length known: the page takes Stremio's)
+        closed(position: position, duration: waiting.duration, ended: false, error: nil)
+    }
+
+    /** The app is in front again: back from Infuse without its link (the app switcher), nothing to keep */
+    func cameBack() {
+        guard let since = inInfuse?.since else { return }
+        Task {
+            // (Infuse's link arrives as the app comes back: a moment for it)
+            try? await Task.sleep(for: .seconds(3))
+            if inInfuse?.since == since { backFromInfuse(nil) }
+        }
     }
 
     /**
@@ -554,6 +610,13 @@ final class Stremio {
     /** The player closed: the page records where it got to, and goes on to the next episode when asked */
     func closed(position: Double, duration: Double, ended: Bool, error: String?, next: Bool = false) {
         let active = playback?.payload
+        // The player closing to carry on in Infuse: the page keeps where it is and waits on the player screen
+        if inInfuse != nil, active != nil, active?.text("offline") == nil {
+            progress(position: position, duration: duration, paused: true)
+            playback = nil
+            PlayerHost.hide()
+            return
+        }
         // a download: it keeps its own place (the page didn't hand it over, so there's nothing to tell it)
         if let id = active?.text("offline") {
             Downloads.shared.leftAt(id, ms: position * 1000, ended: ended)
