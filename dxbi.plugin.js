@@ -206,7 +206,7 @@
         { label: "Yellow", value: "yellow" },
       ],
     },
-    { key: "liteMode", type: "select", label: "Lite mode", description: "For slower TV boxes: loads fewer Home rows at once, skips hover cards and sharper posters, and ignores presses that arrive too late. Auto turns on with 2 GB of memory or less.", defaultValue: DEFAULTS.liteMode, tvOnly: true, options: [{ label: "Auto", value: "auto" }, { label: "On", value: "on" }, { label: "Off", value: "off" }] },
+    { key: "liteMode", type: "select", label: "Lite mode", description: "For slower TV boxes: loads fewer Home rows at once, skips hover cards and sharper posters, and ignores presses that arrive too late. Auto turns on with 2 GB of memory or less, or when the TV runs short of memory.", defaultValue: DEFAULTS.liteMode, tvOnly: true, options: [{ label: "Auto", value: "auto" }, { label: "On", value: "on" }, { label: "Off", value: "off" }] },
     { key: "forYou", type: "toggle", label: "Because you watched", description: "A Home row based on what you watched last, skipped for kids viewers. Popular titles in the same genres, or real recommendations if you add a TMDB key below.", defaultValue: DEFAULTS.forYou },
     { key: "quickPlay", type: "toggle", label: "Just press Play", description: "Play and episode clicks start the best stream straight away, and Hank remembers what you choose. Skips streams that would start a new debrid download.", defaultValue: DEFAULTS.quickPlay },
     { key: "quickPlayMemory", type: "select", label: "Remember my stream choice", defaultValue: DEFAULTS.quickPlayMemory, options: [{ label: "For each series", value: "series" }, { label: "Everywhere", value: "global" }] },
@@ -473,9 +473,20 @@
   const settings = { ...DEFAULTS };
   // Slower TV boxes: 2 GB covers the Mi Box, onn and Chromecast models people report as slow
   const lite = {
+    lowMemory: false, // Android said it's short of memory this run (see api.lowMemory)
     get on() {
       if (!IN_TV || settings.liteMode === "off") return false;
-      return settings.liteMode === "on" || (navigator.deviceMemory || 8) <= 2 || (performance.memory?.jsHeapSizeLimit || Infinity) <= 512e6;
+      return settings.liteMode === "on" || this.lowMemory || (navigator.deviceMemory || 8) <= 2 || (performance.memory?.jsHeapSizeLimit || Infinity) <= 512e6 || this.smallDevice;
+    },
+    // Android's own count, for WebViews that don't give navigator.deviceMemory (asked once: it's a call to the app)
+    get smallDevice() {
+      if (this.small === undefined) {
+        try {
+          const mem = window.__dxbiTv?.deviceInfo?.().memoryMB;
+          this.small = !!mem && (mem.lowRam === true || (mem.total > 0 && mem.total <= 2300)); // a "2 GB" box reports about 1.9 GB
+        } catch (_) { this.small = false; }
+      }
+      return this.small;
     },
   };
 
@@ -1783,8 +1794,7 @@
 
   // A series opens on its episodes. Stremio's Continue Watching cards go straight to the last episode's
   // stream list instead. (Its play and remove buttons keep Stremio's native behavior.)
-  function seriesOpensOnEpisodes(card) {
-    const link = card.querySelector('a[class*="meta-item-link"]');
+  function seriesOpensOnEpisodes(card, link = card.querySelector('a[class*="meta-item-link"]')) {
     const m = link && /^#\/detail\/series\/([^/?]+)\/[^/?]/.exec(link.getAttribute("href") || "");
     if (!m) return;
     link.setAttribute("href", `#/detail/series/${m[1]}`);
@@ -1813,20 +1823,25 @@
     if (!settings.ratings) document.querySelectorAll('#app [class*="poster-container"] > .dx-badge').forEach((b) => b.remove());
     if (!settings.newEpisodes) document.querySelectorAll("#app .dxe-new-ep").forEach((b) => b.remove());
     if (!settings.animeTitles) document.querySelectorAll("#app .dx-anime-title").forEach((b) => b.remove());
+    const marks = `${settings.ratings}|${settings.newEpisodes}|${settings.animeTitles}|${episodes.version}|${metadataSource.generation}`;
+    // Every card on every sync, so each is looked into as little as can be: one look for its link,
+    // one for its row (cardInfo's title and poster aren't needed here: this halves a Home sync's lookups)
     for (const card of allCards()) {
-      seriesOpensOnEpisodes(card);
+      const link = card.querySelector('a[class*="meta-item-link"]');
+      seriesOpensOnEpisodes(card, link);
+      const inContinue = !!card.closest('[class*="continue-watching-row"]');
       if (markWatched) {
         // Continue Watching is never dimmed or hidden
-        const watched = !card.closest('[class*="continue-watching-row"]') && !!card.querySelector('[class*="watched-icon-layer"]');
+        const watched = !inContinue && !!card.querySelector('[class*="watched-icon-layer"]');
         if (watched !== card.hasAttribute("data-dx-watched")) card.toggleAttribute("data-dx-watched", watched);
       }
-      const info = cardInfo(card);
+      const info = parseDetailHref((link || card.querySelector("a[href]"))?.getAttribute("href")); // (as cardInfo finds it)
       restrict.card(card, info);
       const key = info ? `${info.type}:${info.id}` : "";
-      const marks = `${settings.ratings}|${settings.newEpisodes}|${settings.animeTitles}|${episodes.version}|${metadataSource.generation}`;
-      if (card.dataset.dxKey === key && card.dataset.dxWide === String(isWideRow(card)) && card.dataset.dxRatings === marks) continue;
+      const wide = String(settings.wideContinue && inContinue); // (isWideRow)
+      if (card.dataset.dxKey === key && card.dataset.dxWide === wide && card.dataset.dxRatings === marks) continue;
       card.dataset.dxKey = key;
-      card.dataset.dxWide = String(isWideRow(card));
+      card.dataset.dxWide = wide;
       card.dataset.dxRatings = marks;
       if (IN_TV) {
         decorateLater.add(card);
@@ -8174,6 +8189,7 @@
     for (const r of records) {
       // Ignore changes we made ourselves
       if (r.target.closest && r.target.closest(".dx-hero, .dx-preview, .dx-row-pages, .dxe-airing, .dxe-upnext, .dxe-playhelp, .dxe-placeholder, .dxe-skip, .dxe-trailer, .dx-wide-art, .dx-player-title, .dx-player-flash, .dx-streambar, .dx-stream-empty, .dx-scrub, .dx-enhance-subs, .dx-player-toast, .dxp-nav-btn, .dxp-player-btn, .dxt-panel, .dx-sub2, .dxl-tools, .dxe-theatre, .dx-scores, .dx-reviews-btn, .dx-hide-btn, .dxe-kids-block, .dxe-toast, .dx-ends, .dx-cal-item, .dxe-report, .dxl-empty, .dxw-settings, .dxs-page")) continue;
+      if (IN_TV && onlyCardMarks(r)) continue;
       scheduleSync();
       // Library's watched filters hide titles in the same frame Stremio draws them (a whole sync
       // later, the wrong titles were on screen for a moment)
@@ -8201,6 +8217,10 @@
       sync();
     });
   }
+  // TV: a card's own marks going in or out (IMDb score, New episode, anime name, wide art) change
+  // nothing a sync looks at, but each set off another whole sync while Home's cards were decorated
+  const CARD_MARKS = /(^|\s)(dx-badge|dxe-new-ep|dx-anime-title|dx-wide-art)(\s|$)/;
+  const onlyCardMarks = (r) => [...r.addedNodes, ...r.removedNodes].every((n) => n.nodeType === 1 && CARD_MARKS.test(n.className));
   const pageAdded = (r) => {
     for (const n of r.addedNodes) {
       if (n.nodeType === 1 && n.childElementCount && n.getElementsByTagName("*").length > 40 && !(n.className && /(^|\s)dx/.test(n.className))) return true;
@@ -11654,6 +11674,8 @@
 
     // A row with nothing left to show goes too
     rows() {
+      // nothing out of sight (and so no row marked): one look instead of every card of every row
+      if (!document.querySelector("#app [data-dx-off]")) return;
       for (const row of carouselRows()) {
         const cards = [...row.querySelectorAll('[class*="meta-item-container"]')];
         const empty = cards.length > 0 && cards.every((c) => c.hasAttribute("data-dx-off"));
@@ -19690,6 +19712,16 @@
     settings,
     // (dx.bi TV and the phone apps write what their own player did here, so it's in Report a problem)
     note: (text) => log(text),
+    // dx.bi TV: Android says it's running short of memory. Lite mode for the rest of this run (unless
+    // it's set to Off), and pictures decoded ahead are let go, so the page is less likely to be closed
+    lowMemory() {
+      if (lite.lowMemory || !IN_TV) return;
+      lite.lowMemory = true;
+      decoded.clear();
+      log("low memory: lite mode for this run");
+      applyAccent();
+      scheduleSync();
+    },
     sync,
     downloads,
     sfx,

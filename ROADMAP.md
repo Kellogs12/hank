@@ -128,5 +128,5 @@ These come from the same research but don't fit in 17 weeks:
 | ~~Self-hostable sync~~ (unreleased: *your own server* setting) | R-Nuvio |
 | Splitting `dxbi.plugin.js` (18k lines) | Codebase |
 | Letterboxd rows | Stremboxd |
-| Low-end TV pass | #56 |
+| ~~Low-end TV pass~~ (unreleased: lighter Home passes, Lite mode from Android's memory) | #56 |
 | Guided setup | `tools/starter-addons-test.mjs` |

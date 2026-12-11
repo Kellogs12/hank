@@ -7,6 +7,9 @@
 - A new app icon on every device, and a new TV banner. They said DX.BI; now it's an H standing on the same red thread.
 - The README's banner and intro preview show HANK too.
 
+### TV
+- **Lighter on 1–2 GB sticks** (Chromecast with Google TV, Fire TV Stick Lite and 4K, older Android TVs). Each pass over Home looks into each title half as often (about a quarter less work per pass), and a title's own IMDb score or *New episode* mark going in no longer sets off another pass, so Home loading took about half the passes. Lite mode also turns on by itself when Android says the TV has 2 GB or less but the web engine doesn't, and for the rest of a run when Android says it's running short of memory (most often with the player open), so the page is less likely to be closed. *Lite mode: Off* still keeps it off (#56).
+
 - **Changes.**
   - **Desktop:** one setting for the external player. Hank's own External Player menu is gone: pick VLC or mpv in Settings → Player → Play in external player, which now offers both on Windows, Mac and Linux. Stremio keeps this choice in your account. A player picked in the old menu is moved there once, and the VLC and mpv path boxes stay in Hank's settings. Before, the two menus could disagree, and turning Stremio's off still opened VLC.
 
