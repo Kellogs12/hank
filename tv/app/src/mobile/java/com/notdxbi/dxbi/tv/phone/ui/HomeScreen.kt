@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.notdxbi.dxbi.tv.phone.Airing
+import com.notdxbi.dxbi.tv.phone.CloudFile
 import com.notdxbi.dxbi.tv.phone.Continue
 import com.notdxbi.dxbi.tv.phone.Load
 import com.notdxbi.dxbi.tv.phone.Stremio
@@ -91,6 +92,7 @@ fun HomeScreen(
     val myList by stremio.myList.collectAsState()
     val forYou by stremio.forYou.collectAsState()
     val airing by stremio.airing.collectAsState()
+    val homeRows by stremio.homeRows.collectAsState()
     var filter by rememberSaveable { mutableStateOf(HomeFilter.All) }
     val list = rememberLazyListState()
     // the top bar darkens once Home scrolls under it
@@ -140,6 +142,15 @@ fun HomeScreen(
             forYou?.let { row ->
                 val items = row.items.filter { fits(it.type) }
                 if (items.isNotEmpty()) item(key = "foryou") { PosterRow(row.name, items, onOpen = onOpen) }
+            }
+            // Your debrid cloud (files: Home only, as they're neither films nor series) and From your Letterboxd
+            homeRows.forEach { row ->
+                if (row.kind == "debrid") {
+                    if (filter == HomeFilter.All && row.files.isNotEmpty()) item(key = "home:${row.kind}") { CloudRow(row.name, row.files) { stremio.playCloud(it) } }
+                } else {
+                    val items = row.titles.filter { fits(it.type) }
+                    if (items.isNotEmpty()) item(key = "home:${row.kind}:${row.name}") { PosterRow(row.name, items, onOpen = onOpen) }
+                }
             }
 
             val catalogs = rows.filter { fits(it.type) && it.state != Load.Err && (it.type == "movie" || it.type == "series" || it.items.isNotEmpty()) }
@@ -367,6 +378,28 @@ private fun AiringRow(items: List<Airing>, onOpen: (Airing) -> Unit) {
                     Spacer(Modifier.height(6.dp))
                     Text("S${a.season} · E${a.episode}${if (a.title.isNotEmpty()) " · ${a.title}" else ""}", color = Dx.Text, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text("${a.whenText} · ${a.countdown}", color = Dx.Muted, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+/** Your debrid cloud: each video file with its size; pressing one plays it */
+@Composable
+private fun CloudRow(name: String, files: List<CloudFile>, onPlay: (CloudFile) -> Unit) {
+    Column(Modifier.padding(bottom = 16.dp)) {
+        RowHeader(name)
+        LazyRow(contentPadding = PaddingValues(horizontal = Gutter), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(files, key = { it.id }) { f ->
+                Column(Modifier.width(200.dp).clickable { onPlay(f) }) {
+                    Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(6.dp)).background(Dx.Surface), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(40.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)).border(1.5.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Filled.PlayArrow, contentDescription = "Play", tint = Color.White, modifier = Modifier.size(26.dp))
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(f.name, color = Dx.Text, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    sizeText(f.size).takeIf { it.isNotEmpty() }?.let { Text(it, color = Dx.Muted, style = MaterialTheme.typography.bodySmall, maxLines = 1) }
                 }
             }
         }
