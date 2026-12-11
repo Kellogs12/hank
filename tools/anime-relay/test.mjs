@@ -23,12 +23,24 @@ assert.match(await (await call(`/a/${id}?go=1`)).text(), /Only go on/, "a link c
 assert.match(await (await call(`/a/${id}`, { method: "POST" })).text(), /Only go on/, "nor another site's form");
 r = await go(`/a/${id}`);
 assert.equal(r.status, 303);
-assert.equal(r.headers.get("Location"), "https://anilist.co/api/v2/oauth/authorize?client_id=58849&response_type=token");
+const anilist = new URL(r.headers.get("Location"));
+assert.equal(anilist.origin + anilist.pathname, "https://anilist.co/api/v2/oauth/authorize");
+assert.equal(anilist.searchParams.get("client_id"), "58849");
+assert.equal(anilist.searchParams.get("response_type"), "token");
+const state = anilist.searchParams.get("state");
+assert.ok(state && state.length >= 43, "a random state goes to AniList");
 const cookie = r.headers.get("Set-Cookie").split(";")[0];
 assert.match(r.headers.get("Set-Cookie"), /HttpOnly; SameSite=Lax/);
 assert.equal((await call(`/handoff/${id}`)).status, 404, "nothing yet");
-assert.equal((await call("/anilist/done", { method: "POST", body: "x".repeat(40) })).status, 400, "no sign-in started here");
-assert.equal((await call("/anilist/done", { method: "POST", body: "x".repeat(40), headers: { Cookie: cookie } })).status, 204);
+const done = (token, st) => new URLSearchParams({ token, state: st }).toString();
+assert.equal((await call("/anilist/done", { method: "POST", body: done("x".repeat(40), state) })).status, 400, "no sign-in started here");
+// someone else's token sent to this browser's callback (their sign-in has no state, or another one) is refused
+r = await call("/anilist/done", { method: "POST", body: done("e".repeat(40), ""), headers: { Cookie: cookie } });
+assert.equal(r.status, 400, "a token without this sign-in's state is refused");
+assert.match(r.headers.get("Set-Cookie"), /hank_signin=; Max-Age=0/, "…and the sign-in is called off");
+assert.equal((await call("/anilist/done", { method: "POST", body: done("e".repeat(40), "y".repeat(43)), headers: { Cookie: cookie } })).status, 400, "…or another sign-in's state");
+assert.equal(kv.map.size, 0, "nothing kept for a refused token");
+assert.equal((await call("/anilist/done", { method: "POST", body: done("x".repeat(40), state), headers: { Cookie: cookie } })).status, 204);
 r = await call(`/handoff/${id}`);
 assert.deepEqual(await r.json(), { site: "anilist", access_token: "x".repeat(40) });
 assert.equal((await call(`/handoff/${id}`)).status, 404, "handed over once");
@@ -53,6 +65,7 @@ assert.deepEqual(await (await call(`/handoff/${id}`)).json(), { site: "mal", acc
 r = await call("/mal/callback?code=%3Cscript%3E");
 const page = await r.text();
 assert.ok(page.includes("ran out of time") && !page.includes("<script>"), "no sign-in started: nothing kept, no markup from the address");
+assert.match(r.headers.get("Set-Cookie") || "", /hank_signin=; Max-Age=0/, "a failed sign-in clears its cookie");
 assert.equal((await call("/mal/callback?code=abc", { headers: { Cookie: cookie } })).status, 200);
 assert.equal(kv.map.size, 0, "an AniList sign-in's cookie doesn't finish a MyAnimeList one");
 
@@ -80,6 +93,22 @@ r = await call("/mal/api/anime/5114/my_list_status", { method: "PATCH", headers:
 assert.equal(r.status, 200);
 assert.equal(String(sent[0].init.body), "status=watching&num_watched_episodes=3");
 assert.equal((await call("/mal/api/anime/5114/my_list_status", { method: "PATCH", headers: auth, body: JSON.stringify({ status: "best" }) })).status, 400);
+
+// The handoff is read with KV's shortest edge cache, so a finished sign-in shows up sooner
+let opts = null;
+const plainGet = kv.get;
+kv.get = async function (k, o) { opts = o; return plainGet.call(this, k); };
+await call(`/handoff/${id}`);
+kv.get = plainGet;
+assert.equal(opts && opts.cacheTtl, 30);
+
+// MyAnimeList answering with no body (204, 304) is passed on as that, not an error page
+const realFetch = globalThis.fetch;
+globalThis.fetch = async () => new Response(null, { status: 204 });
+r = await call("/mal/api/anime/5114/my_list_status", { method: "PATCH", headers: { ...auth, "Content-Type": "application/json" }, body: JSON.stringify({ status: "watching" }) });
+assert.equal(r.status, 204);
+assert.equal(r.headers.get("Access-Control-Allow-Origin"), "https://web.stremio.com");
+globalThis.fetch = realFetch;
 
 // Not set up yet
 assert.equal((await worker.fetch(new Request("https://relay.test/mal/token", { method: "POST" }), { MAL_CLIENT_ID: "x", ANILIST_CLIENT_ID: "y" })).status, 503);

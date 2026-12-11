@@ -26,6 +26,9 @@
   - **iPhone:** Infuse keeps your place. When you close it, Infuse tells Hank where you got to, and that goes to Continue Watching (watched past 90%), with the video's length from Stremio. Before, opening a video in Infuse marked it watched straight away. Switching to Infuse from Hank's player carries on where you were. VLC can't say where it got to, so opening a video in VLC no longer marks it watched.
   - **Android phone:** a video played to the end in MX Player or Just Player, after switching to it from Hank's player, counts as watched. Those players report no position when they finish, so Hank used to drop the result. The time an external player sends back (VLC, MX Player, Just Player, mpv) is now checked first: a negative time, a time that isn't a number, or one well past the video's length is ignored.
 
+### Security
+- **Desktop:** a script in Stremio's page or a community plugin can no longer reach the computer through Hank's settings screens. Mod names must be plain plugin or theme files, the marketplace never reads its install link back from the page, and a custom player can't be a file in Hank's own folder. Camera, microphone, location and links to other apps are refused, the window can't be redirected to another site, and a plugin update must come over https. server.js and ffmpeg are pinned and checked against their sha256 before they run. The install scripts check the plugin's signature, release builds can't change the release, and the sync and anime sign-in servers check AniList's sign-in state and count sizes in bytes.
+
 ## 3.6.0
 
 - **Fixes.**

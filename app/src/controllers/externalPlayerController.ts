@@ -8,6 +8,7 @@ import { ipcMain, BrowserWindow } from 'electron';
 import { homedir, tmpdir } from 'os';
 import { join } from 'path';
 import { customPlayerPath, isPlayableUrl } from '../core/pageFilters';
+import Properties from '../core/Properties';
 import { VALID_EXTERNAL_PLAYERS, type ExternalPlayer, type ExternalPlayerOptions, type ExternalPlayerStatus } from '../interfaces/ExternalPlayerTypes';
 
 const logger = getLogger("ExternalPlayerController");
@@ -204,7 +205,7 @@ export const externalPlayerController = {
             }
 
             // The custom path comes from the page's storage: only run a file that is named like the player
-            const custom = isIina ? null : customPlayerPath(customPath, player, existsSync);
+            const custom = isIina ? null : customPlayerPath(customPath, player, existsSync, Properties.enhancedPath);
             if (customPath && !custom && !isIina) logger.warn(`Ignoring a custom ${player} path that isn't ${player}: ${customPath}`);
             const iinaApp = isIina ? findPlayerPath('iina') : null;
             const playerPath = isIina
@@ -259,7 +260,18 @@ export const externalPlayerController = {
 
             // spawn, not execFile: execFile buffers the player's output and kills it past 1 MB
             const child = spawn(playerPath, args, { stdio: 'ignore' });
-            child.on('error', (err) => logger.error(`Failed to launch ${player}: ${err.message}`));
+            // A player that can't start (missing, not runnable) gets 'error' and never 'exit': without
+            // this, success was reported, the old player stayed "active" and its polling never stopped
+            const started = await new Promise<Error | null>((resolve) => {
+                child.once('spawn', () => resolve(null));
+                child.once('error', resolve);
+            });
+            if (started) {
+                logger.error(`Failed to launch ${player}: ${started.message}`);
+                if (player !== 'vlc' && process.platform !== 'win32') rmSync(mpvSocket, { force: true });
+                return { success: false, error: `${player} couldn't be started: ${started.message}` };
+            }
+            child.on('error', (err) => logger.error(`${player}: ${err.message}`));
 
             activeChild = child;
             trackedWindow = options.track && win ? win : null;

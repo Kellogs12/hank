@@ -62,6 +62,8 @@ title="$TITLE_PREFIX $n new commits ($status)"
 echo "$title"; echo "$body"
 [ "${DRY:-}" = 1 ] && exit 0
 
+# Issues are turned off on this repo: gh issue fails then, so the report goes on the run's page
+if [ "$(gh api "repos/$REPO" --jq .has_issues)" != true ]; then { echo "## $title"; echo "$body"; } >> "${GITHUB_STEP_SUMMARY:-/dev/stdout}"; echo "::warning::$title"; exit 0; fi
 existing=$(gh issue list --repo "$REPO" --state open --search "in:title \"$TITLE_PREFIX\"" --json number -q '.[0].number // empty')
 if [ -n "$existing" ]; then
   gh issue edit "$existing" --repo "$REPO" --title "$title" --body "$body"

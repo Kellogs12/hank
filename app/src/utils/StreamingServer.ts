@@ -1,16 +1,16 @@
 import { fork, execSync, execFileSync } from "child_process";
 import * as unzipper from "unzipper";
-import { createWriteStream, existsSync, mkdirSync, chmodSync, unlinkSync, readFileSync, writeFileSync, statSync, renameSync } from "fs";
+import { createWriteStream, existsSync, mkdirSync, chmodSync, unlinkSync, readFileSync, writeFileSync, renameSync } from "fs";
 import { basename, join } from "path";
 import { getLogger } from "./logger";
 import Properties from "../core/Properties";
 import https from "https";
 import { shell } from "electron";
-import { FFMPEG_URLS, MACOS_FFPROBE_URLS, SERVER_JS_URL } from "../constants";
+import { createHash } from "crypto";
+import { DOWNLOAD_SHA256, FFMPEG_URLS, MACOS_FFPROBE_URLS, SERVER_JS_SHA256, SERVER_JS_URL, SERVER_JS_VERSION } from "../constants";
 
 class StreamingServer {
     private static logger = getLogger("StreamingServer");
-    public static latestServerJsUrl: string = "";
 
     // Use config directory instead of executable directory for cross-platform compatibility (especially AppImage)
     private static streamingServerDir = join(Properties.enhancedPath, "streamingserver");
@@ -59,8 +59,24 @@ for (const name of ["spawn", "spawnSync", "execFile", "execFileSync", "exec", "e
     }
 
     // Check if server.js exists
+    /** server.js is there and is the pinned file (one put there by hand must match too) */
     public static serverJsExists(): boolean {
-        return existsSync(this.serverScriptPath);
+        return existsSync(this.serverScriptPath) && this.serverJsVerified();
+    }
+
+    private static sha256Of(path: string): string {
+        return createHash("sha256").update(readFileSync(path)).digest("hex");
+    }
+
+    // server.js runs with full access to the computer: only the exact pinned file is ever started
+    private static serverJsVerified(): boolean {
+        try {
+            if (this.sha256Of(this.serverScriptPath) === SERVER_JS_SHA256) return true;
+            this.logger.error(`server.js in ${this.streamingServerDir} isn't Stremio's server.js ${SERVER_JS_VERSION} (its sha256 doesn't match): it won't be started.`);
+        } catch (error) {
+            this.logger.error(`Couldn't read server.js to check it: ${error}`);
+        }
+        return false;
     }
 
     // Open the streaming server directory in the file manager
@@ -137,8 +153,16 @@ for (const name of ["spawn", "spawnSync", "execFile", "execFileSync", "exec", "e
         return downloadedPath;
     }
 
-    public static async downloadFile(url: string, dest: string): Promise<void> {
-        return new Promise((resolve, reject) => {
+    /**
+     * Downloads [url] to [dest]. With [pinned], the file must match its sha256 in DOWNLOAD_SHA256 or
+     * it's deleted and this fails (a URL with no pin is refused). Stremio Service's installer isn't
+     * pinned here: it's checked against GitHub's own checksum for it (StremioService.ts).
+     */
+    public static async downloadFile(url: string, dest: string, pinned = false): Promise<void> {
+        const expected = pinned ? DOWNLOAD_SHA256[url] : "";
+        if (pinned && !expected) throw new Error(`${url} has no pinned sha256: not downloading it`);
+        const hash = createHash("sha256");
+        await new Promise<void>((resolve, reject) => {
             const file = createWriteStream(dest);
 
             const request = (downloadUrl: string) => {
@@ -158,6 +182,7 @@ for (const name of ["spawn", "spawnSync", "execFile", "execFileSync", "exec", "e
                         return;
                     }
 
+                    res.on("data", (chunk) => hash.update(chunk));
                     res.pipe(file);
                     file.on("finish", () => {
                         file.close(() => resolve());
@@ -175,6 +200,11 @@ for (const name of ["spawn", "spawnSync", "execFile", "execFileSync", "exec", "e
 
             request(url);
         });
+        const got = hash.digest("hex");
+        if (pinned && got !== expected) {
+            try { unlinkSync(dest); } catch { /* already gone */ }
+            throw new Error(`${url} didn't match its pinned sha256 (expected ${expected}, got ${got}): the file on the server changed, so it isn't used`);
+        }
     }
 
     // Downloads ffmpeg and ffprobe into targetDir (dx.bi's own streaming server folder by default)
@@ -191,7 +221,7 @@ for (const name of ["spawn", "spawnSync", "execFile", "execFileSync", "exec", "e
 
         try {
             this.logger.info(`Downloading FFmpeg from ${archiveUrl}...`);
-            await this.downloadFile(archiveUrl, archivePath);
+            await this.downloadFile(archiveUrl, archivePath, true);
             this.logger.info("FFmpeg archive downloaded. Extracting...");
 
             if (process.platform === "linux") {
@@ -204,9 +234,11 @@ for (const name of ["spawn", "spawnSync", "execFile", "execFileSync", "exec", "e
                 execSync(`tar -xf "${archivePath}" -C "${targetDir}"`, { encoding: "utf8" });
 
                 // Move ffmpeg and ffprobe to the streamingserver directory
+                // (BtbN's builds keep the programs in bin/)
                 const extractedDir = join(targetDir, extractDir);
-                execSync(`mv "${join(extractedDir, "ffmpeg")}" "${ffmpegPath}"`, { encoding: "utf8" });
-                execSync(`mv "${join(extractedDir, "ffprobe")}" "${ffprobePath}"`, { encoding: "utf8" });
+                const binDir = existsSync(join(extractedDir, "bin", "ffmpeg")) ? join(extractedDir, "bin") : extractedDir;
+                renameSync(join(binDir, "ffmpeg"), ffmpegPath);
+                renameSync(join(binDir, "ffprobe"), ffprobePath);
 
                 // Set executable permissions
                 chmodSync(ffmpegPath, 0o755);
@@ -227,7 +259,7 @@ for (const name of ["spawn", "spawnSync", "execFile", "execFileSync", "exec", "e
                 this.logger.info(`FFmpeg extracted successfully. Downloading FFprobe from ${this.getMacOSFFprobeUrl()}...`);
 
                 const ffprobeArchivePath = join(targetDir, "ffprobe-release.zip");
-                await this.downloadFile(this.getMacOSFFprobeUrl(), ffprobeArchivePath);
+                await this.downloadFile(this.getMacOSFFprobeUrl(), ffprobeArchivePath, true);
                 this.logger.info("FFprobe archive downloaded. Extracting...");
                 
                 // Extract ffprobe
@@ -285,9 +317,9 @@ for (const name of ["spawn", "spawnSync", "execFile", "execFileSync", "exec", "e
                 mkdirSync(this.streamingServerDir, { recursive: true });
             }
 
-            // server.js is downloaded by checkServerJsUpdate(); still missing means that failed
-            if (!existsSync(this.serverScriptPath)) {
-                this.logger.warn("server.js not found (the download failed). Showing the manual steps.");
+            // server.js is downloaded by checkServerJsUpdate(); still missing (or not the pinned file) means that failed
+            if (!this.serverJsExists()) {
+                this.logger.warn("server.js is missing or isn't the pinned version (the download failed). Showing the manual steps.");
                 return "missing_server_js";
             }
 
@@ -326,67 +358,27 @@ for (const name of ["spawn", "spawnSync", "execFile", "execFileSync", "exec", "e
         }
     }
 
-    private static async fetchText(url: string): Promise<string> {
-        return new Promise((resolve, reject) => {
-            const request = (fetchUrl: string) => {
-                const req = https.get(fetchUrl, { headers: { "User-Agent": "dxbi" } }, (res) => {
-                    if (res.statusCode && res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
-                        request(new URL(res.headers.location, fetchUrl).toString());
-                        return;
-                    }
-                    if (res.statusCode !== 200) {
-                        reject(new Error(`HTTP ${res.statusCode}`));
-                        return;
-                    }
-                    let data = '';
-                    res.on('data', chunk => data += chunk);
-                    res.on('end', () => resolve(data));
-                }).on("error", err => reject(err));
-                req.setTimeout(30000, () => req.destroy(new Error(`${url} stalled`)));
-            };
-            request(url);
-        });
-    }
-
-    // Keeps Stremio's streaming server (server.js) present and current by itself: it's fetched from
-    // Stremio's own download server, at the version Stremio Service currently ships
+    // Keeps Stremio's streaming server (server.js) present by itself: the pinned version, checked
+    // against its sha256. It no longer follows stremio-service's master branch: whatever was pushed
+    // there would have run on every computer with no check. A newer version is a change in constants.
     public static async checkServerJsUpdate(): Promise<void> {
-        let latestVersion = "";
-        try {
-            this.logger.info("Checking for server.js updates...");
-            const tomlContent = await this.fetchText("https://raw.githubusercontent.com/Stremio/stremio-service/refs/heads/master/Cargo.toml");
-            const match = tomlContent.match(/\[package\.metadata\.server\][\s\S]*?version\s*=\s*"([^"]+)"/);
-            if (match) latestVersion = match[1];
-            else this.logger.warn("Could not extract server.js version from Cargo.toml");
-        } catch (error) {
-            this.logger.warn("Couldn't check the latest server.js version: " + error);
-        }
-
         const currentVersionPath = join(this.streamingServerDir, "version.txt");
-        const currentVersion = existsSync(currentVersionPath) ? readFileSync(currentVersionPath, "utf8").trim() : "";
-        const present = existsSync(this.serverScriptPath);
-
-        if (present && (!latestVersion || currentVersion === latestVersion)) {
-            this.logger.info(`server.js is up to date (${currentVersion || "unknown version"})`);
+        if (existsSync(this.serverScriptPath) && this.serverJsVerified()) {
+            this.logger.info(`server.js is ${SERVER_JS_VERSION}, as pinned`);
             return;
         }
-
-        // No version found online: still fetch the known-good one when it's missing altogether
-        const downloadUrl = latestVersion ? `https://dl.strem.io/server/${latestVersion}/desktop/server.js` : SERVER_JS_URL;
-        this.latestServerJsUrl = downloadUrl;
 
         try {
             if (!existsSync(this.streamingServerDir)) mkdirSync(this.streamingServerDir, { recursive: true });
             const partial = this.serverScriptPath + ".download";
-            this.logger.info(`Downloading server.js ${latestVersion || ""} from ${downloadUrl}...`);
-            await this.downloadFile(downloadUrl, partial);
-            // a real server.js is several megabytes; anything tiny is an error page
-            if (statSync(partial).size < 100 * 1024) throw new Error("the download was incomplete");
+            this.logger.info(`Downloading server.js ${SERVER_JS_VERSION} from ${SERVER_JS_URL}...`);
+            // (checked against its sha256 before it's put in place)
+            await this.downloadFile(SERVER_JS_URL, partial, true);
             renameSync(partial, this.serverScriptPath);
-            writeFileSync(currentVersionPath, latestVersion || "", "utf8");
-            this.logger.info(`server.js ${latestVersion} is ready.`);
+            writeFileSync(currentVersionPath, SERVER_JS_VERSION, "utf8");
+            this.logger.info(`server.js ${SERVER_JS_VERSION} is ready.`);
         } catch (error) {
-            // An existing server.js keeps working; a missing one falls back to the manual steps
+            // A missing or unverified one falls back to the manual steps
             this.logger.error("Failed to download server.js: " + error);
             try { unlinkSync(this.serverScriptPath + ".download"); } catch {}
         }
@@ -402,6 +394,8 @@ for (const name of ["spawn", "spawnSync", "execFile", "execFileSync", "exec", "e
             this.logger.error("Server script not found: " + this.serverScriptPath);
             process.exit(1);
         }
+        // checked again right before it runs: a file changed since the check above never starts
+        if (!this.serverJsVerified()) return;
 
         const ffmpegPath = this.getFFmpegPath();
         const ffprobePath = this.getFFprobePath();

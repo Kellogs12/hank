@@ -7,8 +7,11 @@ on:
     types: [published]
   workflow_dispatch:
 
+# Read-only by default: the builds run npm packages and electron-builder (other people's code), so
+# they never hold a token that can change releases. Only the jobs that attach files can, and they run
+# nothing but gh.
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   # The one-line installers in the README download install.sh / install.ps1 and the plugin from the
@@ -16,12 +19,17 @@ jobs:
   installers:
     if: github.event_name == 'release'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Attach the installers and the plugin
-        run: gh release upload "${{ github.event.release.tag_name }}" install.sh install.ps1 dxbi.plugin.js --clobber
+        run: gh release upload "$TAG" install.sh install.ps1 dxbi.plugin.js --clobber
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
 
   build:
     name: ${{ matrix.target }} ${{ matrix.arch }}
@@ -40,6 +48,8 @@ jobs:
         working-directory: app
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@v4
         with:
@@ -74,14 +84,27 @@ jobs:
             app/release-builds/*.blockmap
           if-no-files-found: error
 
+  # Attaches every platform's build to the release: the only job here with a token that can write,
+  # and it checks out nothing and runs no one else's code
+  publish:
+    needs: build
+    # (one platform failing still lets the others' files go up, as when each build attached its own)
+    if: ${{ !cancelled() && github.event_name == 'release' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: dxbi-app-*
+      # each platform only makes some of these kinds of file; latest*.yml and the block maps are
+      # what the app's self-updater reads (core/AutoUpdate.ts, Windows and Linux only). The Mac app
+      # doesn't update itself, so Mac releases carry just the .dmg
       - name: Attach to the release
-        if: github.event_name == 'release'
-        shell: bash
-        # each platform only makes some of these kinds of file; latest*.yml and the block maps are
-        # what the app's self-updater reads (core/AutoUpdate.ts, Windows and Linux only). The Mac app
-        # doesn't update itself, so Mac releases carry just the .dmg
         run: |
-          if [ "${{ matrix.target }}" = "mac" ]; then rm -f release-builds/latest-mac.yml release-builds/*.blockmap; fi
-          gh release upload "${{ github.event.release.tag_name }}" $(ls release-builds/*.exe release-builds/*.dmg release-builds/*.AppImage release-builds/latest*.yml release-builds/*.blockmap 2>/dev/null) --clobber
+          rm -f dxbi-app-mac-*/latest-mac.yml dxbi-app-mac-*/*.blockmap
+          gh release upload "$TAG" $(ls dxbi-app-*/*.exe dxbi-app-*/*.dmg dxbi-app-*/*.AppImage dxbi-app-*/latest*.yml dxbi-app-*/*.blockmap 2>/dev/null) --clobber
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.event.release.tag_name }}

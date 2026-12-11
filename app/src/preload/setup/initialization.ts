@@ -6,6 +6,7 @@ import Helpers from "../../utils/Helpers";
 import logger from "../../utils/logger";
 import { STORAGE_KEYS, FILE_EXTENSIONS, TIMEOUTS } from "../../constants";
 import { modController } from "../ui/mod/modController";
+import { modFileName } from "../../core/pageFilters";
 
 export function initializeUserSettings(): void {
     const defaults: Record<string, string> = {
@@ -48,9 +49,10 @@ export function applyUserTheme(): void {
         return;
     }
     
-    const themePath = join(properties.themesPath, currentTheme);
+    // (the saved name is in the page's storage: a plain theme file name only)
+    const themePath = modFileName(currentTheme, "theme") ? join(properties.themesPath, currentTheme) : "";
     
-    if (!existsSync(themePath)) {
+    if (!themePath || !existsSync(themePath)) {
         localStorage.setItem(STORAGE_KEYS.CURRENT_THEME, "Default");
         return;
     }

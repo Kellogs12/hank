@@ -5,7 +5,7 @@ import { discordTracker } from "./ui/discordTracker";
 import { offerDiscordPresence } from "./ui/discordOffer";
 import EmbeddedSubtitles from "../utils/EmbeddedSubtitles";
 import AudioTracks from "../utils/AudioTracks";
-import { STORAGE_KEYS, IPC_CHANNELS } from "../constants";
+import { STORAGE_KEYS, IPC_CHANNELS, URLS } from "../constants";
 
 // plugin API bridges
 import { alertAPI } from './api/alert';
@@ -26,6 +26,12 @@ import { downloadsAPI } from "./api/downloads";
 import { pluginLogger } from "./api/pluginLogger";
 import Helpers from "../utils/Helpers";
 import { mpvShellEnabled, installMpvShell } from "./mpvShell";
+
+// dx.bi's APIs are for Stremio's web app only (main window and mini player both load it). Should
+// the window ever end up on another site (a redirect, an error page), that site gets none of them.
+if (location.origin !== new URL(URLS.STREMIO_WEB).origin) {
+    throw new Error(`dx.bi stays off ${location.origin}: its APIs are for ${URLS.STREMIO_WEB} only`);
+}
 
 // The picture-in-picture window (core/MiniPlayer.ts): always the browser player, and none of the
 // main window's once-per-app work (update checks, Discord status)

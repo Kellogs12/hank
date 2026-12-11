@@ -22,7 +22,7 @@ export const gpuController = {
         if (existsSync(bootConfigPath)) {
             try {
                 const config = JSON.parse(readFileSync(bootConfigPath, 'utf-8'));
-                if (config.renderer) userRenderer = config.renderer;
+                if (VALID_RENDERERS.includes(config.renderer)) userRenderer = config.renderer;
             } catch (e) {
                 logger.error("Failed to read boot config.");
             }
@@ -99,6 +99,11 @@ export const gpuController = {
                 }
             }
 
+            // the page asks: only a renderer dx.bi knows (it becomes a Chromium switch at the next start)
+            if (!VALID_RENDERERS.includes(selectedRenderer as Renderer)) {
+                logger.warn(`Refused an unknown GPU renderer: ${String(selectedRenderer).slice(0, 40)}`);
+                return false;
+            }
             config.renderer = selectedRenderer;
             writeFileSync(bootConfigPath, JSON.stringify(config, null, 2));
             

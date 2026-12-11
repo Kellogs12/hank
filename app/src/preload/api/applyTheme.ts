@@ -4,12 +4,20 @@ import { STORAGE_KEYS } from "../../constants";
 import { alertAPI } from "./alert";
 import ExtractMetaData from "../../utils/ExtractMetaData";
 import { join } from "path";
+import { pathToFileURL } from "url";
+import { modFileName } from "../../core/pageFilters";
 
 const logger = getLogger("applyThemeAPI");
 
 export const applyThemeAPI = {
     applyTheme: async (theme: string) => {
         logger.info("Attempting to apply " + theme);
+
+        // the name comes from the page: a plain .theme.css name in the themes folder only
+        if (theme !== "Default" && !modFileName(theme, "theme")) {
+            logger.warn(`Refused to apply a theme that isn't a theme file: ${String(theme).slice(0, 200)}`);
+            return;
+        }
 
         if (theme !== "Default") {
             const themePath = join(Properties.themesPath, theme);
@@ -44,7 +52,8 @@ export const applyThemeAPI = {
             const themeElement = document.createElement("link");
             themeElement.id = "activeTheme";
             themeElement.rel = "stylesheet";
-            themeElement.href = `${Properties.themesPath}/${theme}`;
+            // a file: link (a bare path would be read as a page on web.stremio.com, and C:\ isn't a link at all)
+            themeElement.href = pathToFileURL(join(Properties.themesPath, theme)).href;
 
             document.head.appendChild(themeElement);
         }
