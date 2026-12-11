@@ -14327,13 +14327,14 @@
     start() {
       // (media events don't bubble: caught on the way down)
       document.addEventListener("pause", this.onPause, true);
-      document.addEventListener("play", this.onPlay, true);
+      // (the Windows app's mpv stand-in sends "playing" but no "play")
+      for (const t of ["play", "playing"]) document.addEventListener(t, this.onPlay, true);
       for (const t of ["keydown", "pointerdown"]) document.addEventListener(t, this.onInput, true);
     },
 
     stop() {
       document.removeEventListener("pause", this.onPause, true);
-      document.removeEventListener("play", this.onPlay, true);
+      for (const t of ["play", "playing"]) document.removeEventListener(t, this.onPlay, true);
       for (const t of ["keydown", "pointerdown"]) document.removeEventListener(t, this.onInput, true);
       this.hide();
     },
