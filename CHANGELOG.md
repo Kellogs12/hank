@@ -4,6 +4,7 @@
 
 ### All apps
 - A new intro for Hank. It used to show the old dx.bi name. Now a red thread is drawn across the screen and plucked, and HANK rises out of it.
+- A new app icon on every device, and a new TV banner. They said DX.BI; now it's an H standing on the same red thread.
 
 ## 3.6.0
 

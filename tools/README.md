@@ -9,6 +9,10 @@ changing the theme, copy it in before releasing:
 node tools/bundle-theme.mjs
 ```
 
+## Icons
+
+`render_icon.py` draws every icon from code (desktop `.png`/`.ico`/`.icns`, iPhone, Android and TV launcher icons, the TV banner, Discord's logo): an H on the red thread. Run `python3 render_icon.py` (Pillow; `iconutil` on a Mac for `.icns`).
+
 ## Intro
 
 The intro is rendered from code, so you can change it and re-render.
