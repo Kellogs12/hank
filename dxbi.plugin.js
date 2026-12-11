@@ -9093,8 +9093,11 @@
           }
           if (!url || location.hash !== key) return;
           document.querySelector('[class*="player-container"] video')?.pause();
-          history.back();
-          const result = await window.StremioEnhancedAPI.launchExternalPlayer(which, url, this.customPath(which)).catch(() => null);
+          // A Hank app that leaves the player itself does it once it has found the stream, or the
+          // stream's progress isn't kept; older apps and Stremio Enhanced need it done here
+          const api = window.StremioEnhancedAPI;
+          if (!api.leavesPlayer) history.back();
+          const result = await api.launchExternalPlayer(which, url, this.customPath(which), true).catch(() => null);
           log(result && result.success ? `opened in ${which} (your external player setting)` : `couldn't open ${which}`);
         })
         .catch(() => { /* core not ready */ });
