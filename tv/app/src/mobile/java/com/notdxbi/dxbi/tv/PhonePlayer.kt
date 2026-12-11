@@ -96,6 +96,28 @@ class PhonePlayer(private val host: PlayerHost, private val stream: JSONObject) 
         }
     }
 
+    // Other players (VLC, mpv, MX Player) bring their own decoders and often play what this one can't.
+    // Opened with [elsewhere], so the position they report when they close is kept, as from the menu
+    override fun offerElsewhere(reason: String, declined: () -> Unit): Boolean {
+        if (offlineId != null || activity.isFinishing) return false
+        val chooser = ExternalPlayer.chooser(stream) ?: return false
+        android.app.AlertDialog.Builder(activity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("This stream didn't play here")
+            .setMessage("Hank's player stopped: $reason.\n\nAnother video app (VLC, mpv or MX Player) may play it.")
+            .setPositiveButton("Open in another app") { _, _ ->
+                try {
+                    elsewhere.launch(chooser)
+                } catch (_: Exception) {
+                    ExternalPlayer.noApp(activity)
+                    declined()
+                }
+            }
+            .setNegativeButton("Pick another stream") { _, _ -> declined() }
+            .setOnCancelListener { declined() }
+            .show()
+        return true
+    }
+
     // A download wasn't handed over by the page: its place is kept here instead
     override fun keep(positionMs: Long, durationMs: Long, ended: Boolean): Boolean {
         val id = offlineId ?: return false

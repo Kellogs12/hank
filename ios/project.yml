@@ -80,6 +80,10 @@ targets:
           - CFBundleURLName: com.notdxbi.dxbi.stremio
             CFBundleURLSchemes:
               - stremio
+          # Infuse's way back, with where it got to (Hank's own: Stremio's app may also have stremio:)
+          - CFBundleURLName: com.notdxbi.dxbi.callback
+            CFBundleURLSchemes:
+              - hank
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.notdxbi.dxbi.ios

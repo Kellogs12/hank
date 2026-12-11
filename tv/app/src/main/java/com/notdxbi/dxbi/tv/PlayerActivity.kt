@@ -374,10 +374,9 @@ class PlayerActivity : AppCompatActivity() {
                 }
                 lastError = (if (torrent) TorrentEngine.failed() else null) ?: describe(error)
                 // A phone: a format this player can't handle may play in another app. Handed on, it
-                // closes without an error (the page would otherwise move on to another stream)
-                if (!torrent && cantHandle(error) && Phone.offerOtherApp(this@PlayerActivity, stream, lastError ?: "") { elsewhere ->
-                        finishWith(error = if (elsewhere) null else lastError)
-                    }) return
+                // closes without an error when that app does (the page would otherwise move on to
+                // another stream), with where it got to
+                if (!torrent && cantHandle(error) && extras?.offerElsewhere(lastError ?: "") { finishWith(error = lastError) } == true) return
                 finishWith(error = lastError)
             }
 

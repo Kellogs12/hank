@@ -21,6 +21,8 @@
 
 - **Changes.**
   - **Desktop:** one setting for the external player. Hank's own External Player menu is gone: pick VLC or mpv in Settings → Player → Play in external player, which now offers both on Windows, Mac and Linux. Stremio keeps this choice in your account. A player picked in the old menu is moved there once, and the VLC and mpv path boxes stay in Hank's settings. Before, the two menus could disagree, and turning Stremio's off still opened VLC.
+  - **Android phone:** "This stream didn't play here → Open in another app" keeps your place too. Hank's player now waits for the other app to close and records where it got to, as the player's own "Play with external player" does.
+  - **iPhone:** Infuse keeps your place. When you close it, Infuse tells Hank where you got to, and that goes to Continue Watching (watched past 90%), with the video's length from Stremio. Before, opening a video in Infuse marked it watched straight away. Switching to Infuse from Hank's player carries on where you were. VLC can't say where it got to, so opening a video in VLC no longer marks it watched.
   - **Android phone:** a video played to the end in MX Player or Just Player, after switching to it from Hank's player, counts as watched. Those players report no position when they finish, so Hank used to drop the result. The time an external player sends back (VLC, MX Player, Just Player, mpv) is now checked first: a negative time, a time that isn't a number, or one well past the video's length is ignored.
 
 ## 3.6.0
