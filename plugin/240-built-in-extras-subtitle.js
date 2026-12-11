@@ -2053,6 +2053,9 @@
       });
       document.body.append(el);
       this.el = el;
+      // A link or Continue Watching can open the player under it: the setup goes, as any sheet does
+      this.leave = () => { if (currentRoute() === "player") this.close(); };
+      window.addEventListener("hashchange", this.leave);
       this.render();
     },
 
@@ -2126,6 +2129,8 @@
     },
 
     close() {
+      if (this.leave) window.removeEventListener("hashchange", this.leave);
+      this.leave = null;
       this.el?.remove();
       this.el = null;
     },
