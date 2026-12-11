@@ -16,6 +16,9 @@
 - Cast to a Chromecast from the player. The new Cast button lists the Chromecasts on your network and plays the stream on the one you pick, from where you are, torrents included (Stremio's streaming server converts it for the TV). Stop casting from the same button. It shows only when your streaming server can cast.
 - On a Mac, a stream opened in IINA keeps its progress, as VLC and mpv already do: Continue Watching, the resume point, and watched at 70%.
 
+### TV
+- **Lighter on 1–2 GB sticks** (Chromecast with Google TV, Fire TV Stick Lite and 4K, older Android TVs). Each pass over Home looks into each title half as often (about a quarter less work per pass), and a title's own IMDb score or *New episode* mark going in no longer sets off another pass, so Home loading took about half the passes. Lite mode also turns on by itself when Android says the TV has 2 GB or less but the web engine doesn't, and for the rest of a run when Android says it's running short of memory (most often with the player open), so the page is less likely to be closed. *Lite mode: Off* still keeps it off (#56).
+
 - **Changes.**
   - **Desktop:** one setting for the external player. Hank's own External Player menu is gone: pick VLC or mpv in Settings → Player → Play in external player, which now offers both on Windows, Mac and Linux. Stremio keeps this choice in your account. A player picked in the old menu is moved there once, and the VLC and mpv path boxes stay in Hank's settings. Before, the two menus could disagree, and turning Stremio's off still opened VLC.
   - **Android phone:** a video played to the end in MX Player or Just Player, after switching to it from Hank's player, counts as watched. Those players report no position when they finish, so Hank used to drop the result. The time an external player sends back (VLC, MX Player, Just Player, mpv) is now checked first: a negative time, a time that isn't a number, or one well past the video's length is ignored.

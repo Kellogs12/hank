@@ -171,7 +171,7 @@ class Bridge(private val activity: MainActivity) {
                 .put("android", "${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT})")
                 .put("abis", android.os.Build.SUPPORTED_ABIS.joinToString(","))
                 .put("webView", webView ?: "unknown")
-                .put("memoryMB", JSONObject().put("total", mem.totalMem / 1048576).put("available", mem.availMem / 1048576).put("low", mem.lowMemory))
+                .put("memoryMB", JSONObject().put("total", mem.totalMem / 1048576).put("available", mem.availMem / 1048576).put("low", mem.lowMemory).put("lowRam", am.isLowRamDevice))
                 .put("phone", isPhone())
                 .put("torrent", TorrentEngine.status() ?: "idle")
                 .toString()
