@@ -5,7 +5,7 @@
 - **Fixes.**
   - **Desktop:**
     - On a Mac, streams open in VLC again. VLC had quit straight away because of two Windows and Linux-only options.
-    - A stream opened in VLC or mpv keeps its progress every time. It was sometimes lost when Stremio closed its own player first.
+    - A stream opened in VLC or mpv keeps its progress every time. It was sometimes lost, most often for series episodes, when Stremio closed its own player or hadn't loaded the episode list yet.
     - If mpv crashes mid-film, the player says so and a new mpv starts, instead of nothing playing until a restart.
     - Theme and marketplace names and descriptions show as text, never as page code.
     - A mod whose file name has an apostrophe loads.

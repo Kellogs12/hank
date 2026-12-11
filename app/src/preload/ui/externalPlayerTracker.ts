@@ -38,11 +38,18 @@ const FIND_STREAM = (encodedUrl: string) => `(async () => {
     const matches = (s) => !!s && (s.url === want || (!!s.infoHash && want.toLowerCase().includes(String(s.infoHash).toLowerCase())));
     let selected = null, meta = null, libraryItem = null, season = null, episode = null;
 
-    const player = await core.getState("player");
+    // The stream is known before the title's details are (a series' list of episodes is large): wait
+    // for them, or there's nothing to keep progress for
+    const metaOf = (p) => { const m = p && p.metaItem && p.metaItem.content; const c = m && m.type === "Ready" ? m.content : m; return c && c.id ? c : null; };
+    let player = await core.getState("player");
+    for (let i = 0; i < 40 && player && player.selected && !metaOf(player); i++) {
+        await new Promise((r) => setTimeout(r, 250));
+        player = await core.getState("player");
+    }
     const playing = player && player.stream && player.stream.content && player.stream.content.url;
     if (player && player.selected && player.selected.streamRequest && (playing === want || matches(player.selected.stream))) {
         selected = player.selected;
-        meta = player.metaItem && player.metaItem.content;
+        meta = metaOf(player);
         libraryItem = player.libraryItem;
         if (player.seriesInfo) { season = player.seriesInfo.season; episode = player.seriesInfo.episode; }
     } else {
@@ -61,7 +68,7 @@ const FIND_STREAM = (encodedUrl: string) => `(async () => {
             libraryItem = md.libraryItem;
         }
     }
-    if (!selected || !meta) return null;
+    if (!selected || !meta) return { error: selected ? "its title's details didn't load" : "it isn't in Stremio's player or on the title's page" };
 
     const videoId = selected.streamRequest.path.id;
     const video = (meta.videos || []).find((v) => v.id === videoId);
