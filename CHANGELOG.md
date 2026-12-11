@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### All apps
+- A new intro for Hank. It used to show the old dx.bi name. Now a red thread is drawn across the screen and plucked, and HANK rises out of it.
+
 - **Changes.**
   - **Desktop:** one setting for the external player. Hank's own External Player menu is gone: pick VLC or mpv in Settings → Player → Play in external player, which now offers both on Windows, Mac and Linux. Stremio keeps this choice in your account. A player picked in the old menu is moved there once, and the VLC and mpv path boxes stay in Hank's settings. Before, the two menus could disagree, and turning Stremio's off still opened VLC.
 
