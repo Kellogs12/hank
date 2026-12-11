@@ -601,6 +601,7 @@
     bell: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>',
     key: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.8-9.8M17 6l3 3M14 9l2 2"/></svg>',
     anime: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"/><path d="M9 10l2 2 4-4"/></svg>',
+    cast: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6"/><path d="M2 12a9 9 0 0 1 8 8"/><path d="M2 16a5 5 0 0 1 4 4"/><path d="M2 20h.01"/></svg>',
     moon: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>',
     sliders: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>',
     bug: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="8" width="10" height="12" rx="5"/><path d="M12 8v12M9 5l1.5 2M15 5l-1.5 2M3 13h4M17 13h4M4 8l3 2M20 8l-3 2M4 19l3-2M20 19l-3-2"/></svg>',
@@ -3765,6 +3766,7 @@
       this.ensureExternal(row);
       this.ensurePip(row);
       sleepTimer.ensureButton(row);
+      castTo.ensureButton(row);
       this.labelButtons(root);
 
       // (Stremio's current site has a player-title; the public release dx.bi builds itself, a plain
@@ -13932,6 +13934,156 @@
     stop() {
       for (const t of ["pointerdown", "keydown", "wheel", "touchstart"]) document.removeEventListener(t, this.onInput, true);
       this.cancel();
+      this.el?.remove();
+      this.el = null;
+    },
+  };
+
+  // ---------------------------------------------------------------------------
+  // Cast to a Chromecast from the desktop player
+  // ---------------------------------------------------------------------------
+  // Stremio's streaming server finds Chromecasts itself (mDNS and SSDP) and plays a stream on one
+  // through its own converter: /casting/ lists the devices, /casting/<id>/player?source=… plays,
+  // ?time=<ms> seeks and ?stop=1 stops (its Casting and Player modules, server.js 4.20). The TV fetches
+  // the converted stream from this computer, so torrents work too. Only a computer's server has that
+  // route (not Android's), so the button shows where it answers. Stremio's own Cast button needs
+  // Chrome's Google Cast, which the apps don't have.
+  const castTo = {
+    supported: null,
+    checkedFor: null,
+    device: null, // the Chromecast being cast to
+    el: null,
+
+    base: () => streamingServerUrl() + "/casting/",
+    playerPath: (d) => `${encodeURIComponent(d.id)}/player`,
+
+    async call(path, params, wait = 15000) {
+      const qs = params ? `?${new URLSearchParams(params)}` : "";
+      const r = await fetch(this.base() + path + qs, { signal: AbortSignal.timeout(wait) });
+      if (!r.ok) throw new Error(`streaming server said ${r.status}`);
+      const body = await r.json();
+      // a command that failed comes back as its error message, a JSON string
+      if (typeof body === "string") throw new Error(body);
+      return body;
+    },
+
+    check() {
+      const url = this.base();
+      if (this.checkedFor !== url) {
+        this.checkedFor = url;
+        this.supported = this.call("").then(Array.isArray, () => false).then((ok) => {
+          // (the server may still be starting: ask again later)
+          if (!ok) setTimeout(() => { if (this.checkedFor === url) this.checkedFor = null; }, 30000);
+          return ok;
+        });
+      }
+      return this.supported;
+    },
+
+    // it lists VLC and DLNA TVs too: only Chromecasts here
+    async devices() {
+      const list = await this.call("");
+      return (Array.isArray(list) ? list : []).filter((d) => d && d.type === "chromecast" && typeof d.id === "string" && d.id);
+    },
+
+    // The server starts a new stream from the beginning and only seeks one that is playing, so the
+    // place is sent after. Opening it reads the whole stream's details first (slow for a torrent).
+    async play(d, url, atMs) {
+      await this.call(this.playerPath(d), { source: url }, 90000);
+      if (atMs > 5000) await this.call(this.playerPath(d), { time: atMs }, 30000);
+    },
+
+    ensureButton(row) {
+      const existing = row && row.querySelector(":scope > .dx-cast");
+      if (!row || IN_TV || !(IN_APP || window.StremioEnhancedAPI)) {
+        if (existing) existing.remove();
+        return;
+      }
+      if (existing) return;
+      this.check().then((ok) => {
+        if (!ok || !row.isConnected || row.querySelector(":scope > .dx-cast")) return;
+        const b = document.createElement("div");
+        b.className = "dx-seek dx-cast";
+        b.title = "Cast to a Chromecast";
+        b.setAttribute("role", "button");
+        b.innerHTML = ICONS.cast;
+        b.addEventListener("click", (e) => {
+          e.stopPropagation();
+          if (this.device) this.showCasting("");
+          else this.pick();
+        });
+        row.insertBefore(b, row.querySelector(":scope > .dx-sleep") || row.querySelector(":scope > .dx-pip") || row.querySelector(":scope > .dx-external") || row.querySelector(":scope > .dx-player-title") || null);
+      });
+    },
+
+    async pick() {
+      const list = await this.devices().catch(() => []);
+      if (!list.length) return playerToast("No Chromecast found on this network");
+      this.show("Cast to", "", [
+        ...list.map((d) => ({ label: d.name || "Chromecast", run: () => this.start(d) })),
+        { label: "Cancel", run: () => this.close() },
+      ]);
+    },
+
+    async start(d) {
+      const url = await player.streamUrl();
+      if (!url) {
+        this.close();
+        return playerToast("Couldn't get this stream's address");
+      }
+      const v = player.root()?.querySelector("video");
+      const at = v ? Math.floor(v.currentTime * 1000) : 0;
+      v?.pause();
+      this.device = d;
+      this.showCasting("Starting…");
+      try {
+        await this.play(d, url, at);
+        if (this.device === d) this.showCasting("Playing on your TV");
+      } catch (err) {
+        log("casting failed:", err);
+        if (this.device !== d) return;
+        this.device = null;
+        this.close();
+        playerToast(`Couldn't cast to ${d.name || "the Chromecast"}`);
+      }
+    },
+
+    showCasting(text) {
+      const d = this.device;
+      this.show(`Casting to ${d.name || "Chromecast"}`, text, [
+        { label: "Stop casting", primary: true, run: () => this.stop() },
+        { label: "Hide", run: () => this.close() },
+      ]);
+    },
+
+    async stop() {
+      const d = this.device;
+      this.device = null;
+      this.close();
+      if (d) await this.call(this.playerPath(d), { stop: 1 }).catch((err) => log("stop casting failed:", err));
+    },
+
+    show(title, text, buttons) {
+      this.close();
+      const root = document.querySelector('#app [class*="player-container"]');
+      if (!root) return;
+      ensureExtrasStyle();
+      const box = document.createElement("div");
+      box.className = "dx-still";
+      box.setAttribute("role", "dialog");
+      box.setAttribute("aria-label", title);
+      box.innerHTML = `<h2>${esc(title)}</h2>${text ? `<p>${esc(text)}</p>` : ""}<div class="dx-still-btns">${buttons.map((b, i) => `<button data-i="${i}"${b.primary ? ' class="is-primary"' : ""}>${esc(b.label)}</button>`).join("")}</div>`;
+      box.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const b = e.target.closest("button[data-i]");
+        if (b) buttons[Number(b.dataset.i)].run();
+      });
+      root.append(box);
+      this.el = box;
+      box.querySelector("button")?.focus();
+    },
+
+    close() {
       this.el?.remove();
       this.el = null;
     },
