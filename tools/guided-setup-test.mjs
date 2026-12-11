@@ -37,5 +37,5 @@ console.log("PASS skipped on profiles and devices already set up");
 
 // Debrid: a link to Debrid accounts, never a field for the key (it can't pass for a login)
 assert.ok(!/<input/.test(slice), "no input fields in the setup");
-assert.match(slice, /data-act="debrid">Open Debrid accounts/);
+assert.match(slice, /data-act="debrid">\$\{esc\(t\("Open Debrid accounts"\)\)\}/);
 console.log("PASS the setup never asks for a key");

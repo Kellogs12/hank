@@ -1443,11 +1443,11 @@
     if (!row.querySelector(":scope > .dx-arrow")) {
       const prev = document.createElement("button");
       prev.className = "dx-arrow dx-arrow-prev is-hidden";
-      prev.setAttribute("aria-label", "Previous");
+      prev.setAttribute("aria-label", t("Previous"));
       prev.innerHTML = ICONS.chevronLeft;
       const next = document.createElement("button");
       next.className = "dx-arrow dx-arrow-next";
-      next.setAttribute("aria-label", "Next");
+      next.setAttribute("aria-label", t("Next"));
       next.innerHTML = ICONS.chevronRight;
       const pages = document.createElement("div");
       pages.className = "dx-row-pages";
@@ -2145,7 +2145,7 @@
         : formatRuntime(meta.runtime);
       const facts = [
         score ? `<span class="dx-match">${score.value.toFixed(1)} ${esc(score.label)}</span>` : "",
-        meta.releaseInfo ? `<span>${esc(String(meta.releaseInfo).replace(/–$/, "–now"))}</span>` : "",
+        meta.releaseInfo ? `<span>${esc(String(meta.releaseInfo).replace(/^(.*)–$/, (m, start) => t("{start}–now", { start })))}</span>` : "",
         length ? `<span>${esc(length)}</span>` : "",
         info.type === "movie" && runtimeMinutes(meta.runtime) ? `<span class="dx-ends-at">${esc(endsAtText(runtimeMinutes(meta.runtime)))}</span>` : "",
         `<span class="dx-hd">HD</span>`,
@@ -3319,7 +3319,7 @@
     // Anime: "MyAnimeList" and "AniList" buttons that open the title there, to set its status,
     // episodes and score (Stremio doesn't tell those sites what you've watched). Not on a TV, which
     // has no browser to open them in.
-    animeLinks(box, t, data) {
+    animeLinks(box, title, data) {
       const row = dpage.actions(box);
       if (!row) return;
       const ids = (data && data.ids) || {};
@@ -3328,7 +3328,7 @@
         ids.anilist ? ["anilist", "AniList", `https://anilist.co/anime/${encodeURIComponent(ids.anilist)}`] : null,
       ].filter(Boolean);
       for (const old of row.querySelectorAll(":scope > .dx-anime-link")) {
-        if (old.dataset.key !== t.key || !links.some((l) => old.href === l[2])) old.remove();
+        if (old.dataset.key !== title.key || !links.some((l) => old.href === l[2])) old.remove();
       }
       let after = row.querySelector(":scope > .dx-reviews-btn:not(.dx-anime-link)");
       for (const [site, name, href] of links) {
@@ -3339,8 +3339,8 @@
           a.href = href;
           a.target = "_blank";
           a.rel = "noopener";
-          a.title = `Open on ${name}: set its status, episodes and score`;
-          a.dataset.key = t.key;
+          a.title = t("Open on {name}: set its status, episodes and score", { name });
+          a.dataset.key = title.key;
           a.innerHTML = `${ICONS.external}<span>${name}</span>`;
           a.addEventListener("click", (e) => e.stopPropagation());
           row.insertBefore(a, after ? after.nextSibling : row.firstChild);
@@ -3350,7 +3350,7 @@
       }
     },
 
-    ensureButton(box, t) {
+    ensureButton(box, title) {
       const row = dpage.actions(box);
       if (!row) return;
       let b = row.querySelector(":scope > .dx-reviews-btn:not(.dx-anime-link)");
@@ -3359,7 +3359,7 @@
         b.className = "dx-reviews-btn";
         b.setAttribute("role", "button");
         b.tabIndex = 0;
-        b.innerHTML = `${ICONS.reviews}<span>Reviews</span>`;
+        b.innerHTML = `${ICONS.reviews}<span>${esc(t("Reviews"))}</span>`;
         b.addEventListener("click", (e) => {
           e.stopPropagation();
           const now = this.current();
@@ -3375,7 +3375,7 @@
         const first = row.querySelector(':scope > [class*="action-button-container"][class*="wide"]') || row.querySelector(':scope > a[class*="button-"]');
         row.insertBefore(b, first ? first.nextSibling : row.firstChild);
       }
-      b.dataset.key = t.key;
+      b.dataset.key = title.key;
       dpage.native(b, row);
     },
 
@@ -3411,12 +3411,12 @@
       const mc = s.find((x) => x.source === "metacritic");
       const lb = s.find((x) => x.source === "letterboxd");
       // coloured the way each site does: fresh / rotten, and Metacritic's green / yellow / red
-      if (rt) out.push({ cls: parseFloat(rt.value) >= 60 ? "rt" : "rt is-low", value: rt.value, tag: "RT", title: "Rotten Tomatoes: critics" });
+      if (rt) out.push({ cls: parseFloat(rt.value) >= 60 ? "rt" : "rt is-low", value: rt.value, tag: "RT", title: t("Rotten Tomatoes: critics") });
       if (mc) {
         const n = parseFloat(mc.value);
-        out.push({ cls: n >= 61 ? "mc" : n >= 40 ? "mc is-mixed" : "mc is-low", value: mc.value, tag: "Metacritic", title: "Metacritic: critics" });
+        out.push({ cls: n >= 61 ? "mc" : n >= 40 ? "mc is-mixed" : "mc is-low", value: mc.value, tag: "Metacritic", title: t("Metacritic: critics") });
       }
-      if (lb) out.push({ cls: "lb", value: lb.value.replace("/5", ""), tag: "Letterboxd", title: "Letterboxd: members, out of 5" });
+      if (lb) out.push({ cls: "lb", value: lb.value.replace("/5", ""), tag: "Letterboxd", title: t("Letterboxd: members, out of 5") });
       return out;
     },
 
@@ -3652,14 +3652,14 @@
       return result;
     },
 
-    async open(t) {
+    async open(title) {
       this.close();
       ensureExtrasStyle();
       const el = document.createElement("div");
       el.className = "dxe-modal";
-      el.innerHTML = `<div class="dxe-sheet is-reviews" role="dialog" aria-label="Reviews">
-        <div class="dxe-head"><b>Reviews<small>${esc(dpage.logoName())}</small></b><button class="dxe-btn" data-act="close">Close</button></div>
-        <div class="dxr-body"><div class="dxr-loading">Gathering reviews…</div></div>
+      el.innerHTML = `<div class="dxe-sheet is-reviews" role="dialog" aria-label="${esc(t("Reviews"))}">
+        <div class="dxe-head"><b>${esc(t("Reviews"))}<small>${esc(dpage.logoName())}</small></b><button class="dxe-btn" data-act="close">${esc(t("Close"))}</button></div>
+        <div class="dxr-body"><div class="dxr-loading">${esc(t("Gathering reviews…"))}</div></div>
       </div>`;
       for (const type of ["keydown", "keyup", "keypress"]) el.addEventListener(type, (e) => e.stopPropagation());
       el.addEventListener("click", (e) => {
@@ -3681,12 +3681,12 @@
       document.body.append(el);
       this.el = el;
       sfx.play("menu");
-      getInfo(t.type, t.id).then((meta) => {
+      getInfo(title.type, title.id).then((meta) => {
         const small = el.querySelector(".dxe-head small");
         if (small && meta && meta.name) small.textContent = meta.name;
       }).catch(() => { /* no name: the sheet still works */ });
 
-      const data = this.data.get(t.key) || (await this.load(t));
+      const data = this.data.get(title.key) || (await this.load(title));
       if (this.el !== el) return;
       const [wiki, tmdb] = await Promise.all([
         data.article ? this.wikipedia(data.article).catch(() => null) : null,
@@ -3700,36 +3700,41 @@
       const scores = data.scores || [];
       const parts = [];
       if (scores.length) {
-        parts.push(`<div class="dxe-section"><div class="dxe-label">Scores</div><div class="dxr-scores">${scores.map((s) => {
-          const inner = `<b>${esc(s.value)}</b><span>${esc(s.name)}</span><small>${esc(s.note)}${s.votes ? ` · ${s.votes.toLocaleString()} ratings` : ""}</small>`;
+        parts.push(`<div class="dxe-section"><div class="dxe-label">${esc(t("Scores"))}</div><div class="dxr-scores">${scores.map((s) => {
+          // (the note is the English word from MDBList or Wikidata, "Critics", "Members"…: translated here, kept as data)
+          const inner = `<b>${esc(s.value)}</b><span>${esc(s.name)}</span><small>${esc(t(s.note))}${s.votes ? esc(" · " + (s.votes === 1 ? t("1 rating") : t("{n} ratings", { n: s.votes.toLocaleString() }))) : ""}</small>`;
           return s.url ? `<a class="dxr-score" href="${esc(s.url)}" target="_blank" rel="noopener">${inner}</a>` : `<div class="dxr-score">${inner}</div>`;
         }).join("")}</div></div>`);
       }
       if (wiki && wiki.text && wiki.text.length) {
-        parts.push(`<div class="dxe-section"><div class="dxe-label">What critics said</div>
+        parts.push(`<div class="dxe-section"><div class="dxe-label">${esc(t("What critics said"))}</div>
           <div class="dxr-wiki">${wiki.text.map((p) => `<p>${esc(p)}</p>`).join("")}</div>
-          <a class="dxr-link" href="${esc(wiki.url)}" target="_blank" rel="noopener">Read more on Wikipedia</a></div>`);
+          <a class="dxr-link" href="${esc(wiki.url)}" target="_blank" rel="noopener">${esc(t("Read more on Wikipedia"))}</a></div>`);
       }
       if (tmdb && tmdb.reviews && tmdb.reviews.length) {
-        parts.push(`<div class="dxe-section"><div class="dxe-label">Audience reviews</div>${tmdb.reviews.map((r) => `
+        parts.push(`<div class="dxe-section"><div class="dxe-label">${esc(t("Audience reviews"))}</div>${tmdb.reviews.map((r) => `
           <div class="dxr-review${r.text.length > 420 ? " is-long" : ""}">
             <div class="dxr-who"><b>${esc(r.author)}</b>${r.rating != null ? `<span class="dxr-stars">${esc(num(r.rating, 1))}/10</span>` : ""}${r.when ? `<small>${esc(new Date(r.when).toLocaleDateString(undefined, { year: "numeric", month: "short" }))}</small>` : ""}</div>
             <div class="dxr-text">${r.text.split(/\n{2,}/).map((p) => `<p>${esc(p)}</p>`).join("")}</div>
-            ${r.text.length > 420 ? '<button class="dxr-more" data-act="more">Read more</button>' : ""}
+            ${r.text.length > 420 ? `<button class="dxr-more" data-act="more">${esc(t("Read more"))}</button>` : ""}
           </div>`).join("")}
-          ${tmdb.total > tmdb.reviews.length ? `<a class="dxr-link" href="${esc(tmdb.url)}" target="_blank" rel="noopener">All ${esc(tmdb.total)} reviews on TMDB</a>` : ""}</div>`);
+          ${tmdb.total > tmdb.reviews.length ? `<a class="dxr-link" href="${esc(tmdb.url)}" target="_blank" rel="noopener">${esc(t("All {n} reviews on TMDB", { n: tmdb.total }))}</a>` : ""}</div>`);
       } else if (tmdb && tmdb.error) {
-        parts.push(`<div class="dxe-section"><div class="dxe-label">Audience reviews</div><p class="dxr-note">${esc(tmdb.error)}. Check the key in Settings → ${SETTINGS_SECTION} → Plugins → Hank.</p></div>`);
+        // (the error is one of ours, "TMDB didn't accept your key", or a bare status: t() passes unknown text through)
+        parts.push(`<div class="dxe-section"><div class="dxe-label">${esc(t("Audience reviews"))}</div><p class="dxr-note">${esc(t("{error}. Check the key in Settings → {section} → Plugins → Hank.", { error: t(tmdb.error), section: SETTINGS_SECTION }))}</p></div>`);
       } else if (tmdb) {
-        parts.push(`<div class="dxe-section"><div class="dxe-label">Audience reviews</div><p class="dxr-note">No one has reviewed this on TMDB yet.</p></div>`);
+        parts.push(`<div class="dxe-section"><div class="dxe-label">${esc(t("Audience reviews"))}</div><p class="dxr-note">${esc(t("No one has reviewed this on TMDB yet."))}</p></div>`);
       }
-      if (data.mdbError) parts.push(`<p class="dxr-note">${esc(data.mdbError)}, so these scores come from Wikidata.</p>`);
-      if (!parts.length) parts.push('<p class="dxr-note">No reviews found for this title yet.</p>');
-      const hints = [];
-      if (!settings.tmdbKey.trim()) hints.push("a free TMDB key for audience reviews");
-      if (!settings.mdblistKey.trim()) hints.push("a free MDBList key for audience and Letterboxd scores");
-      if (hints.length) parts.push(`<p class="dxr-note">Want more? Add ${hints.join(" and ")} in Settings → ${SETTINGS_SECTION} → Plugins → Hank.</p>`);
-      const credits = [data.fromMdblist ? "Scores from MDBList" : scores.length ? "Scores from Wikidata" : "", wiki && wiki.text && wiki.text.length ? "Summary from Wikipedia (CC BY-SA)" : "", tmdb && tmdb.reviews ? "This product uses the TMDB API but is not endorsed or certified by TMDB" : ""].filter(Boolean);
+      if (data.mdbError) parts.push(`<p class="dxr-note">${esc(t("{error}, so these scores come from Wikidata.", { error: t(data.mdbError) }))}</p>`);
+      if (!parts.length) parts.push(`<p class="dxr-note">${esc(t("No reviews found for this title yet."))}</p>`);
+      // one whole sentence for each mix of missing keys, so every language can order it its own way
+      const noTmdb = !settings.tmdbKey.trim();
+      const noMdb = !settings.mdblistKey.trim();
+      const hint = noTmdb && noMdb ? t("Want more? Add a free TMDB key for audience reviews and a free MDBList key for audience and Letterboxd scores in Settings → {section} → Plugins → Hank.", { section: SETTINGS_SECTION })
+        : noTmdb ? t("Want more? Add a free TMDB key for audience reviews in Settings → {section} → Plugins → Hank.", { section: SETTINGS_SECTION })
+        : noMdb ? t("Want more? Add a free MDBList key for audience and Letterboxd scores in Settings → {section} → Plugins → Hank.", { section: SETTINGS_SECTION }) : "";
+      if (hint) parts.push(`<p class="dxr-note">${esc(hint)}</p>`);
+      const credits = [data.fromMdblist ? t("Scores from MDBList") : scores.length ? t("Scores from Wikidata") : "", wiki && wiki.text && wiki.text.length ? t("Summary from Wikipedia (CC BY-SA)") : "", tmdb && tmdb.reviews ? t("This product uses the TMDB API but is not endorsed or certified by TMDB") : ""].filter(Boolean);
       if (credits.length) parts.push(`<p class="dxr-credit">${credits.map(esc).join(" · ")}</p>`);
       return parts.join("");
     },
@@ -4491,7 +4496,7 @@
         if ((el.getAttribute("data-dx-health") || "") === h) continue;
         if (h) {
           el.setAttribute("data-dx-health", h);
-          el.setAttribute("title", h === "ok" ? "Played on this device before" : "Didn't play on this device before");
+          el.setAttribute("title", t(h === "ok" ? "Played on this device before" : "Didn't play on this device before"));
         } else {
           el.removeAttribute("data-dx-health");
           el.removeAttribute("title");
@@ -4640,9 +4645,10 @@
       };
       const quality = count("res");
       return {
-        quality: [2160, 1440, 1080, 720, 480, 0].filter((q) => quality.has(q)).map((q) => [String(q), QUALITY_LABEL[q], quality.get(q)]),
-        lang: [...count("langs")].sort((a, b) => (a[0] === "Not listed (usually English)") - (b[0] === "Not listed (usually English)") || b[1] - a[1]).map(([v, n]) => [v, v, n]),
-        source: Object.keys(SOURCE_RANK).map((s) => [s, s === "WEB" ? "WEB-DL / WEBRip" : s, count("source").get(s)]).filter((x) => x[2]),
+        // (values stay English, as streams and saved filters use them; only the labels are translated)
+        quality: [2160, 1440, 1080, 720, 480, 0].filter((q) => quality.has(q)).map((q) => [String(q), t(QUALITY_LABEL[q]), quality.get(q)]),
+        lang: [...count("langs")].sort((a, b) => (a[0] === "Not listed (usually English)") - (b[0] === "Not listed (usually English)") || b[1] - a[1]).map(([v, n]) => [v, t(v), n]),
+        source: Object.keys(SOURCE_RANK).map((s) => [s, s === "WEB" ? "WEB-DL / WEBRip" : t(s), count("source").get(s)]).filter((x) => x[2]),
         provider: [...count("provider")].sort((a, b) => b[1] - a[1]).map(([v, n]) => [v, v, n]),
         instant: rows.filter(([, d]) => d.instant).length,
         hdr: rows.filter(([, d]) => d.hdr).length,
@@ -4720,7 +4726,7 @@
         if (!empty) {
           empty = document.createElement("div");
           empty.className = "dx-stream-empty";
-          empty.innerHTML = 'No streams match these filters.<button type="button" data-act="reset">Clear filters</button>';
+          empty.innerHTML = esc(t("No streams match these filters.")) + `<button type="button" data-act="reset">${esc(t("Clear filters"))}</button>`;
           list.parentElement.insertBefore(empty, list);
         }
       } else if (empty) {
@@ -4743,24 +4749,25 @@
         return `<button type="button" class="dx-sb-btn${on ? " is-on" : ""}${this.open === key ? " is-open" : ""}" data-menu="${key}">${esc(text)}${ICONS.chevronDown}</button>`;
       };
       const label = (key, v) => (f[key].find(([x]) => x === v) || [, v])[1];
-      const sortLabel = (SORTS.find(([k]) => k === s.sort) || SORTS[0])[1];
+      const sortLabel = t((SORTS.find(([k]) => k === s.sort) || SORTS[0])[1]);
       let html = `<div class="dx-sb-row">`;
       html += `<button type="button" class="dx-sb-btn dx-sb-sort${this.open === "sort" ? " is-open" : ""}" data-menu="sort">${ICONS.sort}${esc(sortLabel)}${ICONS.chevronDown}</button>`;
       html += `<span class="dx-sb-div"></span>`;
-      if (f.quality.length > 1) html += chip("quality", "Quality", active.quality.map((v) => label("quality", v)));
-      if (f.lang.length > 1) html += chip("lang", "Language", active.lang);
-      if (f.source.length > 1) html += chip("source", "Source", active.source.map((v) => label("source", v)));
-      if (f.provider.length > 1) html += chip("provider", "Provider", active.provider);
-      if (f.instant && f.instant < total) html += `<button type="button" class="dx-sb-btn dx-sb-toggle${s.instant ? " is-on" : ""}" data-toggle="instant">⚡ Instant</button>`;
+      if (f.quality.length > 1) html += chip("quality", t("Quality"), active.quality.map((v) => label("quality", v)));
+      if (f.lang.length > 1) html += chip("lang", t("Language"), active.lang.map((v) => label("lang", v)));
+      if (f.source.length > 1) html += chip("source", t("Source"), active.source.map((v) => label("source", v)));
+      if (f.provider.length > 1) html += chip("provider", t("Provider"), active.provider);
+      if (f.instant && f.instant < total) html += `<button type="button" class="dx-sb-btn dx-sb-toggle${s.instant ? " is-on" : ""}" data-toggle="instant">⚡ ${esc(t("Instant"))}</button>`;
       if (f.hdr && f.hdr < total) html += `<button type="button" class="dx-sb-btn dx-sb-toggle${s.hdr ? " is-on" : ""}" data-toggle="hdr">HDR / DV</button>`;
       const filtered = active.quality.length || active.lang.length || active.source.length || active.provider.length || s.instant || s.hdr;
-      html += `<span class="dx-sb-count">${shown === total ? `${total} streams` : `${shown} of ${total}`}</span>`;
-      if (filtered || s.sort !== "default") html += `<button type="button" class="dx-sb-reset" data-act="reset">Reset</button>`;
+      const count = shown !== total ? t("{shown} of {total}", { shown, total }) : total === 1 ? t("1 stream") : t("{n} streams", { n: total });
+      html += `<span class="dx-sb-count">${esc(count)}</span>`;
+      if (filtered || s.sort !== "default") html += `<button type="button" class="dx-sb-reset" data-act="reset">${esc(t("Reset"))}</button>`;
       html += `</div>`;
 
       if (this.open) {
         const opts = this.open === "sort"
-          ? SORTS.map(([k, l]) => ({ v: k, l, on: s.sort === k }))
+          ? SORTS.map(([k, l]) => ({ v: k, l: t(l), on: s.sort === k }))
           : f[this.open].map(([v, l, n]) => ({ v, l, n, on: (active[this.open] || []).includes(v) }));
         html += `<div class="dx-sb-menu" data-for="${this.open}">` + opts.map((o) =>
           `<button type="button" class="dx-sb-opt${o.on ? " is-on" : ""}" data-val="${esc(o.v)}"><span class="dx-sb-check">${o.on ? ICONS.check : ""}</span><span class="dx-sb-label">${esc(o.l)}</span>${o.n ? `<span class="dx-sb-n">${o.n}</span>` : ""}</button>`
@@ -6837,7 +6844,7 @@
           p = { id: msg.from, name: "", joinedAt: Date.now(), creator: false, status: {}, lastSeen: 0 };
           this.peers.set(msg.from, p);
         }
-        p.name = String(msg.name || "Friend").slice(0, 24);
+        p.name = String(msg.name || t("Friend")).slice(0, 24);
         p.lastSeen = Date.now();
         if (typeof msg.joinedAt === "number") p.joinedAt = msg.joinedAt;
         if (this.owned) p.creator = msg.owner === true;
@@ -7360,7 +7367,7 @@
       react(emoji) {
         if (!this.active || !REACTIONS.includes(emoji)) return;
         this.send({ type: "react", emoji });
-        ui.reaction(emoji, "You");
+        ui.reaction(emoji, t("You"));
       },
     };
 
@@ -7473,7 +7480,7 @@
     .dxp-control { margin-top: .5rem; }
     .dxp-member-name span { display: block; color: rgba(255,255,255,.45); font: 500 .72rem/1.3 Inter, system-ui, sans-serif !important; }
     .dxp-chat { display: flex; flex-direction: column; gap: .45rem; max-height: 13rem; min-height: 2rem; overflow-y: auto; padding-right: .2rem; }
-    .dxp-chat:empty::before { content: "No messages yet"; color: rgba(255,255,255,.3); font: 500 .78rem Inter, system-ui, sans-serif !important; }
+    .dxp-chat:empty::before { content: attr(data-empty); color: rgba(255,255,255,.3); font: 500 .78rem Inter, system-ui, sans-serif !important; }
     .dxp-msg { font: 500 .84rem/1.4 Inter, system-ui, sans-serif !important; color: rgba(255,255,255,.88); word-wrap: break-word; }
     .dxp-msg b { font: 700 .84rem/1.4 Inter, system-ui, sans-serif !important; margin-right: .35rem; }
     .dxp-msg.is-mine b { color: var(--dx-accent, #e50914); }
@@ -7759,7 +7766,7 @@
             </div>
             <div>
               <div class="dxp-label">${esc(t("Chat"))}</div>
-              <div class="dxp-chat"></div>
+              <div class="dxp-chat" data-empty="${esc(t("No messages yet"))}"></div>
             </div>
             <div class="dxp-reacts">${REACTIONS.map((r) => `<div class="dxp-react" data-react="${r}">${r}</div>`).join("")}</div>
             <div class="dxp-row">
@@ -8020,7 +8027,7 @@
       el.className = "dxw-settings";
       let group = "";
       let html = `<div class="dxw-head"><h2>HANK</h2><span>${esc(t("Saved in this browser"))}</span></div>`;
-      html += '<div class="dxw-row"><div class="dxw-text"><div class="dxw-label">Guided setup</div><div class="dxw-desc">The first-run steps again: who\'s watching, Home rows, debrid and the look.</div></div><button type="button" class="dxw-select dxw-setup">Start</button></div>';
+      html += `<div class="dxw-row"><div class="dxw-text"><div class="dxw-label">${esc(t("Guided setup"))}</div><div class="dxw-desc">${esc(t("The first-run steps again: who's watching, Home rows, debrid and the look."))}</div></div><button type="button" class="dxw-select dxw-setup">${esc(t("Start"))}</button></div>`;
       for (const o of SCHEMA) {
         // (Stremio Enhanced can do what a browser can't: there every option is shown)
         if (o.tvOnly || (!API && this.HIDDEN.has(o.key)) || (o.key === "profileSync" && !SYNC_ENDPOINT)) continue;
@@ -8174,7 +8181,7 @@
         // (the TV app's entries go in front of this one)
         const setup = document.createElement("button");
         setup.className = "dxtv-row dxe-setup-entry";
-        setup.innerHTML = "<span>Guided setup<small>The first-run steps again: who's watching, Home rows, debrid and the look</small></span><b>Start</b>";
+        setup.innerHTML = `<span>${esc(t("Guided setup"))}<small>${esc(t("The first-run steps again: who's watching, Home rows, debrid and the look"))}</small></span><b>${esc(t("Start"))}</b>`;
         setup.addEventListener("click", () => guidedSetup.open());
         list.append(setup);
         page.append(list);
@@ -8302,6 +8309,8 @@
   // Their styles live here (not in the theme) so they also work with other themes.
   // ---------------------------------------------------------------------------
 
+  // CSS can't call t(), so its few words go in once, as CSS strings
+  const cssLabel = (text) => JSON.stringify(t(text));
   const EXTRAS_CSS = `
   html.dx-mini [class*="control-bar-container"], html.dx-mini [class*="nav-bar-layer"], html.dx-mini .dx-player-flash, html.dx-mini .dxe-skip, html.dx-mini .dx-player-toast { display: none !important; }
   .dx-mini-ui { position: absolute; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity .2s; background: linear-gradient(rgba(0,0,0,.55), transparent 35%, transparent 70%, rgba(0,0,0,.55)); cursor: grab; user-select: none; touch-action: none; }
@@ -8373,7 +8382,7 @@
   [data-dx-cache="caching"] .dxv-top[data-dx-cache-label]::after, [data-dx-cache="caching"]:not([data-dxv])::after { background: rgba(255,196,0,.22); }
   [data-dx-cache="ready"] .dxv-top[data-dx-cache-label]::after, [data-dx-cache="ready"]:not([data-dxv])::after { background: rgba(70,211,105,.25); }
   [data-dx-cache="failed"] .dxv-top[data-dx-cache-label]::after, [data-dx-cache="failed"]:not([data-dxv])::after { background: rgba(255,107,107,.25); }
-  [data-dx-needs-app] .dxv-top::after { content: "Needs the app or debrid"; margin-left: .5rem; padding: .1rem .45rem; border-radius: .3rem; background: rgba(255,255,255,.14); color: #fff; font: 700 .7rem/1.4 Inter, system-ui, sans-serif; white-space: nowrap; }
+  [data-dx-needs-app] .dxv-top::after { content: ${cssLabel("Needs the app or debrid")}; margin-left: .5rem; padding: .1rem .45rem; border-radius: .3rem; background: rgba(255,255,255,.14); color: #fff; font: 700 .7rem/1.4 Inter, system-ui, sans-serif; white-space: nowrap; }
   .dx-row-off { display: none !important; }
   [data-dx-ordered] { display: flex; flex-direction: column; }
   [data-dx-ordered] > * { flex: none; }
@@ -8724,14 +8733,14 @@
   .dxl-tools { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; padding: 0 1.5rem .9rem; }
   .dxl-tools > * { flex: none; }
   .dxd-surprise { flex: none; }
-  .dxl-tools::before { content: "Sort by"; margin-right: .35rem; color: rgba(255,255,255,.45); font: 600 .8rem Inter, system-ui, sans-serif; }
+  .dxl-tools::before { content: ${cssLabel("Sort by")}; margin-right: .35rem; color: rgba(255,255,255,.45); font: 600 .8rem Inter, system-ui, sans-serif; }
   #app .dxl-sorted [class*="selectable-inputs-container"] [class*="chip"][class*="active"] { background: transparent !important; border-color: rgba(255,255,255,.14) !important; color: rgba(255,255,255,.6) !important; }
   .dxl-opt { height: 2.3rem; padding: 0 1rem; border-radius: 1.15rem; font-size: .84rem !important; }
   .dxl-select { height: 2.3rem; border-radius: 1.15rem; }
   .dxl-off, .dxl-watch-off, .dxl-folder-off { display: none !important; }
   .dxl-folders { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; padding: 0 1.5rem .9rem; }
   .dxl-folders > * { flex: none; }
-  .dxl-folders::before { content: "Folders"; margin-right: .35rem; color: rgba(255,255,255,.45); font: 600 .8rem Inter, system-ui, sans-serif; }
+  .dxl-folders::before { content: ${cssLabel("Folders")}; margin-right: .35rem; color: rgba(255,255,255,.45); font: 600 .8rem Inter, system-ui, sans-serif; }
   .dxl-sep { width: 1px; height: 1.4rem; margin: 0 .3rem; background: rgba(255,255,255,.16); }
   .dxl-note { color: rgba(255,255,255,.6); font: 500 .8rem Inter, system-ui, sans-serif; }
   .dxl-picking [class*="meta-item-container"] { cursor: copy; }
@@ -8929,6 +8938,11 @@
 
   const SKIP_LABEL = { intro: "Skip Intro", recap: "Skip Recap", preview: "Skip Preview", credits: "Skip Credits" };
   const SKIPPED_LABEL = { intro: "Skipped the intro", recap: "Skipped the recap", preview: "Skipped the preview", credits: "Skipped the credits" };
+
+  // Help text with a little markup: the words go through t() and esc(), then only Hank's own marks
+  // ({name} in the text, filled with HTML) are put back in
+  const withMarks = (text, marks = {}) => esc(t(text)).replace(/\{(\w+)\}/g, (m, k) => (k in marks ? marks[k] : m));
+  const helpHtml = (title, text, marks) => `<b>${esc(t(title))}</b> ${withMarks(text, marks)}`;
 
   // When a stream won't play, say why in plain words and offer a way out. Most "Video is not
   // supported" errors come from Stremio's streaming server not running (it converts torrents and
@@ -9356,12 +9370,12 @@
       if (!m || !v.isConnected) return;
       const kind = m[1].toLowerCase();
       v.pause();
-      const cachedHint = "Pick a release marked <i>RD+</i> or ⚡ (already cached) to watch straight away";
+      const rd = { rd: "<i>RD+</i>" };
       let html;
-      if (/download/.test(kind) && !/fail/.test(kind)) html = `<b>This release isn't ready on your debrid service yet.</b> It's downloading it now, which can take a few minutes (longer for big or rarely shared releases). ${cachedHint}, or come back to this one later.`;
-      else if (/limit/.test(kind)) html = `<b>Your debrid account has hit its download limit for now.</b> ${cachedHint}, or try again later.`;
-      else if (/access|blocked/.test(kind)) html = "<b>Your debrid service refused access.</b> Check that your subscription is active and that the key in your stream addon's settings is still valid.";
-      else html = `<b>Your debrid service couldn't get this release.</b> It may be unavailable, too big or in an unsupported format. ${cachedHint}.`;
+      if (/download/.test(kind) && !/fail/.test(kind)) html = helpHtml("This release isn't ready on your debrid service yet.", "It's downloading it now, which can take a few minutes (longer for big or rarely shared releases). Pick a release marked {rd} or ⚡ (already cached) to watch straight away, or come back to this one later.", rd);
+      else if (/limit/.test(kind)) html = helpHtml("Your debrid account has hit its download limit for now.", "Pick a release marked {rd} or ⚡ (already cached) to watch straight away, or try again later.", rd);
+      else if (/access|blocked/.test(kind)) html = helpHtml("Your debrid service refused access.", "Check that your subscription is active and that the key in your stream addon's settings is still valid.");
+      else html = helpHtml("Your debrid service couldn't get this release.", "It may be unavailable, too big or in an unsupported format. Pick a release marked {rd} or ⚡ (already cached) to watch straight away.", rd);
       this.show(html);
     },
 
@@ -9372,7 +9386,7 @@
       this.hide();
       const el = document.createElement("div");
       el.className = "dxe-placeholder";
-      el.innerHTML = `<div class="dxe-playhelp"><p>${html}</p><div class="dxe-playhelp-btns"><button class="dxe-btn is-primary" data-act="back">Pick another stream</button></div></div>`;
+      el.innerHTML = `<div class="dxe-playhelp"><p>${html}</p><div class="dxe-playhelp-btns"><button class="dxe-btn is-primary" data-act="back">${esc(t("Pick another stream"))}</button></div></div>`;
       el.addEventListener("click", (e) => {
         e.stopPropagation();
         if (e.target.closest('[data-act="back"]')) history.back();
@@ -9419,7 +9433,7 @@
       if (/not supported|does not support|decod/i.test(label.textContent) && settings.convertVideo !== "off" && !convert.active() && !convert.retried.has(location.hash)) {
         const note = document.createElement("div");
         note.className = "dxe-playhelp";
-        note.innerHTML = "<p>Converting it so this PC can play it…</p>";
+        note.innerHTML = `<p>${esc(t("Converting it so this PC can play it…"))}</p>`;
         label.after(note);
         this.el = note;
         fetch(streamingServerUrl() + "/settings", { signal: AbortSignal.timeout(2500) })
@@ -9438,7 +9452,7 @@
       }
       const el = document.createElement("div");
       el.className = "dxe-playhelp";
-      el.innerHTML = '<p>Checking what went wrong…</p><div class="dxe-playhelp-btns"><button class="dxe-btn is-primary" data-act="back">Pick another stream</button></div>';
+      el.innerHTML = `<p>${esc(t("Checking what went wrong…"))}</p><div class="dxe-playhelp-btns"><button class="dxe-btn is-primary" data-act="back">${esc(t("Pick another stream"))}</button></div>`;
       el.addEventListener("click", (e) => {
         e.stopPropagation();
         const act = e.target.closest("[data-act]")?.dataset.act;
@@ -9469,11 +9483,11 @@
       const server = getState && (await getState("streaming_server").catch(() => null));
       const current = server && server.settings && server.settings.type === "Ready" ? server.settings.content : null;
       if (!dispatch || !current) {
-        if (this.el) this.el.querySelector("p").innerHTML = "Couldn't change it from here: set <i>Settings → Streaming → Transcode profile</i> to <b>Disabled</b>, then play the video again.";
+        if (this.el) this.el.querySelector("p").innerHTML = withMarks("Couldn't change it from here: set {path} to {off}, then play the video again.", { path: `<i>${esc(t("Settings → Streaming → Transcode profile"))}</i>`, off: `<b>${esc(t("Disabled"))}</b>` });
         return;
       }
       dispatch({ action: "StreamingServer", args: { action: "UpdateSettings", args: { ...current, transcodeProfile: null } } });
-      if (this.el) this.el.querySelector("p").innerHTML = "Switched to converting without hardware acceleration. Reopening the video…";
+      if (this.el) this.el.querySelector("p").innerHTML = esc(t("Switched to converting without hardware acceleration. Reopening the video…"));
       setTimeout(() => {
         history.back();
         setTimeout(() => history.forward(), 500);
@@ -9556,7 +9570,7 @@
 
     copyReport(button) {
       const text = this.reportText();
-      const done = () => { button.textContent = "Copied"; setTimeout(() => { button.textContent = "Copy details"; }, 2000); };
+      const done = () => { button.textContent = t("Copied"); setTimeout(() => { button.textContent = t("Copy details"); }, 2000); };
       navigator.clipboard.writeText(text).then(done, () => {
         const ta = Object.assign(document.createElement("textarea"), { value: text });
         document.body.append(ta);
@@ -9574,34 +9588,39 @@
       let text;
       let fixHardware = false;
       let tryOriginal = false;
+      const app = { app: esc(APP_NAME) };
       if (!serverUp) {
-        text = `<b>Stremio's streaming server isn't running.</b> Torrents, and files the built-in player can't open by itself (MKV, HEVC/x265, Dolby Vision), need it. Restart ${APP_NAME} and accept its streaming server setup: on Windows, choosing <i>Stremio Service</i> is easiest. Settings → Streaming shows whether it's online.`;
+        text = helpHtml("Stremio's streaming server isn't running.", "Torrents, and files the built-in player can't open by itself (MKV, HEVC/x265, Dolby Vision), need it. Restart {app} and accept its streaming server setup: on Windows, choosing {service} is easiest. Settings → Streaming shows whether it's online.", { ...app, service: "<i>Stremio Service</i>" });
       } else if (/not supported|does not support|decod/i.test(message)) {
         if (convert.active()) {
           const why = await this.diagnoseConversion(serverSettings);
           if (why.kind === "hardware") {
             fixHardware = true;
-            text = `<b>Stremio's streaming server couldn't convert this video.</b> It's set to convert with hardware acceleration (<i>${esc(why.profile)}</i>), which often doesn't work on a PC's graphics card or driver. Converting without it is slower but works everywhere. (Settings → Streaming → Transcode profile.)`;
+            text = helpHtml("Stremio's streaming server couldn't convert this video.", "It's set to convert with hardware acceleration ({profile}), which often doesn't work on a PC's graphics card or driver. Converting without it is slower but works everywhere. (Settings → Streaming → Transcode profile.)", { profile: `<i>${esc(why.profile)}</i>` });
           } else if (why.kind === "dll") {
             text = IN_APP
-              ? `<b>Windows can't start the streaming server's video tool (ffprobe): a file it needs is missing.</b> Restart ${APP_NAME}: when it starts, it checks the streaming server's ffmpeg and ffprobe and replaces copies that can't run, including the ones Stremio Service's Windows download comes with. If you've installed ffmpeg yourself (it's used first when it's on your PATH), remove or update it. Meanwhile, open this one in mpv or VLC.`
-              : `<b>Windows can't start the streaming server's video tool (ffprobe): a file it needs is missing.</b> If you use <i>Stremio Service</i>, its Windows download comes without the files its ffprobe needs: the Hank app repairs that by itself, or choose server.js when ${APP_NAME} starts instead. With server.js, close ${APP_NAME} and delete <i>ffmpeg.exe</i> and <i>ffprobe.exe</i> in <i>%APPDATA%\\stremio-enhanced\\streamingserver</i> so fresh copies are downloaded. If you've installed ffmpeg yourself (it's used first when it's on your PATH), remove or update it. Meanwhile, open this one in mpv or VLC.`;
+              ? helpHtml("Windows can't start the streaming server's video tool (ffprobe): a file it needs is missing.", "Restart {app}: when it starts, it checks the streaming server's ffmpeg and ffprobe and replaces copies that can't run, including the ones Stremio Service's Windows download comes with. If you've installed ffmpeg yourself (it's used first when it's on your PATH), remove or update it. Meanwhile, open this one in mpv or VLC.", app)
+              : helpHtml("Windows can't start the streaming server's video tool (ffprobe): a file it needs is missing.", "If you use {service}, its Windows download comes without the files its ffprobe needs: the Hank app repairs that by itself, or choose server.js when {app} starts instead. With server.js, close {app} and delete {ffmpeg} and {ffprobe} in {folder} so fresh copies are downloaded. If you've installed ffmpeg yourself (it's used first when it's on your PATH), remove or update it. Meanwhile, open this one in mpv or VLC.", { ...app, service: "<i>Stremio Service</i>", ffmpeg: "<i>ffmpeg.exe</i>", ffprobe: "<i>ffprobe.exe</i>", folder: "<i>%APPDATA%\\stremio-enhanced\\streamingserver</i>" });
           } else if (why.kind === "source") {
-            text = `<b>The streaming server couldn't open this link.</b> Converting means the streaming server reads the file itself, and this source didn't let it: some only answer browsers, and links can expire. ${convert.wasGuess() ? "Try it as it is, pick" : "Pick"} another release, or open this one in mpv or VLC.`;
+            text = helpHtml("The streaming server couldn't open this link.", convert.wasGuess()
+              ? "Converting means the streaming server reads the file itself, and this source didn't let it: some only answer browsers, and links can expire. Try it as it is, pick another release, or open this one in mpv or VLC."
+              : "Converting means the streaming server reads the file itself, and this source didn't let it: some only answer browsers, and links can expire. Pick another release, or open this one in mpv or VLC.");
           } else if (why.kind === "converter") {
-            text = `<b>Stremio's streaming server couldn't convert this video.</b> Its converter (ffmpeg) failed or is missing. Restart ${APP_NAME}${IN_APP ? ", which checks the converter when it starts and replaces a copy that can't run" : ""}. Meanwhile pick an x264/H.264 or WEB-DL release, or open this one in mpv or VLC.`;
+            text = helpHtml("Stremio's streaming server couldn't convert this video.", IN_APP
+              ? "Its converter (ffmpeg) failed or is missing. Restart {app}, which checks the converter when it starts and replaces a copy that can't run. Meanwhile pick an x264/H.264 or WEB-DL release, or open this one in mpv or VLC."
+              : "Its converter (ffmpeg) failed or is missing. Restart {app}. Meanwhile pick an x264/H.264 or WEB-DL release, or open this one in mpv or VLC.", app);
           } else if (convert.wasGuess()) {
             // Converted before it was tried: the original may well play (Macs decode HEVC themselves)
             tryOriginal = true;
-            text = "<b>Converting this release didn't work.</b> Hank converted it before trying it, because it looked like 10-bit HEVC and this computer seemed unable to play that. Try it as it is, pick another release (x264/H.264 or WEB-DL are the safest), or open it in mpv or VLC.";
+            text = helpHtml("Converting this release didn't work.", "Hank converted it before trying it, because it looked like 10-bit HEVC and this computer seemed unable to play that. Try it as it is, pick another release (x264/H.264 or WEB-DL are the safest), or open it in mpv or VLC.");
           } else {
-            text = "<b>This release can't play here, even converted.</b> The file may be damaged or in an unusual format. Pick another release (x264/H.264 or WEB-DL are the safest), or open this one in mpv or VLC.";
+            text = helpHtml("This release can't play here, even converted.", "The file may be damaged or in an unusual format. Pick another release (x264/H.264 or WEB-DL are the safest), or open this one in mpv or VLC.");
           }
         } else {
-          text = "<b>This release can't play in the built-in player on this computer.</b> It's usually the format (HEVC/x265, Dolby Vision or DTS audio). Pick a release marked x264/H.264 or WEB-DL, or open this one in mpv or VLC.";
+          text = helpHtml("This release can't play in the built-in player on this computer.", "It's usually the format (HEVC/x265, Dolby Vision or DTS audio). Pick a release marked x264/H.264 or WEB-DL, or open this one in mpv or VLC.");
         }
       } else {
-        text = "<b>This stream didn't load.</b> The source may be offline or still caching. Try another release.";
+        text = helpHtml("This stream didn't load.", "The source may be offline or still caching. Try another release.");
       }
       // Whatever went wrong converted, a release converted on a guess hasn't been tried as it is
       if (serverUp && !fixHardware && convert.wasGuess()) tryOriginal = true;
@@ -9609,13 +9628,13 @@
       const ext = paths && (paths.mpv ? "mpv" : paths.vlc ? "vlc" : null);
       if (!el.isConnected) return;
       el.querySelector("p").innerHTML = text;
-      if (fixHardware) el.querySelector(".dxe-playhelp-btns").insertAdjacentHTML("afterbegin", '<button class="dxe-btn is-primary" data-act="nohw">Convert without hardware acceleration</button>');
+      if (fixHardware) el.querySelector(".dxe-playhelp-btns").insertAdjacentHTML("afterbegin", `<button class="dxe-btn is-primary" data-act="nohw">${esc(t("Convert without hardware acceleration"))}</button>`);
       if (tryOriginal) {
         el.querySelector('[data-act="back"]').classList.remove("is-primary");
-        el.querySelector(".dxe-playhelp-btns").insertAdjacentHTML("afterbegin", '<button class="dxe-btn is-primary" data-act="original">Play without converting</button>');
+        el.querySelector(".dxe-playhelp-btns").insertAdjacentHTML("afterbegin", `<button class="dxe-btn is-primary" data-act="original">${esc(t("Play without converting"))}</button>`);
       }
-      if (convert.active()) el.querySelector(".dxe-playhelp-btns").insertAdjacentHTML("beforeend", '<button class="dxe-btn" data-act="report">Copy details</button>');
-      if (ext && serverUp) el.querySelector(".dxe-playhelp-btns").insertAdjacentHTML("beforeend", `<button class="dxe-btn" data-act="${ext}">Open in ${ext === "mpv" ? "mpv" : "VLC"}</button>`);
+      if (convert.active()) el.querySelector(".dxe-playhelp-btns").insertAdjacentHTML("beforeend", `<button class="dxe-btn" data-act="report">${esc(t("Copy details"))}</button>`);
+      if (ext && serverUp) el.querySelector(".dxe-playhelp-btns").insertAdjacentHTML("beforeend", `<button class="dxe-btn" data-act="${ext}">${esc(t("Open in {app}", { app: ext === "mpv" ? "mpv" : "VLC" }))}</button>`);
     },
   };
 
@@ -9921,8 +9940,8 @@
       if (!this.info || root.querySelector(":scope > .dx-mini-ui")) return;
       const ui = document.createElement("div");
       ui.className = "dx-mini-ui";
-      ui.innerHTML = `<div class="dx-mini-top"><button class="dx-mini-btn is-expand" title="Back to Hank">${ICONS.expand}</button><button class="dx-mini-btn is-close" title="Close">${ICONS.close}</button></div>` +
-        `<button class="dx-mini-btn is-play" title="Play / pause">${ICONS.pause}</button><div class="dx-mini-line"><i></i></div><div class="dx-mini-grip" title="Drag to resize"></div>`;
+      ui.innerHTML = `<div class="dx-mini-top"><button class="dx-mini-btn is-expand" title="${esc(t("Back to Hank"))}">${ICONS.expand}</button><button class="dx-mini-btn is-close" title="${esc(t("Close"))}">${ICONS.close}</button></div>` +
+        `<button class="dx-mini-btn is-play" title="${esc(t("Play / pause"))}">${ICONS.pause}</button><div class="dx-mini-line"><i></i></div><div class="dx-mini-grip" title="${esc(t("Drag to resize"))}"></div>`;
       const video = () => root.querySelector("video");
       const play = ui.querySelector(".is-play");
       const line = ui.querySelector(".dx-mini-line i");
@@ -10009,7 +10028,7 @@
       const b = document.createElement("div");
       b.className = "dxe-addon-btn";
       b.setAttribute("role", "button");
-      b.innerHTML = `${ICONS.sort}<span>Order & backup</span>`;
+      b.innerHTML = `${ICONS.sort}<span>${esc(t("Order & backup"))}</span>`;
       b.addEventListener("click", () => this.open());
       anchor.insertAdjacentElement("afterend", b);
     },
@@ -10029,18 +10048,18 @@
       const modal = document.createElement("div");
       modal.className = "dxe-modal";
       modal.innerHTML = `
-        <div class="dxe-sheet" role="dialog" aria-label="Addon order and backup">
-          <div class="dxe-head"><b>Addon order & backup<small>Drag addons (or use the arrows) to set the order Stremio asks them for streams and shows their catalogs.</small></b></div>
+        <div class="dxe-sheet" role="dialog" aria-label="${esc(t("Addon order & backup"))}">
+          <div class="dxe-head"><b>${esc(t("Addon order & backup"))}<small>${esc(t("Drag addons (or use the arrows) to set the order Stremio asks them for streams and shows their catalogs."))}</small></b></div>
           <div class="dxe-list"></div>
           <div class="dxe-foot">
-            <button class="dxe-btn" data-act="export">Back up</button>
-            <button class="dxe-btn" data-act="import">Restore…</button>
-            ${this.lastBackup() ? '<button class="dxe-btn" data-act="undo">Undo last change</button>' : ""}
-            ${this.missingPack(profile.addons).length ? '<button class="dxe-btn" data-act="pack">Add Hank Home rows</button>' : ""}
+            <button class="dxe-btn" data-act="export">${esc(t("Back up"))}</button>
+            <button class="dxe-btn" data-act="import">${esc(t("Restore…"))}</button>
+            ${this.lastBackup() ? `<button class="dxe-btn" data-act="undo">${esc(t("Undo last change"))}</button>` : ""}
+            ${this.missingPack(profile.addons).length ? `<button class="dxe-btn" data-act="pack">${esc(t("Add Hank Home rows"))}</button>` : ""}
             <span class="dxe-spacer"></span>
-            <button class="dxe-btn" data-act="close">Close</button>
-            <button class="dxe-btn is-primary" data-act="save" disabled>Save order</button>
-            <div class="dxe-msg">${this.signedIn ? "Backups include your addon links, which can contain debrid keys: keep the file private." : "Sign in to change the order: it's saved to your account."}</div>
+            <button class="dxe-btn" data-act="close">${esc(t("Close"))}</button>
+            <button class="dxe-btn is-primary" data-act="save" disabled>${esc(t("Save order"))}</button>
+            <div class="dxe-msg">${esc(t(this.signedIn ? "Backups include your addon links, which can contain debrid keys: keep the file private." : "Sign in to change the order: it's saved to your account."))}</div>
           </div>
         </div>`;
       for (const type of ["keydown", "keyup", "keypress"]) modal.addEventListener(type, (e) => e.stopPropagation());
@@ -10069,9 +10088,9 @@
         const logo = m.logo && /^https:/.test(m.logo) ? `<img class="dxe-logo" src="${esc(m.logo)}" alt="">` : '<div class="dxe-logo"></div>';
         return `<div class="dxe-row" draggable="true" data-i="${i}">
           <span class="dxe-num">${i + 1}</span>${logo}
-          <div class="dxe-name">${esc(m.name || host || "Addon")}<span>${esc(host)}</span></div>
-          <div class="dxe-move" data-act="up" title="Move up">${ICONS.chevronUp}</div>
-          <div class="dxe-move" data-act="down" title="Move down">${ICONS.chevronDown}</div>
+          <div class="dxe-name">${esc(m.name || host || t("Addon"))}<span>${esc(host)}</span></div>
+          <div class="dxe-move" data-act="up" title="${esc(t("Move up"))}">${ICONS.chevronUp}</div>
+          <div class="dxe-move" data-act="down" title="${esc(t("Move down"))}">${ICONS.chevronDown}</div>
         </div>`;
       }).join("");
       list.querySelectorAll("img.dxe-logo").forEach((img) => img.addEventListener("error", () => {
@@ -10133,7 +10152,7 @@
       } else if (act === "close") {
         this.close();
       } else if (act === "save") {
-        await this.apply(this.list, "Order saved.");
+        await this.apply(this.list, t("Order saved."));
       } else if (act === "export") {
         this.exportFile();
       } else if (act === "import") {
@@ -10141,7 +10160,7 @@
       } else if (act === "pack") {
         el.disabled = true;
         const added = await this.installPack();
-        this.say(added ? `Added ${added} catalog addon${added === 1 ? "" : "s"}: their rows are on Home now.` : "Couldn't reach those addons right now. Try again in a minute.", added ? "good" : "bad");
+        this.say(added === 1 ? t("Added 1 catalog addon: its rows are on Home now.") : added ? t("Added {n} catalog addons: their rows are on Home now.", { n: added }) : t("Couldn't reach those addons right now. Try again in a minute."), added ? "good" : "bad");
         const profile = await this.profile().catch(() => null);
         if (profile) {
           this.original = profile.addons.slice();
@@ -10150,7 +10169,7 @@
         }
       } else if (act === "undo") {
         const backup = this.lastBackup();
-        if (backup && Array.isArray(backup.addons)) await this.apply(backup.addons, "Restored the addons from before your last change.", true);
+        if (backup && Array.isArray(backup.addons)) await this.apply(backup.addons, t("Restored the addons from before your last change."), true);
       }
     },
 
@@ -10193,7 +10212,7 @@
         return;
       }
       try { localStorage.setItem("dxbi.packOffered", "1"); } catch (_) { /* ignore */ }
-      const list = missing.map((p) => `• ${p.name}: ${p.what}`).join("\n");
+      const list = missing.map((p) => "• " + p.name + ": " + t(p.what)).join("\n");
       const choice = await launcher.showAlert("question", t("Set up Home like Hank?"), t("Home's rows come from catalog addons on your Stremio account. Add these free ones (no accounts or keys needed)?\n\n{list}\n\nYou can remove them any time in Addons, or undo from Addons → Order & backup.", { list }), [t("Add them"), t("Not now")]);
       if (choice !== 0) return;
       const added = await this.installPack();
@@ -10203,11 +10222,11 @@
     // Replace the account's addon collection, keeping the previous one so it can be undone
     async apply(addons, done, isUndo) {
       const valid = addons.every((a) => a && typeof a.transportUrl === "string" && a.manifest && typeof a.manifest.id === "string");
-      if (!valid || !addons.length) return this.say("That list doesn't look like addons, so nothing was changed.", "bad");
+      if (!valid || !addons.length) return this.say(t("That list doesn't look like addons, so nothing was changed."), "bad");
       const profile = await this.profile().catch(() => null);
       const authKey = profile && profile.auth && profile.auth.key;
-      if (!authKey) return this.say("Sign in first: addons are saved to your account.", "bad");
-      this.say("Saving…");
+      if (!authKey) return this.say(t("Sign in first: addons are saved to your account."), "bad");
+      this.say(t("Saving…"));
       try {
         if (!isUndo) localStorage.setItem("dxbi.addonBackup", JSON.stringify({ t: Date.now(), addons: profile.addons }));
         const r = await fetch("https://api.strem.io/api/addonCollectionSet", {
@@ -10225,7 +10244,7 @@
         this.render();
         this.say(done, "good");
       } catch (err) {
-        this.say(`Your account didn't accept the change (${err.message}). Nothing was changed.`, "bad");
+        this.say(t("Your account didn't accept the change ({error}). Nothing was changed.", { error: err.message }), "bad");
       }
     },
 
@@ -10237,7 +10256,7 @@
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 5000);
-      this.say("Backup saved to your downloads. It includes your addon links (and any keys in them): keep it private.", "good");
+      this.say(t("Backup saved to your downloads. It includes your addon links (and any keys in them): keep it private."), "good");
     },
 
     importFile() {
@@ -10250,9 +10269,9 @@
           const parsed = JSON.parse(await file.text());
           addons = Array.isArray(parsed) ? parsed : parsed.addons;
         } catch (_) { /* handled below */ }
-        if (!Array.isArray(addons)) return this.say("That file isn't an addon backup.", "bad");
+        if (!Array.isArray(addons)) return this.say(t("That file isn't an addon backup."), "bad");
         const ok = await (window.StremioEnhancedAPI?.showAlert?.("question", t("Restore addons"), t("Replace your {current} addons with the {backup} in this backup? You can undo it afterwards.", { current: this.original.length, backup: addons.length }), [t("Restore"), t("Cancel")]) ?? Promise.resolve(0));
-        if (ok === 0) await this.apply(addons, `Restored ${addons.length} addons from the backup.`);
+        if (ok === 0) await this.apply(addons, addons.length === 1 ? t("Restored 1 addon from the backup.") : t("Restored {n} addons from the backup.", { n: addons.length }));
       });
       input.click();
     },
@@ -10348,32 +10367,32 @@
       const step = this.list[this.at];
       const last = this.at === this.list.length - 1;
       const body = {
-        who: () => `<p class="dxe-msg">More than one person uses Hank here. Each viewer has their own library, Continue Watching and stats.</p>
-          <div><button class="dxe-btn is-primary" data-act="who">Choose who's watching</button></div>`,
-        addons: () => `<p class="dxe-msg">Home's rows come from catalog addons. Add these free ones (no accounts or keys needed)? You can remove them any time in Addons.</p>
-          <div class="dxe-msg">${addonTools.missingPack([]).map((p) => `• ${esc(p.name)}: ${esc(p.what)}`).join("<br>")}</div>
-          <div><button class="dxe-btn is-primary" data-act="pack">Add them</button></div>`,
+        who: () => `<p class="dxe-msg">${esc(t("More than one person uses Hank here. Each viewer has their own library, Continue Watching and stats."))}</p>
+          <div><button class="dxe-btn is-primary" data-act="who">${esc(t("Choose who's watching"))}</button></div>`,
+        addons: () => `<p class="dxe-msg">${esc(t("Home's rows come from catalog addons. Add these free ones (no accounts or keys needed)? You can remove them any time in Addons."))}</p>
+          <div class="dxe-msg">${addonTools.missingPack([]).map((p) => `• ${esc(p.name)}: ${esc(t(p.what))}`).join("<br>")}</div>
+          <div><button class="dxe-btn is-primary" data-act="pack">${esc(t("Add them"))}</button></div>`,
         // (never a key field here: debrid keys go in Debrid accounts only)
-        debrid: () => `<p class="dxe-msg">Have Real-Debrid, TorBox, AllDebrid or Premiumize? Add it in Debrid accounts for faster, cached streams. It's also in your profile menu any time.</p>
-          <div><button class="dxe-btn is-primary" data-act="debrid">Open Debrid accounts</button></div>`,
+        debrid: () => `<p class="dxe-msg">${esc(t("Have Real-Debrid, TorBox, AllDebrid or Premiumize? Add it in Debrid accounts for faster, cached streams. It's also in your profile menu any time."))}</p>
+          <div><button class="dxe-btn is-primary" data-act="debrid">${esc(t("Open Debrid accounts"))}</button></div>`,
         look: () => {
           const accent = SCHEMA.find((o) => o.key === "accent");
-          return `<p class="dxe-msg">Pick an accent colour, and arrange Home's rows if you like. Both are in Settings later too.</p>
+          return `<p class="dxe-msg">${esc(t("Pick an accent colour, and arrange Home's rows if you like. Both are in Settings later too."))}</p>
           <div class="dxe-setup-accents">${(accent ? accent.options : []).map((o) => `<button class="dxe-btn${o.value === settings.accent ? " is-on" : ""}" data-act="accent" data-value="${esc(o.value)}" aria-pressed="${o.value === settings.accent}"><i style="background:${esc(ACCENTS[o.value] || "#fff")}"></i>${esc(o.label)}</button>`).join("")}</div>
-          <div><button class="dxe-btn" data-act="layout">Customise Home</button></div>`;
+          <div><button class="dxe-btn" data-act="layout">${esc(t("Customise Home"))}</button></div>`;
         },
       }[step]();
-      const title = { who: "Who's watching", addons: "Home rows", debrid: "Debrid (optional)", look: "Look and feel" }[step];
+      const title = t({ who: "Who's watching", addons: "Home rows", debrid: "Debrid (optional)", look: "Look and feel" }[step]);
       const was = this.el.contains(document.activeElement) ? document.activeElement : null;
       const place = was && was.dataset.act ? `[data-act="${was.dataset.act}"]${was.dataset.value ? `[data-value="${CSS.escape(was.dataset.value)}"]` : ""}` : null;
-      this.el.innerHTML = `<div class="dxe-sheet" role="dialog" aria-label="Set up Hank">
-        <div class="dxe-head"><b>Set up Hank: ${esc(title)}<small>Step ${this.at + 1} of ${this.list.length}. Skip anything: it's all in Settings later.</small></b></div>
+      this.el.innerHTML = `<div class="dxe-sheet" role="dialog" aria-label="${esc(t("Set up Hank"))}">
+        <div class="dxe-head"><b>${esc(t("Set up Hank: {step}", { step: title }))}<small>${esc(t("Step {n} of {total}. Skip anything: it's all in Settings later.", { n: this.at + 1, total: this.list.length }))}</small></b></div>
         <div class="dxe-setup-body">${body}</div>
         <div class="dxe-foot">
-          <button class="dxe-btn" data-act="end">${last ? "Close" : "Skip setup"}</button>
+          <button class="dxe-btn" data-act="end">${esc(t(last ? "Close" : "Skip setup"))}</button>
           <span class="dxe-spacer"></span>
-          ${this.at ? '<button class="dxe-btn" data-act="back">Back</button>' : ""}
-          <button class="dxe-btn${last ? " is-primary" : ""}" data-act="next">${last ? "Done" : "Next"}</button>
+          ${this.at ? `<button class="dxe-btn" data-act="back">${esc(t("Back"))}</button>` : ""}
+          <button class="dxe-btn${last ? " is-primary" : ""}" data-act="next">${esc(t(last ? "Done" : "Next"))}</button>
           <div class="dxe-msg" role="status">${esc(this.note)}</div>
         </div>
       </div>`;
@@ -10402,7 +10421,7 @@
       else if (act === "pack") {
         b.disabled = true;
         const added = await addonTools.installPack();
-        this.note = added ? `Added ${added} catalog addon${added === 1 ? "" : "s"}.` : "Couldn't reach those addons right now. They're in Addons → Order & backup later.";
+        this.note = added === 1 ? t("Added 1 catalog addon.") : added ? t("Added {n} catalog addons.", { n: added }) : t("Couldn't reach those addons right now. They're in Addons → Order & backup later.");
         if (added) this.at++;
       } else if (act === "accent") {
         settingsSaved({ ...settings, accent: b.dataset.value });
@@ -12292,10 +12311,10 @@
 
     // Sends the report; resolves with its code, or throws with a message to show
     async send(description) {
-      if (!REPORT_ENDPOINT) throw new Error("Reporting isn't set up in this version.");
-      if (Date.now() - this.sentAt < 60000) throw new Error("A report was just sent: wait a minute before sending another.");
+      if (!REPORT_ENDPOINT) throw new Error(t("Reporting isn't set up in this version."));
+      if (Date.now() - this.sentAt < 60000) throw new Error(t("A report was just sent: wait a minute before sending another."));
       // (reports saying only "h" or "." can't be matched to a problem)
-      if (String(description || "").replace(/[^\p{L}\p{N}]/gu, "").length < 10) throw new Error("Say in a few words what went wrong and what you were doing, then send it.");
+      if (String(description || "").replace(/[^\p{L}\p{N}]/gu, "").length < 10) throw new Error(t("Say in a few words what went wrong and what you were doing, then send it."));
       const data = await this.collect();
       data.description = redact(String(description || "").slice(0, 1500));
       let body = JSON.stringify(data);
@@ -12303,7 +12322,7 @@
       if (body.length > 240000) { data.recentLog = data.recentLog.slice(-10); body = JSON.stringify(data); }
       const r = await fetch(REPORT_ENDPOINT, { method: "POST", headers: { "Content-Type": "application/json" }, body, signal: AbortSignal.timeout(20000) });
       const answer = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(answer.error || `Couldn't send the report (${r.status}).`);
+      if (!r.ok) throw new Error(answer.error || t("Couldn't send the report ({status}).", { status: r.status }));
       this.sentAt = Date.now();
       return data.code;
     },
@@ -12317,11 +12336,11 @@
       const el = document.createElement("div");
       el.className = "dxe-report";
       for (const type of ["keydown", "keyup", "keypress"]) el.addEventListener(type, (e) => e.stopPropagation());
-      el.innerHTML = `<div class="dxe-report-card" role="dialog" aria-label="Report a problem">
-        <h2>Report a problem</h2>
-        <p>Say what went wrong and what you were doing. Hank adds the details that help fix it: its version, your device, your settings, addon names, how many titles are in your library, and recent errors. No e-mail, passwords, keys or stream links are sent.</p>
-        <textarea rows="5" maxlength="1500" placeholder="e.g. The calendar is empty, even though my library has shows that are airing"></textarea>
-        <div class="dxe-report-btns"><span class="dxe-report-status"></span><button class="dxe-btn" data-cancel>Cancel</button><button class="dxe-btn is-primary" data-send>Send report</button></div>
+      el.innerHTML = `<div class="dxe-report-card" role="dialog" aria-label="${esc(t("Report a problem"))}">
+        <h2>${esc(t("Report a problem"))}</h2>
+        <p>${esc(t("Say what went wrong and what you were doing. Hank adds the details that help fix it: its version, your device, your settings, addon names, how many titles are in your library, and recent errors. No e-mail, passwords, keys or stream links are sent."))}</p>
+        <textarea rows="5" maxlength="1500" placeholder="${esc(t("e.g. The calendar is empty, even though my library has shows that are airing"))}"></textarea>
+        <div class="dxe-report-btns"><span class="dxe-report-status"></span><button class="dxe-btn" data-cancel>${esc(t("Cancel"))}</button><button class="dxe-btn is-primary" data-send>${esc(t("Send report"))}</button></div>
       </div>`;
       const status = el.querySelector(".dxe-report-status");
       el.addEventListener("click", async (e) => {
@@ -12329,10 +12348,12 @@
         const send = e.target.closest("[data-send]");
         if (!send) return;
         send.disabled = true;
-        status.textContent = "Sending…";
+        status.textContent = t("Sending…");
         try {
           const code = await this.send(el.querySelector("textarea").value);
-          el.querySelector(".dxe-report-card").innerHTML = `<h2>Report sent</h2><p>Thanks! Your report code is <b class="dxe-report-code">${esc(code)}</b>. Post it in Hank's Discord (#bug-reports) so it can be matched to you.</p><div class="dxe-report-btns"><button class="dxe-btn is-primary" data-close>Done</button></div>`;
+          // (the code goes in as a mark, so the sentence is translated whole and still escaped, then bolded)
+          const thanks = esc(t("Thanks! Your report code is {code}. Post it in Hank's Discord (#bug-reports) so it can be matched to you.", { code: "\u0001" })).replace("\u0001", `<b class="dxe-report-code">${esc(code)}</b>`);
+          el.querySelector(".dxe-report-card").innerHTML = `<h2>${esc(t("Report sent"))}</h2><p>${thanks}</p><div class="dxe-report-btns"><button class="dxe-btn is-primary" data-close>${esc(t("Done"))}</button></div>`;
         } catch (err) {
           status.textContent = err.message;
           send.disabled = false;
@@ -12561,9 +12582,9 @@
       const weekStart = new Date(now);
       weekStart.setDate(now.getDate() - ((now.getDay() + 6) % 7));
       const tiles = [
-        ["Today", this.sumDays(today, today)],
-        ["This week", this.sumDays(dayKey(weekStart), today)],
-        ["This month", this.sumDays(`${year}-${String(now.getMonth() + 1).padStart(2, "0")}-01`, today)],
+        [t("Today"), this.sumDays(today, today)],
+        [t("This week"), this.sumDays(dayKey(weekStart), today)],
+        [t("This month"), this.sumDays(`${year}-${String(now.getMonth() + 1).padStart(2, "0")}-01`, today)],
         [year, this.sumDays(`${year}-01-01`, today)],
       ];
       // last 30 days
@@ -12796,7 +12817,7 @@
         const same = latest[site] && a[site] && (site === "anilist" ? latest[site].token === a[site].token : latest[site].refresh === a[site].refresh || latest[site].refresh === a[site].was);
         if (same) latest[site] = { ...a[site], was: undefined };
       }
-      if (did.length) latest.last = { text: `Episode ${ep.episode} marked watched on ${did.join(" and ")}`, t: Date.now() };
+      if (did.length) latest.last = { text: t("Episode {n} marked watched on {sites}", { n: ep.episode, sites: did.length > 1 ? t("{a} and {b}", { a: did[0], b: did[1] }) : did[0] }), t: Date.now() };
       this.save(latest, key);
       this.render();
     },
@@ -12879,19 +12900,19 @@
       while (this.connecting === c && Date.now() < c.until) {
         await new Promise((r) => setTimeout(r, 3000));
         if (this.connecting !== c) return;
-        let t;
-        try { t = await this.relay(`/handoff/${c.id}`); } catch (_) { continue; } // not yet (or offline for a moment)
+        let tok;
+        try { tok = await this.relay(`/handoff/${c.id}`); } catch (_) { continue; } // not yet (or offline for a moment)
         try {
-          await this.finish(c, t);
+          await this.finish(c, tok);
           this.connecting = null;
           this.render();
         } catch (_) {
           this.connecting = null;
-          this.render("That sign-in didn't work. Try connecting again.");
+          this.render(t("That sign-in didn't work. Try connecting again."));
         }
         return;
       }
-      if (this.connecting === c) { this.connecting = null; this.render("The sign-in ran out of time. Try connecting again."); }
+      if (this.connecting === c) { this.connecting = null; this.render(t("The sign-in ran out of time. Try connecting again.")); }
     },
 
     async finish(c, t) {
@@ -12990,8 +13011,8 @@
       if (!this.el) return;
       const st = this.state();
       const row = (x) => {
-        const status = !x.ready ? "Not set up in this version of Hank yet" : x.waiting ? "Waiting for the sign-in…" : x.signedOut ? "Signed out: connect again" : x.connected ? `Connected${x.account ? ` as ${esc(x.account)}` : ""}` : "Not connected";
-        const button = !x.ready || x.waiting ? "" : x.connected ? `<button class="dxe-btn" data-act="disconnect" data-site="${x.id}">Disconnect</button>` : `<button class="dxe-btn is-primary" data-act="connect" data-site="${x.id}">Connect</button>`;
+        const status = esc(!x.ready ? t("Not set up in this version of Hank yet") : x.waiting ? t("Waiting for the sign-in…") : x.signedOut ? t("Signed out: connect again") : x.connected ? (x.account ? t("Connected as {name}", { name: x.account }) : t("Connected")) : t("Not connected"));
+        const button = !x.ready || x.waiting ? "" : x.connected ? `<button class="dxe-btn" data-act="disconnect" data-site="${x.id}">${esc(t("Disconnect"))}</button>` : `<button class="dxe-btn is-primary" data-act="connect" data-site="${x.id}">${esc(t("Connect"))}</button>`;
         return `<div class="dxe-anime-row"><b>${x.name}<small>${status}</small></b>${button}</div>`;
       };
       const w = st.services.find((x) => x.waiting);
@@ -12999,27 +13020,29 @@
       const link = w && (anime ? anime.link : w.link);
       const qr = link && onTv() && qrPath(link);
       const qrSvg = qr ? `<svg class="dxe-anime-qr" viewBox="-4 -4 ${qr.size + 8} ${qr.size + 8}" aria-hidden="true"><path d="${qr.d}"/></svg>` : "";
+      // (a link inside a sentence goes in as a mark: the sentence is translated whole and escaped, then the link drops in)
+      const withLink = (text, html) => esc(text).replace("\u0001", html);
       const asking = !w
         ? error ? `<p class="dxe-anime-error" role="alert">${esc(error)}</p>` : ""
         : `<div class="dxe-anime-code">${anime
             ? qr
-              ? `<p>Scan this with your phone and sign in to ${w.name} there:</p>${qrSvg}<p class="dxe-anime-link">${esc(link)}</p>`
-              : `<p>Sign in to ${w.name} on the page that opened (or <a href="${esc(link)}" target="_blank" rel="noopener">open it again</a>). Hank picks it up by itself.</p>`
+              ? `<p>${esc(t("Scan this with your phone and sign in to {site} there:", { site: w.name }))}</p>${qrSvg}<p class="dxe-anime-link">${esc(link)}</p>`
+              : `<p>${withLink(t("Sign in to {site} on the page that opened (or {link}). Hank picks it up by itself.", { site: w.name, link: "\u0001" }), `<a href="${esc(link)}" target="_blank" rel="noopener">${esc(t("open it again"))}</a>`)}</p>`
             : !w.code
-              ? `<p>Asking ${w.name} for a code…</p>`
-              : `<p>On your phone or computer, go to ${qr ? `<b>${esc(link)}</b> (or scan this)` : `<a href="${esc(link)}" target="_blank" rel="noopener">${esc(link)}</a>`} and enter:</p><p class="dxe-track-code">${esc(w.code)}</p>${qrSvg}`}
-           <div class="dxe-anime-btns"><button class="dxe-btn" data-act="cancel">Cancel</button></div></div>`;
+              ? `<p>${esc(t("Asking {site} for a code…", { site: w.name }))}</p>`
+              : `<p>${withLink(qr ? t("On your phone or computer, go to {link} (or scan this) and enter:", { link: "\u0001" }) : t("On your phone or computer, go to {link} and enter:", { link: "\u0001" }), qr ? `<b>${esc(link)}</b>` : `<a href="${esc(link)}" target="_blank" rel="noopener">${esc(link)}</a>`)}</p><p class="dxe-track-code">${esc(w.code)}</p>${qrSvg}`}
+           <div class="dxe-anime-btns"><button class="dxe-btn" data-act="cancel">${esc(t("Cancel"))}</button></div></div>`;
       const sheet = this.el.querySelector(".dxe-sheet") || this.el.appendChild(Object.assign(document.createElement("div"), { className: "dxe-sheet" }));
       sheet.setAttribute("role", "dialog");
-      sheet.setAttribute("aria-label", "Tracking");
+      sheet.setAttribute("aria-label", t("Tracking"));
       sheet.innerHTML = `
-        <div class="dxe-head"><b>Tracking<small>For ${esc(st.viewer)}, on this device. What you watch past 80% is marked watched there, and what's watched there shows here when you open a title.</small></b><button class="dxe-btn" data-act="close">Close</button></div>
+        <div class="dxe-head"><b>${esc(t("Tracking"))}<small>${esc(t("For {name}, on this device. What you watch past 80% is marked watched there, and what's watched there shows here when you open a title.", { name: st.viewer }))}</small></b><button class="dxe-btn" data-act="close">${esc(t("Close"))}</button></div>
         <div class="dxe-text">
           ${st.services.map(row).join("")}
           ${asking}
-          ${onTv() ? "" : `<div class="dxe-anime-row"><b>Import history<small>${esc(importHistory.summary())}</small></b>${importHistory.busy ? "" : `${importHistory.load().films.length || Object.keys(importHistory.load().shows).length ? `<button class="dxe-btn" data-act="import-clear">Forget</button>` : ""}<button class="dxe-btn" data-act="import">Choose files</button><input type="file" accept=".json,.csv" multiple hidden data-import>`}</div>`}
+          ${onTv() ? "" : `<div class="dxe-anime-row"><b>${esc(t("Import history"))}<small>${esc(importHistory.summary())}</small></b>${importHistory.busy ? "" : `${importHistory.load().films.length || Object.keys(importHistory.load().shows).length ? `<button class="dxe-btn" data-act="import-clear">${esc(t("Forget"))}</button>` : ""}<button class="dxe-btn" data-act="import">${esc(t("Choose files"))}</button><input type="file" accept=".json,.csv" multiple hidden data-import>`}</div>`}
           ${st.last ? `<p class="dxe-anime-last">${esc(st.last).replace(/\n/g, "<br>")}</p>` : ""}
-          <p class="dxe-anime-note">AniList and MyAnimeList: series from IMDb-based catalogs update for season 1 only, for now. Trakt and Simkl: titles from IMDb-based catalogs (Cinemeta and most others).</p>
+          <p class="dxe-anime-note">${esc(t("AniList and MyAnimeList: series from IMDb-based catalogs update for season 1 only, for now. Trakt and Simkl: titles from IMDb-based catalogs (Cinemeta and most others)."))}</p>
         </div>`;
     },
   };
@@ -13156,7 +13179,7 @@
           done = done.filter(Boolean);
           if (!done.length) return;
           const a = this.auth(key);
-          a.last = { text: `${item.episode ? `S${item.episode.season} E${item.episode.number}` : "Film"} marked watched on ${done.join(" and ")}`, t: Date.now() };
+          a.last = { text: t("{what} marked watched on {sites}", { what: item.episode ? `S${item.episode.season} E${item.episode.number}` : t("Film"), sites: done.length > 1 ? t("{a} and {b}", { a: done[0], b: done[1] }) : done[0] }), t: Date.now() };
           this.save(a, key);
           animeSync.render();
         });
@@ -13239,7 +13262,7 @@
         return c.link;
       } catch (err) {
         if (this.connecting === c) this.connecting = null;
-        animeSync.render(`${this.SITES[site]} didn't answer. Try again in a moment.`);
+        animeSync.render(t("{name} didn't answer. Try again in a moment.", { name: this.SITES[site] }));
         return "";
       }
     },
@@ -13271,7 +13294,7 @@
         } catch (_) { break; }
         return;
       }
-      if (this.connecting === c) { this.connecting = null; animeSync.render("The sign-in didn't go through, or ran out of time. Try connecting again."); }
+      if (this.connecting === c) { this.connecting = null; animeSync.render(t("The sign-in didn't go through, or ran out of time. Try connecting again.")); }
     },
 
     disconnect(site) {
@@ -13356,7 +13379,7 @@
       }
     } else if (name >= 0 && year >= 0 && uri >= 0) {
       // Letterboxd: watched.csv, diary.csv, ratings.csv. watchlist.csv has the same columns, so its name says.
-      if (/watchlist/i.test(fileName)) throw new Error("That's a watchlist, not what you've watched");
+      if (/watchlist/i.test(fileName)) throw new Error(t("That's a watchlist, not what you've watched"));
       const seen = new Set();
       for (const r of rows) {
         const k = `${r[name]}|${r[year]}`;
@@ -13364,7 +13387,7 @@
         seen.add(k);
         out.lookup.push({ name: r[name], year: parseInt(r[year], 10) || 0 });
       }
-    } else throw new Error("Hank doesn't know this file. Pick a Trakt or Simkl export, or a Letterboxd CSV.");
+    } else throw new Error(t("Hank doesn't know this file. Pick a Trakt or Simkl export, or a Letterboxd CSV."));
     return out;
   }
 
@@ -13393,9 +13416,11 @@
       const h = this.load();
       const eps = Object.values(h.shows).reduce((n, x) => n + x.length, 0);
       const has = h.films.length || eps;
+      const films = h.films.length === 1 ? t("1 film") : t("{n} films", { n: h.films.length });
+      const episodes = eps === 1 ? t("1 episode") : t("{n} episodes", { n: eps });
       return this.note || (has
-        ? `${h.films.length} films and ${eps} episodes imported. Each shows as watched when you open it.`
-        : "From a Trakt or Simkl export, or Letterboxd's watched.csv or diary.csv");
+        ? t("Imported: {films} and {episodes}. Each shows as watched when you open it.", { films, episodes })
+        : t("From a Trakt or Simkl export, or Letterboxd's watched.csv or diary.csv"));
     },
 
     // Letterboxd has no IMDb ids: find each film on Cinemeta by its name and year
@@ -13427,7 +13452,7 @@
             for (let f; (f = queue.shift());) {
               const id = await this.find(f).catch(() => "");
               if (id) add.films.push(id); else add.missed++;
-              this.busy = `Finding your Letterboxd films… ${++done} of ${p.lookup.length}`;
+              this.busy = t("Finding your Letterboxd films… {done} of {total}", { done: ++done, total: p.lookup.length });
               animeSync.render();
             }
           };
@@ -13438,12 +13463,16 @@
         h.films = [...new Set([...h.films, ...add.films])];
         for (const [id, eps] of Object.entries(add.shows)) h.shows[id] = [...new Set([...(h.shows[id] || []), ...eps])];
         const after = h.films.length + Object.values(h.shows).reduce((n, x) => n + x.length, 0);
-        if (!this.save(h, key)) throw new Error("There's no room left on this device to keep it");
+        if (!this.save(h, key)) throw new Error(t("There's no room left on this device to keep it."));
         tracking.pulled.clear(); // titles opened already look again
         const left = add.skipped + add.missed;
-        this.note = `Added ${after - before} new.${left ? ` ${left} couldn't be matched${add.missed ? " on Cinemeta" : ""}.` : ""} Each shows as watched when you open it.`;
+        const added = after - before;
+        const parts = [added === 1 ? t("Added 1 new.") : t("Added {n} new.", { n: added })];
+        if (left) parts.push(add.missed ? (left === 1 ? t("1 couldn't be matched on Cinemeta.") : t("{n} couldn't be matched on Cinemeta.", { n: left })) : (left === 1 ? t("1 couldn't be matched.") : t("{n} couldn't be matched.", { n: left })));
+        parts.push(t("Each shows as watched when you open it."));
+        this.note = parts.join(" ");
       } catch (err) {
-        this.note = err.message || "That file couldn't be read";
+        this.note = err.message || t("That file couldn't be read");
       }
       this.busy = "";
       animeSync.render();
@@ -13554,19 +13583,19 @@
       const p = DEBRID_ACCOUNTS[id];
       const key = String(raw || "").trim();
       if (!p) return;
-      if (!/^[A-Za-z0-9_-]{8,128}$/.test(key)) { this.notes[id] = "That doesn't look like a key: copy it again from the page linked here."; return this.render(); }
+      if (!/^[A-Za-z0-9_-]{8,128}$/.test(key)) { this.notes[id] = t("That doesn't look like a key: copy it again from the page linked here."); return this.render(); }
       this.busy = id;
       this.render();
       try {
         const who = await this.check(id, key);
-        if (!who.ok) this.notes[id] = `${p.name} didn't accept that key.`;
+        if (!who.ok) this.notes[id] = t("{name} didn't accept that key.", { name: p.name });
         else {
           const a = this.all();
           a[id] = { key, name: String(who.name || "").slice(0, 80), until: who.until || 0, checked: Date.now() };
-          this.notes[id] = this.save(a) ? "" : "There's no room left on this device to keep it.";
+          this.notes[id] = this.save(a) ? "" : t("There's no room left on this device to keep it.");
         }
       } catch (_) {
-        this.notes[id] = `${p.name} didn't answer. Try again in a moment.`;
+        this.notes[id] = t("{name} didn't answer. Try again in a moment.", { name: p.name });
       }
       this.busy = "";
       this.render();
@@ -13597,15 +13626,15 @@
 
     status(id, acc, now = Date.now()) {
       const p = DEBRID_ACCOUNTS[id];
-      if (!this.usable(id)) return "Works in the Hank desktop, Android and iPhone apps";
-      if (this.busy === id) return `Checking with ${p.name}…`;
-      if (!acc) return "Not added";
-      if (acc.refused) return `${p.name} no longer accepts this key: add it again`;
+      if (!this.usable(id)) return t("Works in the Hank desktop, Android and iPhone apps");
+      if (this.busy === id) return t("Checking with {name}…", { name: p.name });
+      if (!acc) return t("Not added");
+      if (acc.refused) return t("{name} no longer accepts this key: add it again", { name: p.name });
       const who = acc.name ? ` · ${acc.name}` : "";
-      if (!acc.until) return `Added${who}`;
-      if (acc.until < now) return `Premium has ended${who}`;
+      if (!acc.until) return t("Added") + who;
+      if (acc.until < now) return t("Premium has ended") + who;
       const days = Math.ceil((acc.until - now) / 86400000);
-      return `Premium for ${days} more day${days === 1 ? "" : "s"}${who}`;
+      return (days === 1 ? t("Premium for 1 more day") : t("Premium for {n} more days", { n: days })) + who;
     },
 
     open() {
@@ -13644,19 +13673,19 @@
         const acc = a[id];
         const note = this.notes[id] ? `<p class="dxe-anime-error" role="alert">${esc(this.notes[id])}</p>` : "";
         const field = !this.usable(id) || this.busy === id ? "" : acc && !acc.refused
-          ? `<button class="dxe-btn" data-act="debrid-remove" data-site="${id}">Remove</button>`
-          : `<input class="dxe-input" type="password" autocomplete="off" spellcheck="false" data-debrid="${id}" aria-label="${p.name} API key" placeholder="API key"><button class="dxe-btn is-primary" data-act="debrid-add" data-site="${id}">Add</button>`;
-        const link = this.usable(id) && !acc ? ` · <a class="dxe-debrid-link" href="${p.page}" target="_blank" rel="noopener">Get your key</a>` : "";
+          ? `<button class="dxe-btn" data-act="debrid-remove" data-site="${id}">${esc(t("Remove"))}</button>`
+          : `<input class="dxe-input" type="password" autocomplete="off" spellcheck="false" data-debrid="${id}" aria-label="${esc(t("{name} API key", { name: p.name }))}" placeholder="${esc(t("API key"))}"><button class="dxe-btn is-primary" data-act="debrid-add" data-site="${id}">${esc(t("Add"))}</button>`;
+        const link = this.usable(id) && !acc ? ` · <a class="dxe-debrid-link" href="${p.page}" target="_blank" rel="noopener">${esc(t("Get your key"))}</a>` : "";
         return `<div class="dxe-anime-row"><b>${p.name}<small>${esc(this.status(id, acc))}${link}</small></b>${field}</div>${note}`;
       };
       const sheet = this.el.querySelector(".dxe-sheet") || this.el.appendChild(Object.assign(document.createElement("div"), { className: "dxe-sheet" }));
       sheet.setAttribute("role", "dialog");
-      sheet.setAttribute("aria-label", "Debrid accounts");
+      sheet.setAttribute("aria-label", t("Debrid accounts"));
       sheet.innerHTML = `
-        <div class="dxe-head"><b>Debrid accounts<small>Optional. Keys stay on this device: they aren't synced, and each goes only to its own service.</small></b><button class="dxe-btn" data-act="close">Close</button></div>
+        <div class="dxe-head"><b>${esc(t("Debrid accounts"))}<small>${esc(t("Optional. Keys stay on this device: they aren't synced, and each goes only to its own service."))}</small></b><button class="dxe-btn" data-act="close">${esc(t("Close"))}</button></div>
         <div class="dxe-text">
           ${Object.keys(DEBRID_ACCOUNTS).map(row).join("")}
-          <p class="dxe-anime-note">Your addons (Torrentio and others) keep their own debrid settings. These are for Hank's own debrid features, starting with caching progress.</p>
+          <p class="dxe-anime-note">${esc(t("Your addons (Torrentio and others) keep their own debrid settings. These are for Hank's own debrid features, starting with caching progress."))}</p>
         </div>`;
     },
   };
@@ -13803,13 +13832,13 @@
       const r = this.rows.get(webTorrents.norm(link));
       if (!r) return null;
       const k = `${r.site}|${r.hash}`;
-      const t = this.lists.get(r.site)?.map.get(r.hash);
-      if (t && t.ready) return { state: "ready", label: "Cached: play" };
-      if (t && t.failed) return { state: "failed", label: `Failed on ${DEBRID_ACCOUNTS[r.site].name}: try another` };
-      if (t) return { state: "caching", label: `Caching ${t.progress}%` };
-      if (this.adding.has(k)) return { state: "caching", label: "Adding…" };
+      const x = this.lists.get(r.site)?.map.get(r.hash);
+      if (x && x.ready) return { state: "ready", label: t("Cached: play") };
+      if (x && x.failed) return { state: "failed", label: t("Failed on {service}: try another", { service: DEBRID_ACCOUNTS[r.site].name }) };
+      if (x) return { state: "caching", label: t("Caching {pct}%", { pct: x.progress }) };
+      if (this.adding.has(k)) return { state: "caching", label: t("Adding…") };
       if (this.errors.has(k)) return { state: "add", label: this.errors.get(k) };
-      return { state: "add", label: "Add to my debrid" };
+      return { state: "add", label: t("Add to my debrid") };
     },
 
     mark() {
@@ -13879,7 +13908,7 @@
         this.lists.delete(r.site); // ask for the list again now
       } catch (err) {
         this.adding.delete(k);
-        this.errors.set(k, err.status === 401 || err.status === 403 ? "Key refused: see Debrid accounts" : "Couldn't add it: try again");
+        this.errors.set(k, err.status === 401 || err.status === 403 ? t("Key refused: see Debrid accounts") : t("Couldn't add it: try again"));
       }
       await this.poll().catch(() => {});
       this.mark();
@@ -13897,7 +13926,7 @@
       this.close();
       const el = document.createElement("div");
       el.className = "dxe-modal";
-      el.innerHTML = `<div class="dxe-sheet is-wide" role="dialog" aria-label="Your stats">${this.html()}</div>`;
+      el.innerHTML = `<div class="dxe-sheet is-wide" role="dialog" aria-label="${esc(t("Your stats"))}">${this.html()}</div>`;
       for (const type of ["keydown", "keyup", "keypress"]) el.addEventListener(type, (e) => {
         e.stopPropagation();
         if (e.type === "keydown" && e.key === "Escape") this.close();
@@ -13947,13 +13976,13 @@
         g.fillText(s, x, y);
       };
       text("Hank", 80, 120, "800 44px");
-      text(`My ${year}`, 80, 240, "800 96px");
+      text(t("My {year}", { year }), 80, 240, "800 96px");
       text(hoursText(f.total), 80, 420, "800 124px", accent);
-      text("watched", 80, 480, "500 40px", "rgba(255,255,255,.7)");
-      text("Most watched", 80, 610, "700 34px", "rgba(255,255,255,.6)");
-      f.top.forEach((t, i) => text(`${i + 1}. ${t.n}`, 80, 680 + i * 66, "700 44px"));
-      text(f.genre ? `Top genre: ${f.genre}` : "", 80, 1110, "600 40px");
-      text(`Longest streak: ${f.best} day${f.best === 1 ? "" : "s"}`, 80, 1170, "600 40px");
+      text(t("watched"), 80, 480, "500 40px", "rgba(255,255,255,.7)");
+      text(t("Most watched"), 80, 610, "700 34px", "rgba(255,255,255,.6)");
+      f.top.forEach((x, i) => text(`${i + 1}. ${x.n}`, 80, 680 + i * 66, "700 44px"));
+      text(f.genre ? t("Top genre: {genre}", { genre: f.genre }) : "", 80, 1110, "600 40px");
+      text(f.best === 1 ? t("Longest streak: 1 day") : t("Longest streak: {n} days", { n: f.best }), 80, 1170, "600 40px");
       const link = document.createElement("a");
       link.download = `dxbi-${year}.png`;
       link.href = c.toDataURL("image/png");
@@ -13976,32 +14005,32 @@
 
       return `
         <div class="dxe-head">
-          <b>Your stats<small>${esc(viewer.name)} · counted by Hank since ${esc(since)} · ${hoursText(total)} in total</small></b>
-          ${viewers.list().list.length > 1 ? '<button class="dxe-btn" data-act="who">Switch viewer</button>' : ""}
-          ${IN_TV || tiles[3][1] < 60 ? "" : '<button class="dxe-btn" data-act="year">Save my year</button>'}
-          <button class="dxe-btn" data-act="close">Close</button>
+          <b>${esc(t("Your stats"))}<small>${esc(t("{name} · counted by Hank since {since} · {total} in total", { name: viewer.name, since, total: hoursText(total) }))}</small></b>
+          ${viewers.list().list.length > 1 ? `<button class="dxe-btn" data-act="who">${esc(t("Switch viewer"))}</button>` : ""}
+          ${IN_TV || tiles[3][1] < 60 ? "" : `<button class="dxe-btn" data-act="year">${esc(t("Save my year"))}</button>`}
+          <button class="dxe-btn" data-act="close">${esc(t("Close"))}</button>
         </div>
         <div class="dxe-stats">
-          <div class="dxe-tiles">${tiles.map(([label, sec]) => `<div class="dxe-tile"><span>${esc(label)}</span><b>${hoursText(sec)}</b></div>`).join("")}
-            <div class="dxe-tile"><span>Streak</span><b>${streak.current} day${streak.current === 1 ? "" : "s"}</b><small>best ${streak.best}</small></div>
+          <div class="dxe-tiles">${tiles.map(([label, sec]) => `<div class="dxe-tile"><span>${esc(t(String(label)))}</span><b>${esc(hoursText(sec))}</b></div>`).join("")}
+            <div class="dxe-tile"><span>${esc(t("Streak"))}</span><b>${esc(streak.current === 1 ? t("1 day") : t("{n} days", { n: streak.current }))}</b><small>${esc(t("best {n}", { n: streak.best }))}</small></div>
           </div>
-          <div class="dxe-section"><div class="dxe-label">Last 30 days</div><div class="dxe-bars">${barsHtml}</div></div>
+          <div class="dxe-section"><div class="dxe-label">${esc(t("Last 30 days"))}</div><div class="dxe-bars">${barsHtml}</div></div>
           <div class="dxe-cols">
-            <div class="dxe-section"><div class="dxe-label">Most watched in ${year}</div>
-              ${top.length ? `<div class="dxe-top">${top.map((t, i) => `
-                <div class="dxe-top-row"><span class="dxe-num">${i + 1}</span>${t.p && /^https:/.test(t.p) ? `<img src="${esc(t.p)}" alt="" loading="lazy">` : '<div class="dxe-ph"></div>'}<div class="dxe-name">${esc(t.n || "Untitled")}<span>${t.type === "series" ? "Series" : "Film"} · ${hoursText(t.ys)}</span></div></div>`).join("")}</div>` : '<p class="dxe-empty">Nothing yet this year. Start watching and it shows up here.</p>'}
+            <div class="dxe-section"><div class="dxe-label">${esc(t("Most watched in {year}", { year }))}</div>
+              ${top.length ? `<div class="dxe-top">${top.map((x, i) => `
+                <div class="dxe-top-row"><span class="dxe-num">${i + 1}</span>${x.p && /^https:/.test(x.p) ? `<img src="${esc(x.p)}" alt="" loading="lazy">` : '<div class="dxe-ph"></div>'}<div class="dxe-name">${esc(x.n || t("Untitled"))}<span>${esc(x.type === "series" ? t("Series") : t("Film"))} · ${esc(hoursText(x.ys))}</span></div></div>`).join("")}</div>` : `<p class="dxe-empty">${esc(t("Nothing yet this year. Start watching and it shows up here."))}</p>`}
             </div>
-            <div class="dxe-section"><div class="dxe-label">Top genres in ${year}</div>
-              ${genres.length ? `<div class="dxe-genres">${genres.map(([g, s]) => `<div class="dxe-genre"><span>${esc(g)}</span><i><b style="width:${Math.round((s / genreTotal) * 100)}%"></b></i><em>${Math.round((s / genreTotal) * 100)}%</em></div>`).join("")}</div>` : '<p class="dxe-empty">Genres appear once you\'ve watched a few titles.</p>'}
-              <div class="dxe-label" style="margin-top:1.2rem">Habits</div>
+            <div class="dxe-section"><div class="dxe-label">${esc(t("Top genres in {year}", { year }))}</div>
+              ${genres.length ? `<div class="dxe-genres">${genres.map(([g, s]) => `<div class="dxe-genre"><span>${esc(g)}</span><i><b style="width:${Math.round((s / genreTotal) * 100)}%"></b></i><em>${Math.round((s / genreTotal) * 100)}%</em></div>`).join("")}</div>` : `<p class="dxe-empty">${esc(t("Genres appear once you've watched a few titles."))}</p>`}
+              <div class="dxe-label" style="margin-top:1.2rem">${esc(t("Habits"))}</div>
               <div class="dxe-facts">
-                <div><span>Favourite time</span><b>${hourPeak ? `${String(hourPeak[0]).padStart(2, "0")}:00–${String((+hourPeak[0] + 1) % 24).padStart(2, "0")}:00` : "–"}</b></div>
-                <div><span>Busiest day</span><b>${dayPeak ? esc(dayPeak[0]) : "–"}</b></div>
-                <div><span>In your Stremio library</span><b>${movies} film${movies === 1 ? "" : "s"} · ${series} series</b></div>
+                <div><span>${esc(t("Favourite time"))}</span><b>${hourPeak ? `${String(hourPeak[0]).padStart(2, "0")}:00–${String((+hourPeak[0] + 1) % 24).padStart(2, "0")}:00` : "–"}</b></div>
+                <div><span>${esc(t("Busiest day"))}</span><b>${dayPeak ? esc(dayPeak[0]) : "–"}</b></div>
+                <div><span>${esc(t("In your Stremio library"))}</span><b>${esc(movies === 1 ? t("1 film") : t("{n} films", { n: movies }))} · ${esc(series === 1 ? t("1 series") : t("{n} series", { n: series }))}</b></div>
               </div>
             </div>
           </div>
-          <p class="dxe-note">Stats stay on this PC (saved with Hank's data, per viewer). Only time spent actually playing counts.</p>
+          <p class="dxe-note">${esc(t("Stats stay on this PC (saved with Hank's data, per viewer). Only time spent actually playing counts."))}</p>
         </div>`;
     },
   };
@@ -14328,14 +14357,14 @@
     show(v, d) {
       ensureExtrasStyle();
       const ep = d.episode;
-      const number = ep && ep.number !== null ? (ep.season !== null ? `S${ep.season} · E${ep.number}` : `Episode ${ep.number}`) : "";
+      const number = ep && ep.number !== null ? (ep.season !== null ? `S${ep.season} · E${ep.number}` : t("Episode {n}", { n: ep.number })) : "";
       const epLine = ep ? [number, ep.name].filter(Boolean).join("  ") : "";
       const facts = [d.year, d.runtime, d.rating ? `IMDb ${d.rating.toFixed(1)}` : ""].filter(Boolean);
       const initials = (name) => name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("");
       const box = document.createElement("div");
       box.className = "dx-xray";
       box.setAttribute("role", "note");
-      box.setAttribute("aria-label", "About this video");
+      box.setAttribute("aria-label", t("About this video"));
       box.innerHTML = `<h2>${esc(d.title)}</h2>${epLine ? `<h3>${esc(epLine)}</h3>` : ""}
         ${facts.length ? `<p class="dx-xray-facts">${facts.map(esc).join(" · ")}</p>` : ""}
         ${d.synopsis ? `<p>${esc(d.synopsis)}</p>` : ""}
@@ -14381,9 +14410,9 @@
       this.close();
       const el = document.createElement("div");
       el.className = "dxe-modal";
-      el.innerHTML = `<div class="dxe-sheet is-wide dxtv-sheet" role="dialog" aria-label="Live TV">
-        <div class="dxe-head"><b>Live TV<small>Channels from your addons</small></b><button class="dxe-btn" data-act="close">Close</button></div>
-        <div class="dxtv-body"><p class="dxe-empty">Loading channels…</p></div></div>`;
+      el.innerHTML = `<div class="dxe-sheet is-wide dxtv-sheet" role="dialog" aria-label="${esc(t("Live TV"))}">
+        <div class="dxe-head"><b>${esc(t("Live TV"))}<small>${esc(t("Channels from your addons"))}</small></b><button class="dxe-btn" data-act="close">${esc(t("Close"))}</button></div>
+        <div class="dxtv-body"><p class="dxe-empty">${esc(t("Loading channels…"))}</p></div></div>`;
       for (const type of ["keydown", "keyup", "keypress"]) el.addEventListener(type, (e) => {
         e.stopPropagation();
         if (e.type === "keydown" && e.key === "Escape") this.close();
@@ -14399,7 +14428,7 @@
       document.body.append(el);
       this.el = el;
       this.load(el).catch(() => {
-        if (this.el === el) el.querySelector(".dxtv-body").innerHTML = '<p class="dxe-empty">Couldn\'t load the channels. Try again in a moment.</p>';
+        if (this.el === el) el.querySelector(".dxtv-body").innerHTML = `<p class="dxe-empty">${esc(t("Couldn't load the channels. Try again in a moment."))}</p>`;
       });
     },
 
@@ -14420,7 +14449,7 @@
       }
       const body = el.querySelector(".dxtv-body");
       if (!lists.length) {
-        body.innerHTML = '<p class="dxe-empty">None of your addons has TV channels.</p>';
+        body.innerHTML = `<p class="dxe-empty">${esc(t("None of your addons has TV channels."))}</p>`;
         return;
       }
       await Promise.all(lists.map(async (l) => {
@@ -14430,7 +14459,7 @@
       if (this.el !== el) return;
       const found = lists.filter((l) => l.metas.length);
       if (!found.length) {
-        body.innerHTML = '<p class="dxe-empty">Your TV addons have no channels right now.</p>';
+        body.innerHTML = `<p class="dxe-empty">${esc(t("Your TV addons have no channels right now."))}</p>`;
         return;
       }
       body.innerHTML = found.map((l) => `<div class="dxe-section"><div class="dxe-label">${esc(l.name)}</div><div class="dxtv-grid">${l.metas.map((m) => {
@@ -14461,7 +14490,7 @@
     // "Now" and "Next" as two short lines; nothing when the channel doesn't say
     lines({ now, next }) {
       const time = (at) => (at ? `${new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} ` : "");
-      return [now && `<em>Now</em> ${esc(now.title)}`, next && `<em>Next</em> ${esc(time(next.at))}${esc(next.title)}`].filter(Boolean).join("<br>");
+      return [now && `<em>${esc(t("Now"))}</em> ${esc(now.title)}`, next && `<em>${esc(t("Next"))}</em> ${esc(time(next.at))}${esc(next.title)}`].filter(Boolean).join("<br>");
     },
   };
 
@@ -14530,7 +14559,7 @@
         if (!ok || !row.isConnected || row.querySelector(":scope > .dx-cast")) return;
         const b = document.createElement("div");
         b.className = "dx-seek dx-cast";
-        b.title = "Cast to a Chromecast";
+        b.title = t("Cast to a Chromecast");
         b.setAttribute("role", "button");
         b.innerHTML = ICONS.cast;
         b.addEventListener("click", (e) => {
@@ -14544,10 +14573,10 @@
 
     async pick() {
       const list = await this.devices().catch(() => []);
-      if (!list.length) return playerToast("No Chromecast found on this network");
-      this.show("Cast to", "", [
+      if (!list.length) return playerToast(t("No Chromecast found on this network"));
+      this.show(t("Cast to"), "", [
         ...list.map((d) => ({ label: d.name || "Chromecast", run: () => this.start(d) })),
-        { label: "Cancel", run: () => this.close() },
+        { label: t("Cancel"), run: () => this.close() },
       ]);
     },
 
@@ -14555,30 +14584,30 @@
       const url = await player.streamUrl();
       if (!url) {
         this.close();
-        return playerToast("Couldn't get this stream's address");
+        return playerToast(t("Couldn't get this stream's address"));
       }
       const v = player.root()?.querySelector("video");
       const at = v ? Math.floor(v.currentTime * 1000) : 0;
       v?.pause();
       this.device = d;
-      this.showCasting("Starting…");
+      this.showCasting(t("Starting…"));
       try {
         await this.play(d, url, at);
-        if (this.device === d) this.showCasting("Playing on your TV");
+        if (this.device === d) this.showCasting(t("Playing on your TV"));
       } catch (err) {
         log("casting failed:", err);
         if (this.device !== d) return;
         this.device = null;
         this.close();
-        playerToast(`Couldn't cast to ${d.name || "the Chromecast"}`);
+        playerToast(d.name ? t("Couldn't cast to {name}", { name: d.name }) : t("Couldn't cast to the Chromecast"));
       }
     },
 
     showCasting(text) {
       const d = this.device;
-      this.show(`Casting to ${d.name || "Chromecast"}`, text, [
-        { label: "Stop casting", primary: true, run: () => this.stop() },
-        { label: "Hide", run: () => this.close() },
+      this.show(t("Casting to {name}", { name: d.name || "Chromecast" }), text, [
+        { label: t("Stop casting"), primary: true, run: () => this.stop() },
+        { label: t("Hide"), run: () => this.close() },
       ]);
     },
 
@@ -15774,7 +15803,7 @@
         if (!looks) return;
         this.remove();
         const list = data.list;
-        this.el = myList.row(["Your debrid cloud", list.map((x, i) => ({ _id: String(i), type: "other", name: x.name, poster: "" }))], looks);
+        this.el = myList.row([t("Your debrid cloud"), list.map((x, i) => ({ _id: String(i), type: "other", name: x.name, poster: "" }))], looks);
         this.el.classList.add("dxe-debrid-cloud");
         this.el.querySelector('[class*="see-all-container"]')?.remove();
         // (not a title page: pressing one asks the service for a link and plays it)
@@ -15888,7 +15917,7 @@
         const looks = myList.looks();
         if (!looks) return;
         this.remove();
-        this.el = myList.row(["From your Letterboxd", data.list], looks);
+        this.el = myList.row([t("From your Letterboxd"), data.list], looks);
         this.el.classList.add("dxe-letterboxd");
         this.el.querySelector('[class*="see-all-container"]')?.remove();
         this.built = user;
@@ -15998,10 +16027,10 @@
       this.close();
       const el = document.createElement("div");
       el.className = "dxe-modal";
-      el.innerHTML = `<div class="dxe-sheet" role="dialog" aria-label="Customise Home">
-        <div class="dxe-head"><b>Customise Home<small>Move, hide or rename rows, whichever addon they come from. Saved for this viewer.</small></b></div>
+      el.innerHTML = `<div class="dxe-sheet" role="dialog" aria-label="${esc(t("Customise Home"))}">
+        <div class="dxe-head"><b>${esc(t("Customise Home"))}<small>${esc(t("Move, hide or rename rows, whichever addon they come from. Saved for this viewer."))}</small></b></div>
         <div class="dxe-list"></div>
-        <div class="dxe-foot"><button class="dxe-btn" data-act="reset">Reset</button><span class="dxe-spacer"></span><button class="dxe-btn is-primary" data-act="close">Done</button></div>
+        <div class="dxe-foot"><button class="dxe-btn" data-act="reset">${esc(t("Reset"))}</button><span class="dxe-spacer"></span><button class="dxe-btn is-primary" data-act="close">${esc(t("Done"))}</button></div>
       </div>`;
       el.addEventListener("keydown", (e) => this.onKey(e));
       for (const type of ["keyup", "keypress"]) el.addEventListener(type, (e) => e.stopPropagation());
@@ -16039,18 +16068,18 @@
       const data = this.data();
       const byKey = new Map(this.catalogs.map((c) => [this.key(c), c]));
       const keys = this.ordered();
-      const type = (t) => ({ movie: "Movie", series: "Series" }[t] || t);
+      const type = (kind) => ({ movie: t("Movie"), series: t("Series") }[kind] || kind);
       list.innerHTML = keys.map((k, i) => {
         const c = byKey.get(k);
         const hidden = data.hidden.includes(k);
         return `<div class="dxe-row dxh-row${hidden ? " is-off" : ""}" data-row="${esc(k)}">
-          <div class="dxe-name">${esc(data.names[k] || `${c.name} - ${type(c.type)}`)}<span>${esc((c.addon && c.addon.manifest && c.addon.manifest.name) || "")}${hidden ? " · Hidden" : ""}</span></div>
-          <button class="dxe-move" data-act="rename" title="Rename">${ICONS.pencil}</button>
-          <button class="dxe-move" data-act="toggle" title="${hidden ? "Show" : "Hide"}">${hidden ? ICONS.eyeOff : ICONS.eye}</button>
-          <button class="dxe-move" data-act="up" title="Move up"${i ? "" : " disabled"}>${ICONS.chevronUp}</button>
-          <button class="dxe-move" data-act="down" title="Move down"${i < keys.length - 1 ? "" : " disabled"}>${ICONS.chevronDown}</button>
+          <div class="dxe-name">${esc(data.names[k] || `${c.name} - ${type(c.type)}`)}<span>${esc((c.addon && c.addon.manifest && c.addon.manifest.name) || "")}${hidden ? " · " + esc(t("Hidden")) : ""}</span></div>
+          <button class="dxe-move" data-act="rename" title="${esc(t("Rename"))}">${ICONS.pencil}</button>
+          <button class="dxe-move" data-act="toggle" title="${esc(t(hidden ? "Show" : "Hide"))}">${hidden ? ICONS.eyeOff : ICONS.eye}</button>
+          <button class="dxe-move" data-act="up" title="${esc(t("Move up"))}"${i ? "" : " disabled"}>${ICONS.chevronUp}</button>
+          <button class="dxe-move" data-act="down" title="${esc(t("Move down"))}"${i < keys.length - 1 ? "" : " disabled"}>${ICONS.chevronDown}</button>
         </div>`;
-      }).join("") || '<div class="dxe-msg">Home has no rows yet. Open Home first, or add a catalog addon.</div>';
+      }).join("") || `<div class="dxe-msg">${esc(t("Home has no rows yet. Open Home first, or add a catalog addon."))}</div>`;
     },
 
     action(act, key) {
@@ -16445,7 +16474,7 @@
       frame.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?autoplay=1&mute=1&controls=0&disablekb=1&fs=0&iv_load_policy=3&modestbranding=1&playsinline=1&rel=0&loop=1&playlist=${encodeURIComponent(id)}&enablejsapi=1&origin=${encodeURIComponent(location.origin)}`;
       const sound = document.createElement("button");
       sound.className = "dxe-trailer-sound";
-      sound.setAttribute("aria-label", "Trailer sound");
+      sound.setAttribute("aria-label", t("Trailer sound"));
       sound.innerHTML = this.muted ? ICONS.muted : ICONS.sound;
       sound.addEventListener("click", (e) => {
         e.stopPropagation();
@@ -16455,8 +16484,8 @@
       });
       const full = document.createElement("button");
       full.className = "dxe-trailer-full";
-      full.setAttribute("aria-label", "Watch trailer full screen");
-      full.dataset.tip = "Full screen";
+      full.setAttribute("aria-label", t("Watch trailer full screen"));
+      full.dataset.tip = t("Full screen");
       full.innerHTML = ICONS.expand;
       box.append(frame);
       media.append(box, full, sound);
@@ -16559,14 +16588,14 @@
       const el = document.createElement("div");
       el.className = "dxe-theatre";
       el.setAttribute("role", "dialog");
-      el.setAttribute("aria-label", `${title} trailer`);
+      el.setAttribute("aria-label", t("{title} trailer", { title }));
       el.innerHTML = `
         <div class="dxe-th-video"><iframe allow="autoplay; encrypted-media; fullscreen" tabindex="-1"
           src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?autoplay=1&mute=0&controls=0&disablekb=1&fs=0&iv_load_policy=3&cc_load_policy=0&modestbranding=1&playsinline=1&rel=0&enablejsapi=1&start=${start}&origin=${encodeURIComponent(location.origin)}"></iframe></div>
         <div class="dxe-th-shade"></div>
         <div class="dxe-th-top">
-          <div class="dxe-th-kicker"><b>HANK</b>Trailer</div>
-          <button class="dxe-th-icon" data-th="close" aria-label="Close trailer" data-tip="Close (Esc)">${ICONS.close}</button>
+          <div class="dxe-th-kicker"><b>HANK</b>${esc(t("Trailer"))}</div>
+          <button class="dxe-th-icon" data-th="close" aria-label="${esc(t("Close trailer"))}" data-tip="${esc(t("Close (Esc)"))}">${ICONS.close}</button>
         </div>
         <div class="dxe-th-bottom">
           <div class="dxe-th-title">
@@ -16574,11 +16603,11 @@
             <span${logo ? ' hidden' : ""}>${esc(title)}</span>
           </div>
           <div class="dxe-th-row">
-            ${href ? `<button class="dxe-th-btn is-primary" data-th="go">${ICONS.playSmall}<span>Play</span></button>
-            <button class="dxe-th-btn" data-th="info">${ICONS.info}<span>More info</span></button>` : ""}
+            ${href ? `<button class="dxe-th-btn is-primary" data-th="go">${ICONS.playSmall}<span>${esc(t("Play"))}</span></button>
+            <button class="dxe-th-btn" data-th="info">${ICONS.info}<span>${esc(t("More info"))}</span></button>` : ""}
             <span class="dxe-th-spacer"></span>
-            <button class="dxe-th-icon" data-th="toggle" aria-label="Pause" data-tip="Pause (Space)">${ICONS.pause}</button>
-            <button class="dxe-th-icon" data-th="mute" aria-label="Mute" data-tip="Mute (M)">${ICONS.sound}</button>
+            <button class="dxe-th-icon" data-th="toggle" aria-label="${esc(t("Pause"))}" data-tip="${esc(t("Pause (Space)"))}">${ICONS.pause}</button>
+            <button class="dxe-th-icon" data-th="mute" aria-label="${esc(t("Mute"))}" data-tip="${esc(t("Mute (M)"))}">${ICONS.sound}</button>
           </div>
           <div class="dxe-th-seek" data-th="seek"><div class="dxe-th-track"><i class="dxe-th-fill"></i><i class="dxe-th-knob"></i></div><span class="dxe-th-time">0:00</span></div>
         </div>`;
@@ -16742,15 +16771,15 @@
       if (toggle.dataset.state !== String(playing)) {
         toggle.dataset.state = String(playing);
         toggle.innerHTML = playing ? ICONS.pause : ICONS.playSmall;
-        toggle.setAttribute("aria-label", playing ? "Pause" : "Play");
-        toggle.dataset.tip = playing ? "Pause (Space)" : "Play (Space)";
+        toggle.setAttribute("aria-label", t(playing ? "Pause" : "Play"));
+        toggle.dataset.tip = t(playing ? "Pause (Space)" : "Play (Space)");
       }
       const mute = el.querySelector('[data-th="mute"]');
       if (mute.dataset.state !== String(muted)) {
         mute.dataset.state = String(muted);
         mute.innerHTML = muted ? ICONS.muted : ICONS.sound;
-        mute.setAttribute("aria-label", muted ? "Unmute" : "Mute");
-        mute.dataset.tip = muted ? "Unmute (M)" : "Mute (M)";
+        mute.setAttribute("aria-label", t(muted ? "Unmute" : "Mute"));
+        mute.dataset.tip = t(muted ? "Unmute (M)" : "Mute (M)");
       }
     },
   };
@@ -16936,11 +16965,11 @@
         a.classList.toggle("dxe-is-filler", kind === "f");
         if (kind === "f" || kind === "m") {
           if (!tag) {
-            const t = document.createElement("span");
-            t.className = "dxe-filler" + (kind === "m" ? " is-mixed" : "");
-            t.textContent = kind === "m" ? "Mixed" : "Filler";
-            t.title = "From animefillerlist.com";
-            holder.append(t);
+            const chip = document.createElement("span");
+            chip.className = "dxe-filler" + (kind === "m" ? " is-mixed" : "");
+            chip.textContent = t(kind === "m" ? "Mixed" : "Filler");
+            chip.title = t("From animefillerlist.com");
+            holder.append(chip);
           }
         } else if (tag) {
           tag.remove();
@@ -18361,13 +18390,13 @@
 
     html(d, file) {
       if (this.isLink(d)) {
-        return `<span class="dxv-q"><b>Link</b></span><span class="dxv-main"><strong>${esc(d.provider)}</strong>${file ? `<small>${esc(file)}</small>` : ""}</span>`;
+        return `<span class="dxv-q"><b>${esc(t("Link"))}</b></span><span class="dxv-main"><strong>${esc(d.provider)}</strong>${file ? `<small>${esc(file)}</small>` : ""}</span>`;
       }
-      const seeds = d.seeds >= 0 ? `${d.seeds} seed${d.seeds === 1 ? "" : "s"}` : "";
+      const seeds = d.seeds >= 0 ? (d.seeds === 1 ? t("1 seed") : t("{n} seeds", { n: d.seeds })) : "";
       const facts = [d.provider, d.site, seeds, this.size(d.size), ...d.langs.filter((l) => l !== NOT_LISTED).slice(0, 2)].filter(Boolean);
-      const state = d.instant ? ["is-ready", "Ready"] : d.pending ? ["is-wait", "Download"] : null;
+      const state = d.instant ? ["is-ready", t("Ready")] : d.pending ? ["is-wait", t("Download")] : null;
       return `<span class="dxv-q"><b>${esc(QUALITY_LABEL[d.res])}</b>${d.dv || d.hdr ? `<i>${d.dv ? "Dolby Vision" : "HDR"}</i>` : ""}</span>
-        <span class="dxv-main"><em class="dxv-best">Best match</em><span class="dxv-top"><strong>${esc([this.SOURCES[d.source], d.codec].filter(Boolean).join(" · "))}</strong>${state ? `<span class="dxv-state ${state[0]}">${esc(state[1])}</span>` : ""}</span><small>${esc(facts.join(" · "))}</small>${file ? `<u>${esc(file)}</u>` : ""}</span>`;
+        <span class="dxv-main"><em class="dxv-best">${esc(t("Best match"))}</em><span class="dxv-top"><strong>${esc([t(this.SOURCES[d.source] || ""), d.codec].filter(Boolean).join(" · "))}</strong>${state ? `<span class="dxv-state ${state[0]}">${esc(state[1])}</span>` : ""}</span><small>${esc(facts.join(" · "))}</small>${file ? `<u>${esc(file)}</u>` : ""}</span>`;
     },
 
     waiting: () => settings.streamRows && dpage.streamItems().some((el) => !el.hasAttribute("data-dxv")),
@@ -18487,17 +18516,17 @@
       const modal = document.createElement("div");
       modal.className = "dxe-modal dxw-torrent";
       modal.innerHTML = `
-        <div class="dxe-sheet" role="dialog" aria-label="Torrents need the Hank app or a debrid service">
-          <div class="dxe-head"><b>This needs the Hank app or a debrid service<small>It's a torrent, and a browser can't download torrents.</small></b></div>
+        <div class="dxe-sheet" role="dialog" aria-label="${esc(t("Torrents need the Hank app or a debrid service"))}">
+          <div class="dxe-head"><b>${esc(t("This needs the Hank app or a debrid service"))}<small>${esc(t("It's a torrent, and a browser can't download torrents."))}</small></b></div>
           <div class="dxe-text">
-            <p><b>Get the Hank app</b> for Windows, Mac, Linux, TV or your phone: torrents play there, nothing else needed.</p>
-            <p><b>Or add a debrid service</b> (Real-Debrid, TorBox, AllDebrid…) to Torrentio: its streams then play right here in the browser.</p>
+            <p><b>${esc(t("Get the Hank app"))}</b> ${esc(t("for Windows, Mac, Linux, TV or your phone: torrents play there, nothing else needed."))}</p>
+            <p><b>${esc(t("Or add a debrid service"))}</b> ${esc(t("(Real-Debrid, TorBox, AllDebrid…) to Torrentio: its streams then play right here in the browser."))}</p>
           </div>
           <div class="dxe-foot">
             <span class="dxe-spacer"></span>
-            <button class="dxe-btn" data-act="close">Close</button>
-            <button class="dxe-btn" data-act="debrid">Set up Torrentio</button>
-            <button class="dxe-btn is-primary" data-act="app">Get the app</button>
+            <button class="dxe-btn" data-act="close">${esc(t("Close"))}</button>
+            <button class="dxe-btn" data-act="debrid">${esc(t("Set up Torrentio"))}</button>
+            <button class="dxe-btn is-primary" data-act="app">${esc(t("Get the app"))}</button>
           </div>
         </div>`;
       const close = () => modal.remove();
@@ -18697,7 +18726,7 @@
       navigate(picked.item.st.deepLinks.player);
     },
 
-    label: (d) => [QUALITY_LABEL[d.res], d.dv ? "Dolby Vision" : d.hdr ? "HDR" : "", streamRows.SOURCES[d.source]].filter(Boolean).join(" · "),
+    label: (d) => [QUALITY_LABEL[d.res], d.dv ? "Dolby Vision" : d.hdr ? "HDR" : "", t(streamRows.SOURCES[d.source] || "")].filter(Boolean).join(" · "),
 
     play(item) {
       this.announce = this.label(item.d);
@@ -18872,7 +18901,7 @@
       ensureExtrasStyle();
       const b = document.createElement("button");
       b.className = "dxl-opt dxd-surprise";
-      b.textContent = "Surprise me";
+      b.textContent = t("Surprise me");
       b.addEventListener("click", () => this.pick(inputs.parentElement));
       // before Stremio's filter button, which grows to fill the row and would push this off it
       const filters = inputs.querySelector('[class*="filter-container"]');
@@ -18975,8 +19004,8 @@
       }
       const known = ids.map((k) => this.info.get(k) || { year: 0, rating: 0, genres: [] });
       const genres = [...new Set(known.flatMap((x) => x.genres))].sort((a, b) => a.localeCompare(b));
-      tools.innerHTML = `${Object.entries(LIB_ORDERS).map(([v, label]) => `<button class="dxl-opt${p.order === v ? " is-on" : ""}" data-order="${v}">${label}</button>`).join("")}
-        <select class="dxl-select" aria-label="Genre"><option value="">All genres</option>${genres.concat(p.genre && !genres.includes(p.genre) ? [p.genre] : []).map((g) => `<option${g === p.genre ? " selected" : ""}>${esc(g)}</option>`).join("")}</select>`;
+      tools.innerHTML = `${Object.entries(LIB_ORDERS).map(([v, label]) => `<button class="dxl-opt${p.order === v ? " is-on" : ""}" data-order="${v}">${esc(t(label))}</button>`).join("")}
+        <select class="dxl-select" aria-label="${esc(t("Genre"))}"><option value="">${esc(t("All genres"))}</option>${genres.concat(p.genre && !genres.includes(p.genre) ? [p.genre] : []).map((g) => `<option${g === p.genre ? " selected" : ""}>${esc(g)}</option>`).join("")}</select>`;
       lib.classList.toggle("dxl-sorted", !!p.order);
       const rank = cards.map((c, i) => i);
       if (p.order) {
@@ -19040,7 +19069,7 @@
         else {
           // (only when it differs: rewriting the same text is still a page change, which brought
           // this straight back here, for ever — the Library froze once everything was watched)
-          const text = want ? "Nothing in your library is watched yet." : "You've watched everything in your library.";
+          const text = t(want ? "Nothing in your library is watched yet." : "You've watched everything in your library.");
           if (note.textContent !== text) note.textContent = text;
         }
       }
@@ -19102,7 +19131,7 @@
 
     create(name) {
       const list = this.list();
-      if (list.length >= FOLDERS_MAX) { this.note = `${FOLDERS_MAX} folders at most`; return; }
+      if (list.length >= FOLDERS_MAX) { this.note = t("{n} folders at most", { n: FOLDERS_MAX }); return; }
       const id = `f${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
       this.save([...list, { id, name, items: [] }]);
       this.pick = id;
@@ -19120,7 +19149,7 @@
       this.save(this.list().map((f) => {
         if (f.id !== this.pick) return f;
         const has = f.items.includes(itemId);
-        if (!has && f.items.length >= FOLDER_ITEMS_MAX) { this.note = `${FOLDER_ITEMS_MAX} titles a folder at most`; return f; }
+        if (!has && f.items.length >= FOLDER_ITEMS_MAX) { this.note = t("{n} titles a folder at most", { n: FOLDER_ITEMS_MAX }); return f; }
         return { ...f, items: has ? f.items.filter((x) => x !== itemId) : [...f.items, itemId] };
       }));
     },
@@ -19136,7 +19165,8 @@
         const inLibrary = new Set(((state && state.catalog) || []).map((x) => x._id));
         const ids = f.items.filter((id) => inLibrary.has(id));
         for (const id of ids) await dispatch({ action: "Ctx", args: { action: "LibraryItemMarkAsWatched", args: { id, is_watched: watched } } });
-        this.note = `${ids.length} title${ids.length === 1 ? "" : "s"} marked ${watched ? "watched" : "unwatched"}`;
+        this.note = ids.length === 1 ? t(watched ? "1 title marked watched" : "1 title marked unwatched")
+          : t(watched ? "{n} titles marked watched" : "{n} titles marked unwatched", { n: ids.length });
         libraryWatched.at = 0; // (its watched filter asks Stremio again)
       } finally {
         this.busy = false;
@@ -19214,28 +19244,28 @@
       if (this.asking) {
         const value = this.asking === "rename" && f ? f.name : "";
         bar.innerHTML = this.asking === "open"
-          ? `<input class="dxe-input dxl-name" maxlength="${SHARED_CODE_MAX + 200}" aria-label="Shared list link or code" placeholder="Paste a shared list link or code">${btn("save", "Open")}${btn("cancel", "Cancel")}`
-          : `<input class="dxe-input dxl-name" maxlength="40" aria-label="Folder name" placeholder="Folder name" value="${esc(value)}">${btn("save", "Save")}${btn("cancel", "Cancel")}`;
+          ? `<input class="dxe-input dxl-name" maxlength="${SHARED_CODE_MAX + 200}" aria-label="${esc(t("Shared list link or code"))}" placeholder="${esc(t("Paste a shared list link or code"))}">${btn("save", t("Open"))}${btn("cancel", t("Cancel"))}`
+          : `<input class="dxe-input dxl-name" maxlength="40" aria-label="${esc(t("Folder name"))}" placeholder="${esc(t("Folder name"))}" value="${esc(value)}">${btn("save", t("Save"))}${btn("cancel", t("Cancel"))}`;
         const input = bar.querySelector(".dxl-name");
         input.focus();
         input.select(); // (a rename starts with the old name selected, so typing replaces it)
         return;
       }
-      const sure = (what, label) => (this.confirming === what ? "Press again to confirm" : label);
+      const sure = (what, label) => t(this.confirming === what ? "Press again to confirm" : label);
       bar.innerHTML = [
-        btn("all", "All", !this.pick),
+        btn("all", t("All"), !this.pick),
         ...list.map((x) => btn("pick", `${x.name} (${x.items.length})`, x.id === this.pick, ` data-id="${esc(x.id)}"`)),
-        btn("new", "+ New folder"),
-        btn("open", "Open a shared list"),
+        btn("new", t("+ New folder")),
+        btn("open", t("Open a shared list")),
         ...(f ? [
           '<span class="dxl-sep" aria-hidden="true"></span>',
-          btn("edit", this.editing ? "Done" : "Add or remove titles", this.editing),
-          this.busy ? '<span class="dxl-note">Marking…</span>' : `${btn("watched", sure("watched", "Mark all watched"))}${btn("unwatched", sure("unwatched", "Mark all unwatched"))}`,
-          btn("rename", "Rename"),
-          btn("share", "Share"),
+          btn("edit", t(this.editing ? "Done" : "Add or remove titles"), this.editing),
+          this.busy ? `<span class="dxl-note">${esc(t("Marking…"))}</span>` : `${btn("watched", sure("watched", "Mark all watched"))}${btn("unwatched", sure("unwatched", "Mark all unwatched"))}`,
+          btn("rename", t("Rename")),
+          btn("share", t("Share")),
           btn("delete", sure("delete", "Delete folder")),
         ] : []),
-        this.editing ? '<span class="dxl-note">Press a title to put it in this folder or take it out</span>' : "",
+        this.editing ? `<span class="dxl-note">${esc(t("Press a title to put it in this folder or take it out"))}</span>` : "",
         this.note ? `<span class="dxl-note" role="status">${esc(this.note)}</span>` : "",
       ].join("");
     },
@@ -19315,15 +19345,15 @@
   async function decodeSharedList(text) {
     const raw = String(text || "").trim();
     const code = (raw.match(new RegExp(`[?&]${SHARED_PARAM}=([^&#\\s]*)`)) || [null, raw])[1];
-    if (code.length > SHARED_CODE_MAX) throw new Error("That list is too big.");
-    if (!/^[01][A-Za-z0-9_-]+$/.test(code)) throw new Error("That isn't a Hank list link or code.");
+    if (code.length > SHARED_CODE_MAX) throw new Error(t("That list is too big."));
+    if (!/^[01][A-Za-z0-9_-]+$/.test(code)) throw new Error(t("That isn't a Hank list link or code."));
     let bytes;
     try {
       const b64 = code.slice(1).replace(/-/g, "+").replace(/_/g, "/");
       bytes = Uint8Array.from(atob(b64 + "=".repeat((4 - (b64.length % 4)) % 4)), (c) => c.charCodeAt(0));
-    } catch (_) { throw new Error("That code is damaged: copy it again."); }
+    } catch (_) { throw new Error(t("That code is damaged: copy it again.")); }
     if (code[0] === "1") {
-      if (typeof DecompressionStream !== "function") throw new Error("This app is too old to open shared lists: update it (or its WebView) first.");
+      if (typeof DecompressionStream !== "function") throw new Error(t("This app is too old to open shared lists: update it (or its WebView) first."));
       const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate")).getReader();
       const parts = [];
       let size = 0;
@@ -19332,27 +19362,35 @@
           const { done, value } = await reader.read();
           if (done) break;
           size += value.length;
-          if (size > SHARED_JSON_MAX) { reader.cancel().catch(() => {}); throw new Error("That list is too big."); }
+          if (size > SHARED_JSON_MAX) { reader.cancel().catch(() => {}); throw new Error(t("That list is too big.")); }
           parts.push(value);
         }
       } catch (err) {
-        throw err.message === "That list is too big." ? err : new Error("That code is damaged: copy it again.");
+        throw err.message === t("That list is too big.") ? err : new Error(t("That code is damaged: copy it again."));
       }
       bytes = new Uint8Array(await new Blob(parts).arrayBuffer());
     }
-    if (bytes.length > SHARED_JSON_MAX) throw new Error("That list is too big.");
+    if (bytes.length > SHARED_JSON_MAX) throw new Error(t("That list is too big."));
     let data;
     try { data = JSON.parse(new TextDecoder().decode(bytes)); } catch (_) { data = null; }
-    if (!data || typeof data !== "object" || !Array.isArray(data.m) || !Array.isArray(data.s)) throw new Error("That code is damaged: copy it again.");
-    if (data.m.length + data.s.length > SHARED_MAX) throw new Error("That list is too big.");
+    if (!data || typeof data !== "object" || !Array.isArray(data.m) || !Array.isArray(data.s)) throw new Error(t("That code is damaged: copy it again."));
+    if (data.m.length + data.s.length > SHARED_MAX) throw new Error(t("That list is too big."));
     const items = [];
     for (const [list, type] of [[data.m, "movie"], [data.s, "series"]]) {
       for (const id of list) if (typeof id === "string" && SHARED_ID.test(id) && !items.some((x) => x.id === id)) items.push({ id, type });
     }
-    if (!items.length) throw new Error("That list has no titles Hank can open.");
+    if (!items.length) throw new Error(t("That list has no titles Hank can open."));
     // (control characters out: the name is shown as text, never as markup)
-    const name = (typeof data.n === "string" ? data.n.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 60) : "") || "Shared list";
+    const name = (typeof data.n === "string" ? data.n.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 60) : "") || t("Shared list");
     return { name, items, dropped: data.m.length + data.s.length - items.length };
+  }
+
+  // "A list someone shared with you: 3 titles (1 Hank couldn't read left out)." as whole sentences
+  function sharedText(list) {
+    const n = list.items.length;
+    const dropped = list.dropped;
+    if (dropped) return n === 1 ? t("A list someone shared with you: 1 title ({dropped} Hank couldn't read left out).", { dropped }) : t("A list someone shared with you: {n} titles ({dropped} Hank couldn't read left out).", { n, dropped });
+    return n === 1 ? t("A list someone shared with you: 1 title.") : t("A list someone shared with you: {n} titles.", { n });
   }
 
   const sharedLists = {
@@ -19365,18 +19403,22 @@
       const types = new Map(stremioLibrary().map((i) => [i._id, i.type]));
       const items = folder.items.map((id) => ({ id, type: types.get(id) })).filter((x) => x.type === "movie" || x.type === "series");
       const { code, count } = await encodeSharedList(folder.name, items);
-      if (!count) return this.sheet("Nothing to share", `<p class="dxe-msg">Only titles with IMDb ids can be shared, and this folder has none.</p>`, "");
+      if (!count) return this.sheet(t("Nothing to share"), `<p class="dxe-msg">${esc(t("Only titles with IMDb ids can be shared, and this folder has none."))}</p>`, "");
       const left = folder.items.length - count;
       const link = this.link(code);
       const copy = navigator.clipboard && typeof navigator.clipboard.writeText === "function";
       const send = typeof navigator.share === "function";
-      this.sheet(`Share “${folder.name}”`,
-        `<p class="dxe-msg">${count} title${count === 1 ? "" : "s"}${left > 0 ? ` (${left} without IMDb ids left out)` : ""}. Send this link: in Hank (or Stremio with Hank's plugin) it opens the list. Or paste it into Library → Open a shared list.</p>
-        <input class="dxe-input dxe-share-link" readonly value="${esc(link)}" aria-label="Link to the list">`,
-        `${send ? '<button class="dxe-btn is-primary" data-act="send">Share…</button>' : ""}${copy ? `<button class="dxe-btn${send ? "" : " is-primary"}" data-act="copy">Copy link</button>` : ""}`,
+      // (one sentence per case, so each language can order its words)
+      const counted = left > 0
+        ? (count === 1 ? t("1 title ({left} without IMDb ids left out).", { left }) : t("{count} titles ({left} without IMDb ids left out).", { count, left }))
+        : (count === 1 ? t("1 title.") : t("{count} titles.", { count }));
+      this.sheet(t("Share “{name}”", { name: folder.name }),
+        `<p class="dxe-msg">${esc(counted)} ${esc(t("Send this link: in Hank (or Stremio with Hank's plugin) it opens the list. Or paste it into Library → Open a shared list."))}</p>
+        <input class="dxe-input dxe-share-link" readonly value="${esc(link)}" aria-label="${esc(t("Link to the list"))}">`,
+        `${send ? `<button class="dxe-btn is-primary" data-act="send">${esc(t("Share…"))}</button>` : ""}${copy ? `<button class="dxe-btn${send ? "" : " is-primary"}" data-act="copy">${esc(t("Copy link"))}</button>` : ""}`,
         async (act) => {
           if (act === "send") navigator.share({ title: folder.name, url: link }).catch(() => { /* closed */ });
-          if (act === "copy") navigator.clipboard.writeText(link).then(() => this.say("Copied.", "good"), () => this.say("Couldn't copy: select the link and copy it.", "bad"));
+          if (act === "copy") navigator.clipboard.writeText(link).then(() => this.say(t("Copied."), "good"), () => this.say(t("Couldn't copy: select the link and copy it."), "bad"));
         });
       this.el?.querySelector(".dxe-share-link")?.addEventListener("focus", (e) => e.target.select());
     },
@@ -19385,7 +19427,7 @@
     async open(text) {
       let list;
       try { list = await decodeSharedList(text); } catch (err) {
-        return this.sheet("Shared list", `<p class="dxe-msg is-bad">${esc(err.message)}</p>`, "");
+        return this.sheet(t("Shared list"), `<p class="dxe-msg is-bad">${esc(err.message)}</p>`, "");
       }
       const have = () => new Set(stremioLibrary().filter((i) => !i.removed).map((i) => i._id));
       const names = new Map();
@@ -19393,8 +19435,8 @@
         const mine = have();
         return list.items.map((x) => `<div class="dxe-row" data-id="${esc(x.id)}">
           <img class="dxe-logo dxe-share-poster" src="https://images.metahub.space/poster/small/${esc(x.id)}/img" alt="" loading="lazy">
-          <div class="dxe-name">${esc(names.get(x.id) || x.id)}<span>${x.type === "series" ? "Series" : "Film"}</span></div>
-          ${mine.has(x.id) ? '<span class="dxe-msg dxe-share-in">In My List</span>' : `<button class="dxe-btn" data-act="add" data-id="${esc(x.id)}">Add to My List</button>`}
+          <div class="dxe-name">${esc(names.get(x.id) || x.id)}<span>${esc(x.type === "series" ? t("Series") : t("Film"))}</span></div>
+          ${mine.has(x.id) ? `<span class="dxe-msg dxe-share-in">${esc(t("In My List"))}</span>` : `<button class="dxe-btn" data-act="add" data-id="${esc(x.id)}">${esc(t("Add to My List"))}</button>`}
         </div>`).join("");
       };
       const add = (x) => {
@@ -19406,15 +19448,15 @@
       };
       const redraw = () => { const l = this.el && this.el.querySelector(".dxe-list"); if (l) l.innerHTML = rows(); };
       this.sheet(list.name, `<div class="dxe-list">${rows()}</div>
-        <p class="dxe-msg">A list someone shared with you: ${list.items.length} title${list.items.length === 1 ? "" : "s"}${list.dropped ? ` (${list.dropped} Hank couldn't read left out)` : ""}.</p>`,
-        '<button class="dxe-btn is-primary" data-act="all">Add all to My List</button>',
+        <p class="dxe-msg">${esc(sharedText(list))}</p>`,
+        `<button class="dxe-btn is-primary" data-act="all">${esc(t("Add all to My List"))}</button>`,
         (act, b) => {
           const mine = have();
           const todo = act === "all" ? list.items.filter((x) => !mine.has(x.id)) : list.items.filter((x) => x.id === b.dataset.id);
           let n = 0;
           for (const x of todo) if (add(x)) n++;
           sfx.play("confirm");
-          this.say(n ? `Added ${n} title${n === 1 ? "" : "s"} to My List.` : "They're all in My List already.", "good");
+          this.say(n === 1 ? t("Added 1 title to My List.") : n ? t("Added {n} titles to My List.", { n }) : t("They're all in My List already."), "good");
           // (Stremio writes the library a moment later)
           setTimeout(redraw, 600);
         });
@@ -19443,7 +19485,7 @@
       el.innerHTML = `<div class="dxe-sheet" role="dialog" aria-label="${esc(title)}">
         <div class="dxe-head"><b>${esc(title)}</b></div>
         <div class="dxe-share-body">${body}</div>
-        <div class="dxe-foot">${buttons}<span class="dxe-spacer"></span><button class="dxe-btn" data-act="close">Close</button><div class="dxe-msg dxe-share-say" role="status"></div></div>
+        <div class="dxe-foot">${buttons}<span class="dxe-spacer"></span><button class="dxe-btn" data-act="close">${esc(t("Close"))}</button><div class="dxe-msg dxe-share-say" role="status"></div></div>
       </div>`;
       for (const type of ["keydown", "keyup", "keypress"]) el.addEventListener(type, (e) => {
         e.stopPropagation();
@@ -19518,7 +19560,7 @@
     if (want && !badge) {
       const b = document.createElement("div");
       b.className = "dxe-new-ep";
-      b.textContent = "New episode";
+      b.textContent = t("New episode");
       poster.append(b);
     } else if (!want && badge) {
       badge.remove();
@@ -20055,13 +20097,13 @@
     // "" when it looks fine (or can't be checked from here), else why not.
     async check(st) {
       if (!st || !st.url) return "";
-      const notReady = "Your debrid service doesn't have this one ready (it's fetching it now). Try again in a few minutes, or pick another stream.";
+      const notReady = t("Your debrid service doesn't have this one ready (it's fetching it now). Try again in a few minutes, or pick another stream.");
       try {
         const headers = { Range: "bytes=0-0", ...((st.behaviorHints && st.behaviorHints.proxyHeaders && st.behaviorHints.proxyHeaders.request) || {}) };
         const r = await fetch(st.url, { headers, signal: AbortSignal.timeout(15000) });
         try { r.body && r.body.cancel(); } catch (_) { /* nothing to drop */ }
         if (/\/videos\/[a-z_]+_v\d+\.mp4(\?|$)/i.test(r.url)) return notReady;
-        if (r.status === 401 || r.status === 403 || r.status === 404 || r.status === 410) return "That link doesn't work any more. Pick another stream.";
+        if (r.status === 401 || r.status === 403 || r.status === 404 || r.status === 410) return t("That link doesn't work any more. Pick another stream.");
         const total = Number((/\/(\d+)\s*$/.exec(r.headers.get("content-range") || "") || [])[1]) || (r.status === 200 ? Number(r.headers.get("content-length")) : 0);
         if (total > 0 && total < 20e6) return notReady;
       } catch (_) { /* (another site's link the page isn't allowed to read: the download will tell) */ }
@@ -20079,7 +20121,7 @@
       } else {
         // the pick, or the next best when its link turns out not to be ready (up to three tries)
         let items = await this.streams(type, videoId);
-        if (!items.length) return { error: "None of your addons has a stream for it." };
+        if (!items.length) return { error: t("None of your addons has a stream for it.") };
         let problem = "";
         for (let tries = 0; tries < 3 && !item; tries++) {
           const next = this.pick(items, quality, torrents);
@@ -20088,10 +20130,10 @@
           if (problem) items = items.filter((x) => x !== next);
           else item = next;
         }
-        if (!item) return { error: problem || (torrents ? "No stream is ready to download yet (the ones there need your debrid service to fetch them first)." : IN_TV ? "No debrid or direct stream for it: torrents can't be downloaded here." : "No debrid or direct stream for it: torrents need Hank's streaming server.") };
+        if (!item) return { error: problem || (torrents ? t("No stream is ready to download yet (the ones there need your debrid service to fetch them first).") : IN_TV ? t("No debrid or direct stream for it: torrents can't be downloaded here.") : t("No debrid or direct stream for it: torrents need Hank's streaming server.")) };
       }
       const st = item.st;
-      if (!st.url && !(st.infoHash && torrents)) return { error: IN_TV ? "Torrents can't be downloaded here. Pick a debrid or direct stream." : "Torrents need Hank's streaming server, which isn't running." };
+      if (!st.url && !(st.infoHash && torrents)) return { error: IN_TV ? t("Torrents can't be downloaded here. Pick a debrid or direct stream.") : t("Torrents need Hank's streaming server, which isn't running.") };
       const video = (meta.videos || []).find((v) => v.id === videoId);
       const episode = video && video.season != null ? `S${video.season} E${video.episode}${video.title || video.name ? ` · ${video.title || video.name}` : ""}` : "";
       const subtitles = await this.subtitlesFor(type, videoId, st.subtitles).catch(() => []);
@@ -20134,7 +20176,7 @@
         else this.toast(t("Finding the stream…"), 0);
         const r = await this.spec(type, metaId, todo[i], quality).catch((err) => ({ error: String((err && err.message) || err) }));
         if (r.spec) {
-          const res = await api.add(r.spec).catch(() => ({ ok: false, error: "The app didn't take it." }));
+          const res = await api.add(r.spec).catch(() => ({ ok: false, error: t("The app didn't take it.") }));
           if (res && res.ok) added++;
           else problems.push(res && res.error);
         } else problems.push(r.error);
@@ -20173,12 +20215,12 @@
         this.ensureStyle();
         const el = document.createElement("div");
         el.className = "dxe-modal";
-        el.innerHTML = `<div class="dxe-sheet dxd-choose" role="dialog" aria-label="Download">
-          <div class="dxe-head"><b>Download ${esc(title)}<small>${esc(detail)}</small></b><button class="dxe-btn" data-act="cancel">Cancel</button></div>
-          <div class="dxd-qs">${DL_QUALITIES.map(([v, label, note], i) => `<button class="dxd-q${i === 2 ? " is-on" : ""}" data-q="${v}"><b>${esc(label)}</b><span>${esc(note)}</span></button>`).join("")}
-            ${canChoose ? '<button class="dxd-q is-src" data-q="choose"><b>Choose the source myself</b><span>Opens the stream list: press ⬇ on the one you want.</span></button>' : ""}
+        el.innerHTML = `<div class="dxe-sheet dxd-choose" role="dialog" aria-label="${esc(t("Download"))}">
+          <div class="dxe-head"><b>${esc(t("Download {title}", { title }))}<small>${esc(detail)}</small></b><button class="dxe-btn" data-act="cancel">${esc(t("Cancel"))}</button></div>
+          <div class="dxd-qs">${DL_QUALITIES.map(([v, label, note], i) => `<button class="dxd-q${i === 2 ? " is-on" : ""}" data-q="${v}"><b>${esc(t(label))}</b><span>${esc(t(note))}</span></button>`).join("")}
+            ${canChoose ? `<button class="dxd-q is-src" data-q="choose"><b>${esc(t("Choose the source myself"))}</b><span>${esc(t("Opens the stream list: press ⬇ on the one you want."))}</span></button>` : ""}
           </div>
-          <div class="dxe-foot"><label class="dxd-always"><input type="checkbox"> Always use this quality (change it in Downloads → Settings)</label></div>
+          <div class="dxe-foot"><label class="dxd-always"><input type="checkbox"> ${esc(t("Always use this quality (change it in Downloads → Settings)"))}</label></div>
         </div>`;
         const done = (value) => {
           el.remove();
@@ -20318,7 +20360,7 @@
       const stream = {
         url: x.play.url,
         name: "Hank",
-        title: `Downloaded · ${x.quality || "on this computer"}`,
+        title: x.quality ? t("Downloaded · {quality}", { quality: x.quality }) : t("Downloaded · on this computer"),
         subtitles: (x.play.subtitles || []).map((s, i) => ({ id: `dxbi-dl-${i}`, url: s.url, lang: s.lang })),
         behaviorHints: { filename: x.filename || undefined, bingeGroup: `dxbi-download-${x.metaId}` },
       };
@@ -20380,12 +20422,12 @@
     },
 
     stateIcon(x) {
-      if (!x) return { cls: "", html: DL_ICONS.down, tip: "Download" };
-      if (x.state === "done") return { cls: "is-done", html: DL_ICONS.done, tip: "Downloaded" };
-      if (x.state === "failed") return { cls: "is-failed", html: DL_ICONS.fail, tip: `Didn't download: ${x.error}` };
-      if (x.state === "paused") return { cls: "is-paused", html: DL_ICONS.pause, tip: "Paused" };
+      if (!x) return { cls: "", html: DL_ICONS.down, tip: t("Download") };
+      if (x.state === "done") return { cls: "is-done", html: DL_ICONS.done, tip: t("Downloaded") };
+      if (x.state === "failed") return { cls: "is-failed", html: DL_ICONS.fail, tip: t("Didn't download: {error}", { error: x.error }) };
+      if (x.state === "paused") return { cls: "is-paused", html: DL_ICONS.pause, tip: t("Paused") };
       const p = this.percent(x);
-      return { cls: "is-busy", html: `<i style="--p:${p}"></i><em>${x.state === "queued" ? "" : p}</em>`, tip: x.state === "queued" ? "Waiting to download" : `Downloading ${p}%` };
+      return { cls: "is-busy", html: `<i style="--p:${p}"></i><em>${x.state === "queued" ? "" : p}</em>`, tip: x.state === "queued" ? t("Waiting to download") : t("Downloading {p}%", { p }) };
     },
 
     paint(btn, x) {
@@ -20432,7 +20474,8 @@
       }
       const ids = this.seasonVideos();
       const have = ids.filter((v) => { const x = this.entry(at.id, v); return x && x.state !== "failed"; }).length;
-      const text = !ids.length ? "" : have === ids.length ? `${DL_ICONS.done}<span>Season downloaded</span>` : `${DL_ICONS.down}<span>Download ${have ? `the other ${ids.length - have}` : `season (${ids.length})`}</span>`;
+      const label = have ? t("Download the other {n}", { n: ids.length - have }) : t("Download season ({n})", { n: ids.length });
+      const text = !ids.length ? "" : have === ids.length ? `${DL_ICONS.done}<span>${esc(t("Season downloaded"))}</span>` : `${DL_ICONS.down}<span>${esc(label)}</span>`;
       btn.hidden = !ids.length;
       if (btn._html !== text) { btn._html = text; btn.innerHTML = text; }
     },
@@ -20484,8 +20527,8 @@
       }
       const x = this.entry(at.id, at.id);
       const s = this.stateIcon(x);
-      const label = !x ? "Download" : x.state === "done" ? "Downloaded" : x.state === "failed" ? "Download failed" : x.state === "paused" ? "Paused" : x.state === "queued" ? "Waiting…" : `Downloading ${this.percent(x)}%`;
-      const html = `<span class="dxd-ic ${s.cls}">${s.html}</span><span>${label}</span>`;
+      const label = !x ? t("Download") : x.state === "done" ? t("Downloaded") : x.state === "failed" ? t("Download failed") : x.state === "paused" ? t("Paused") : x.state === "queued" ? t("Waiting…") : t("Downloading {p}%", { p: this.percent(x) });
+      const html = `<span class="dxd-ic ${s.cls}">${s.html}</span><span>${esc(label)}</span>`;
       if (btn._html !== html) { btn._html = html; btn.innerHTML = html; }
       dpage.native(btn, row);
     },
@@ -20501,7 +20544,7 @@
       if (picking && !banner) {
         const b = document.createElement("div");
         b.className = "dxd-picking";
-        b.innerHTML = `${DL_ICONS.down}<span>Choose a stream to download: press ⬇ on its right.</span><button class="dxe-btn" data-dxd="unpick">Cancel</button>`;
+        b.innerHTML = `${DL_ICONS.down}<span>${esc(t("Choose a stream to download: press ⬇ on its right."))}</span><button class="dxe-btn" data-dxd="unpick">${esc(t("Cancel"))}</button>`;
         list.prepend(b);
       } else if (!picking && banner) banner.remove();
       for (const a of dpage.streamItems()) {
@@ -20509,8 +20552,8 @@
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "dxd-stream";
-        btn.title = "Download this stream";
-        btn.setAttribute("aria-label", "Download this stream");
+        btn.title = t("Download this stream");
+        btn.setAttribute("aria-label", t("Download this stream"));
         btn.innerHTML = DL_ICONS.down;
         a.append(btn);
       }
@@ -20549,7 +20592,7 @@
       if (hit.matches(".dxd-season")) {
         const ids = this.seasonVideos();
         const season = (/(\d+)/.exec(dpage.seasonText()) || [])[1];
-        this.download(at.type, at.id, ids, `${title}${season ? ` · Season ${season}` : ""}`, `${ids.length} episode${ids.length === 1 ? "" : "s"}`);
+        this.download(at.type, at.id, ids, season ? t("{title} · Season {season}", { title, season }) : title, ids.length === 1 ? t("1 episode") : t("{n} episodes", { n: ids.length }));
         return;
       }
       const videoId = hit.matches(".dxd-movie") ? at.id : hit.dataset.video;
@@ -20557,7 +20600,7 @@
       if (x) return this.openPop(hit, x);
       const ep = hit.closest(dpage.VIDEO);
       const epName = ep ? (dpage.videoTitle(ep) || ep).textContent.trim().split("\n")[0] : "";
-      this.download(at.type, at.id, [videoId], title, epName || (at.type === "movie" ? "Film" : ""));
+      this.download(at.type, at.id, [videoId], title, epName || (at.type === "movie" ? t("Film") : ""));
     },
 
     titleName() {
@@ -20572,11 +20615,11 @@
       const pop = document.createElement("div");
       pop.className = "dxd-pop";
       const acts = x.state === "done"
-        ? [["play", "Play downloaded"], ["remove", "Delete download"]]
+        ? [["play", t("Play downloaded")], ["remove", t("Delete download")]]
         : x.state === "failed"
-          ? [["retry", "Try again"], ["remove", "Remove"]]
-          : [[x.state === "paused" ? "resume" : "pause", x.state === "paused" ? "Resume" : "Pause"], ["remove", "Cancel download"]];
-      acts.push(["page", "See all downloads"]);
+          ? [["retry", t("Try again")], ["remove", t("Remove")]]
+          : [[x.state === "paused" ? "resume" : "pause", x.state === "paused" ? t("Resume") : t("Pause")], ["remove", t("Cancel download")]];
+      acts.push(["page", t("See all downloads")]);
       pop.innerHTML = (x.state === "failed" ? `<p>${esc(x.error)}</p>` : "") + acts.map(([a, l]) => `<button data-a="${a}">${esc(l)}</button>`).join("");
       pop.dataset.id = x.id;
       pop._hash = location.hash;
@@ -20621,7 +20664,7 @@
       if (tab) this.tab = tab;
       const el = document.createElement("div");
       el.className = "dxe-modal";
-      el.innerHTML = '<div class="dxe-sheet is-wide dxd-page" role="dialog" aria-label="Downloads"></div>';
+      el.innerHTML = `<div class="dxe-sheet is-wide dxd-page" role="dialog" aria-label="${esc(t("Downloads"))}"></div>`;
       for (const type of ["keydown", "keyup", "keypress"]) el.addEventListener(type, (e) => {
         e.stopPropagation();
         if (e.type === "keydown" && e.key === "Escape") this.close();
@@ -20658,8 +20701,8 @@
       // (deleting asks once: the button turns into "Delete?")
       if (a === "remove" && !b.classList.contains("is-sure")) {
         b.classList.add("is-sure");
-        b.textContent = "Sure?";
-        setTimeout(() => { if (b.isConnected) { b.classList.remove("is-sure"); b.textContent = "Delete"; } }, 4000);
+        b.textContent = t("Sure?");
+        setTimeout(() => { if (b.isConnected) { b.classList.remove("is-sure"); b.textContent = t("Delete"); } }, 4000);
         return;
       }
       this.act(a, b.dataset.id);
@@ -20673,17 +20716,17 @@
     eta(x) {
       if (!(x.speed > 0) || !(x.size > 0)) return "";
       const sec = (x.size - x.received) / x.speed;
-      if (sec < 60) return "under a minute left";
-      if (sec < 3600) return `${Math.round(sec / 60)} min left`;
-      return `${Math.floor(sec / 3600)} h ${Math.round((sec % 3600) / 60)} min left`;
+      if (sec < 60) return t("under a minute left");
+      if (sec < 3600) return t("{m} min left", { m: Math.round(sec / 60) });
+      return t("{h} h {m} min left", { h: Math.floor(sec / 3600), m: Math.round((sec % 3600) / 60) });
     },
 
     status(x) {
-      if (x.state === "done") return `${this.size(x.size)}${x.watchedAt ? " · Watched" : ""}`;
-      if (x.state === "failed") return x.error || "Didn't download";
-      if (x.state === "paused") return `Paused · ${this.percent(x)}%${x.size ? ` of ${this.size(x.size)}` : ""}`;
-      if (x.state === "queued") return x.received ? `Waiting · ${this.percent(x)}%` : "Waiting to start";
-      const bits = [`${this.percent(x)}%`, x.size ? `${this.size(x.received)} of ${this.size(x.size)}` : this.size(x.received), x.speed ? `${this.size(x.speed)}/s` : "", this.eta(x)];
+      if (x.state === "done") return x.watchedAt ? t("{size} · Watched", { size: this.size(x.size) }) : this.size(x.size);
+      if (x.state === "failed") return x.error || t("Didn't download");
+      if (x.state === "paused") return x.size ? t("Paused · {p}% of {size}", { p: this.percent(x), size: this.size(x.size) }) : t("Paused · {p}%", { p: this.percent(x) });
+      if (x.state === "queued") return x.received ? t("Waiting · {p}%", { p: this.percent(x) }) : t("Waiting to start");
+      const bits = [`${this.percent(x)}%`, x.size ? t("{got} of {size}", { got: this.size(x.received), size: this.size(x.size) }) : this.size(x.received), x.speed ? `${this.size(x.speed)}/s` : "", this.eta(x)];
       return x.error && /trying again/.test(x.error) ? x.error : bits.filter(Boolean).join(" · ");
     },
 
@@ -20707,8 +20750,8 @@
       const scroll = sheet.querySelector(".dxd-body")?.scrollTop || 0;
       const count = this.list.length;
       sheet.innerHTML = `
-        <div class="dxe-head"><b>Downloads<small>Films and episodes saved on this computer, to watch without internet</small></b><button class="dxe-btn" data-act="close">Close</button></div>
-        <div class="dxd-tabs"><button data-tab="list" class="${this.tab === "list" ? "is-on" : ""}">Downloads${count ? ` (${count})` : ""}</button><button data-tab="settings" class="${this.tab === "settings" ? "is-on" : ""}">Settings</button></div>
+        <div class="dxe-head"><b>${esc(t("Downloads"))}<small>${esc(t("Films and episodes saved on this computer, to watch without internet"))}</small></b><button class="dxe-btn" data-act="close">${esc(t("Close"))}</button></div>
+        <div class="dxd-tabs"><button data-tab="list" class="${this.tab === "list" ? "is-on" : ""}">${esc(t("Downloads"))}${count ? ` (${count})` : ""}</button><button data-tab="settings" class="${this.tab === "settings" ? "is-on" : ""}">${esc(t("Settings"))}</button></div>
         <div class="dxd-body">${this.tab === "settings" ? this.settingsHtml() : this.listHtml()}</div>`;
       sheet.querySelector(".dxd-body").scrollTop = scroll;
       this.paintTotals(sheet);
@@ -20718,13 +20761,13 @@
       const el = sheet.querySelector(".dxd-total");
       if (!el) return;
       const used = this.list.reduce((s, x) => s + (x.state === "done" ? x.size : x.received || 0), 0);
-      const free = this.prefs && this.prefs.free > 0 ? ` · ${this.size(this.prefs.free)} free` : "";
-      el.textContent = `${this.size(used) || "Nothing"} saved${free}`;
+      const saved = used > 0 ? t("{size} saved", { size: this.size(used) }) : t("Nothing saved");
+      el.textContent = this.prefs && this.prefs.free > 0 ? t("{saved} · {size} free", { saved, size: this.size(this.prefs.free) }) : saved;
     },
 
     listHtml() {
       if (!this.list.length) {
-        return `<div class="dxd-empty">${DL_ICONS.down}<b>No downloads yet</b><p>On a film, press Download. On a series, press ⬇ on an episode, or Download season. You choose the quality each time (or once, in Settings), or press ⬇ on any stream in the list to download exactly that one.</p></div>`;
+        return `<div class="dxd-empty">${DL_ICONS.down}<b>${esc(t("No downloads yet"))}</b><p>${esc(t("On a film, press Download. On a series, press ⬇ on an episode, or Download season. You choose the quality each time (or once, in Settings), or press ⬇ on any stream in the list to download exactly that one."))}</p></div>`;
       }
       const watched = this.list.filter((x) => x.watchedAt && x.state === "done").length;
       const groups = new Map();
@@ -20735,26 +20778,26 @@
       const row = (x) => {
         const busy = x.state === "downloading" || x.state === "queued";
         const btns = [
-          x.state === "done" ? `<button class="dxe-btn is-primary" data-a="play" data-id="${esc(x.id)}">${ICONS.playSmall}Play</button>` : "",
-          busy ? `<button class="dxe-btn" data-a="pause" data-id="${esc(x.id)}">Pause</button>` : "",
-          x.state === "paused" ? `<button class="dxe-btn" data-a="resume" data-id="${esc(x.id)}">Resume</button>` : "",
-          x.state === "failed" ? `<button class="dxe-btn" data-a="retry" data-id="${esc(x.id)}">Try again</button>` : "",
-          x.state === "done" && x.watchedAt ? `<button class="dxe-btn" data-a="unwatched" data-id="${esc(x.id)}" title="Keep it: not watched yet">Not watched</button>` : "",
-          x.state === "done" ? `<button class="dxe-btn dxd-icon" data-a="folder" data-id="${esc(x.id)}" title="Show the file">${DL_ICONS.folder}</button>` : "",
-          `<button class="dxe-btn dxd-del" data-a="remove" data-id="${esc(x.id)}">Delete</button>`,
+          x.state === "done" ? `<button class="dxe-btn is-primary" data-a="play" data-id="${esc(x.id)}">${ICONS.playSmall}${esc(t("Play"))}</button>` : "",
+          busy ? `<button class="dxe-btn" data-a="pause" data-id="${esc(x.id)}">${esc(t("Pause"))}</button>` : "",
+          x.state === "paused" ? `<button class="dxe-btn" data-a="resume" data-id="${esc(x.id)}">${esc(t("Resume"))}</button>` : "",
+          x.state === "failed" ? `<button class="dxe-btn" data-a="retry" data-id="${esc(x.id)}">${esc(t("Try again"))}</button>` : "",
+          x.state === "done" && x.watchedAt ? `<button class="dxe-btn" data-a="unwatched" data-id="${esc(x.id)}" title="${esc(t("Keep it: not watched yet"))}">${esc(t("Not watched"))}</button>` : "",
+          x.state === "done" ? `<button class="dxe-btn dxd-icon" data-a="folder" data-id="${esc(x.id)}" title="${esc(t("Show the file"))}">${DL_ICONS.folder}</button>` : "",
+          `<button class="dxe-btn dxd-del" data-a="remove" data-id="${esc(x.id)}">${esc(t("Delete"))}</button>`,
         ].join("");
         return `<div class="dxd-row is-${x.state}" data-row="${esc(x.id)}">
           <div class="dxd-thumb">${x.background ? `<img src="${esc(x.background)}" alt="" loading="lazy" onerror="this.remove()">` : ""}${x.state === "done" ? "" : `<span class="dxd-bar"><i style="width:${this.percent(x)}%"></i></span>`}</div>
-          <div class="dxd-info"><b>${esc(x.episode || x.name || "Untitled")}</b><small>${esc([x.quality, x.provider, x.torrent ? "Torrent" : ""].filter(Boolean).join(" · "))}</small><span class="dxd-st${x.state === "failed" ? " is-bad" : ""}">${esc(this.status(x))}</span></div>
+          <div class="dxd-info"><b>${esc(x.episode || x.name || t("Untitled"))}</b><small>${esc([x.quality, x.provider, x.torrent ? t("Torrent") : ""].filter(Boolean).join(" · "))}</small><span class="dxd-st${x.state === "failed" ? " is-bad" : ""}">${esc(this.status(x))}</span></div>
           <div class="dxd-btns">${btns}</div></div>`;
       };
       return `<div class="dxd-bar-top"><span class="dxd-total"></span><span class="dxe-spacer"></span>
-          ${watched ? `<button class="dxe-btn" data-a="removeWatched">Delete watched (${watched})</button>` : ""}
-          <button class="dxe-btn" data-a="openFolder">${DL_ICONS.folder}Open folder</button></div>
+          ${watched ? `<button class="dxe-btn" data-a="removeWatched">${esc(t("Delete watched ({n})", { n: watched }))}</button>` : ""}
+          <button class="dxe-btn" data-a="openFolder">${DL_ICONS.folder}${esc(t("Open folder"))}</button></div>
         ${[...groups.values()].map((items) => {
           const first = items[0];
-          const name = `${first.name || "Untitled"}${first.year && !String(first.name).includes(first.year) ? ` (${first.year})` : ""}`;
-          return `<section class="dxd-group"><header>${first.poster ? `<img src="${esc(first.poster)}" alt="" loading="lazy" onerror="this.remove()">` : ""}<b>${esc(name)}</b><small>${first.type === "series" ? `${items.length} episode${items.length === 1 ? "" : "s"}` : "Film"}</small></header>${items.map(row).join("")}</section>`;
+          const year = first.year && !String(first.name).includes(first.year) ? ` (${first.year})` : "";
+          return `<section class="dxd-group"><header>${first.poster ? `<img src="${esc(first.poster)}" alt="" loading="lazy" onerror="this.remove()">` : ""}<b>${esc(first.name || t("Untitled"))}${esc(year)}</b><small>${esc(first.type !== "series" ? t("Film") : items.length === 1 ? t("1 episode") : t("{n} episodes", { n: items.length }))}</small></header>${items.map(row).join("")}</section>`;
         }).join("")}`;
     },
 
@@ -20762,15 +20805,15 @@
       const p = this.prefs || { folder: "…", quality: "ask", autoDelete: "off", parallel: 2 };
       const select = (key, options) => `<select data-pref="${key}">${options.map(([v, l]) => `<option value="${esc(v)}"${String(p[key]) === String(v) ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
       return `<div class="dxd-settings">
-        <div class="dxd-set"><div><b>Download folder</b><small>Where new downloads are saved. Ones already saved stay where they are. ${p.free > 0 ? `${esc(this.size(p.free))} free there.` : ""}</small><code>${esc(p.folder)}</code></div>
-          <div class="dxd-set-btns"><button class="dxe-btn is-primary" data-a="pickFolder">Change…</button><button class="dxe-btn" data-a="openFolder">Open</button>${p.defaultFolder && p.folder !== p.defaultFolder ? '<button class="dxe-btn" data-a="resetFolder">Use the default</button>' : ""}</div></div>
-        <div class="dxd-set"><div><b>Quality</b><small>What the Download buttons save. "Ask each time" lets you choose for every download, including picking the exact stream yourself.</small></div>
-          ${select("quality", [["ask", "Ask each time"], ...DL_QUALITIES.map(([v, l]) => [v, l])])}</div>
-        <div class="dxd-set"><div><b>Delete watched downloads</b><small>A download counts as watched once you play it to the end in Hank. You can always delete any download yourself.</small></div>
-          ${select("autoDelete", [["off", "Never: I'll delete them"], ["finished", "As soon as I finish one"], ["day", "A day after I finish one"]])}</div>
-        <div class="dxd-set"><div><b>Downloads at once</b><small>More at once can be quicker on a fast connection.</small></div>
+        <div class="dxd-set"><div><b>${esc(t("Download folder"))}</b><small>${esc(t("Where new downloads are saved. Ones already saved stay where they are."))} ${p.free > 0 ? esc(t("{size} free there.", { size: this.size(p.free) })) : ""}</small><code>${esc(p.folder)}</code></div>
+          <div class="dxd-set-btns"><button class="dxe-btn is-primary" data-a="pickFolder">${esc(t("Change…"))}</button><button class="dxe-btn" data-a="openFolder">${esc(t("Open"))}</button>${p.defaultFolder && p.folder !== p.defaultFolder ? `<button class="dxe-btn" data-a="resetFolder">${esc(t("Use the default"))}</button>` : ""}</div></div>
+        <div class="dxd-set"><div><b>${esc(t("Quality"))}</b><small>${esc(t("What the Download buttons save. \"Ask each time\" lets you choose for every download, including picking the exact stream yourself."))}</small></div>
+          ${select("quality", [["ask", t("Ask each time")], ...DL_QUALITIES.map(([v, l]) => [v, t(l)])])}</div>
+        <div class="dxd-set"><div><b>${esc(t("Delete watched downloads"))}</b><small>${esc(t("A download counts as watched once you play it to the end in Hank. You can always delete any download yourself."))}</small></div>
+          ${select("autoDelete", [["off", t("Never: I'll delete them")], ["finished", t("As soon as I finish one")], ["day", t("A day after I finish one")]])}</div>
+        <div class="dxd-set"><div><b>${esc(t("Downloads at once"))}</b><small>${esc(t("More at once can be quicker on a fast connection."))}</small></div>
           ${select("parallel", [[1, "1"], [2, "2"], [3, "3"], [4, "4"]])}</div>
-        <p class="dxe-note">Downloads are ordinary video files with their subtitles beside them, so other players can open them too. Debrid and direct streams download fastest; torrents download through Hank's streaming server from the people sharing them.</p>
+        <p class="dxe-note">${esc(t("Downloads are ordinary video files with their subtitles beside them, so other players can open them too. Debrid and direct streams download fastest; torrents download through Hank's streaming server from the people sharing them."))}</p>
       </div>`;
     },
 
@@ -20979,13 +21022,13 @@
       // One stream from phone.streams' list, to download (a torrent: the app's engine fetches it)
       async downloadOption(index) {
         const item = phoneStreams && phoneStreams.items[index];
-        if (!item) return { error: "That stream isn't there any more. Open the list again." };
+        if (!item) return { error: t("That stream isn't there any more. Open the list again.") };
         const state = await core().getState("meta_details").catch(() => null);
         const sel = state && state.selected;
         const type = sel && sel.metaPath && sel.metaPath.type;
         const metaId = sel && sel.metaPath && sel.metaPath.id;
         const videoId = (sel && sel.streamPath && sel.streamPath.id) || metaId;
-        if (!type || !metaId) return { error: "Couldn't tell which title that's for. Try again." };
+        if (!type || !metaId) return { error: t("Couldn't tell which title that's for. Try again.") };
         let addon = null;
         for (const g of (state && Array.isArray(state.streams) ? state.streams : [])) if (g && g.content && Array.isArray(g.content.content) && g.content.content.includes(item.st)) addon = g.addon;
         const r = await downloads.spec(type, metaId, videoId, "best", { ...item, addon });
@@ -20993,7 +21036,7 @@
       },
       // downloads.spec's answer in the shape the phone's player hand-off has: { stream } or { error }
       downloadAnswer(r, type, metaId, videoId) {
-        if (!r.spec) return { error: r.error || "Couldn't find a stream to download." };
+        if (!r.spec) return { error: r.error || t("Couldn't find a stream to download.") };
         const s = r.spec;
         return {
           stream: {
@@ -21029,7 +21072,7 @@
           tiles: x.tiles.map(([label, sec]) => ({ label: String(label), sec })),
           streak: x.streak,
           days: x.bars.map((b) => ({ day: dayKey(b.day), sec: b.sec })),
-          top: x.top.map((t) => ({ id: t.id, name: t.n || "Untitled", type: t.type, poster: t.p && /^https:/.test(t.p) ? t.p : null, sec: t.ys })),
+          top: x.top.map((e) => ({ id: e.id, name: e.n || t("Untitled"), type: e.type, poster: e.p && /^https:/.test(e.p) ? e.p : null, sec: e.ys })),
           genres: x.genres.map(([name, sec]) => ({ name, sec })),
           hour: x.hourPeak ? Number(x.hourPeak[0]) : null,
           day: x.dayPeak ? x.dayPeak[0] : null,
@@ -21128,22 +21171,23 @@
         if (waits.length) await Promise.race([Promise.all(waits), new Promise((r) => setTimeout(r, 15000))]);
         const films = user && letterboxd.saved(user);
         const files = sites.length && debridCloud.fresh(sig);
-        return phoneHomeRows(files && files.list, films && films.list);
+        // (named in the viewer's language here: home-rows-test runs phoneHomeRows on its own)
+        return phoneHomeRows(files && files.list, films && films.list).map((r) => ({ ...r, name: t(r.name) }));
       },
       // One of homeRows' debrid files, by its id: { url, title } to play in the app's own player, or { error }
       async debridCloudPlay(id) {
         const { sites, sig } = debridCloud.wanted();
-        if (!sites.length) return { error: "Your debrid cloud is off. Turn it on in Settings → Home." };
+        if (!sites.length) return { error: t("Your debrid cloud is off. Turn it on in Settings → Home.") };
         const find = () => ((debridCloud.fresh(sig) || {}).list || []).find((x) => cloudId(x) === String(id));
         // (the list is only kept a while: fetch it again rather than say it's gone)
         if (!find()) await debridCloud.need(sites, sig);
         const x = find();
-        if (!x) return { error: "That file isn't in your debrid account any more." };
+        if (!x) return { error: t("That file isn't in your debrid account any more.") };
         try {
           return await debridCloud.stream(x);
         } catch (err) {
           log("debrid cloud play failed", err && err.message);
-          return { error: `${DEBRID_ACCOUNTS[x.site].name} didn't give a link to play. Try again in a moment.` };
+          return { error: t("{service} didn't give a link to play. Try again in a moment.", { service: DEBRID_ACCOUNTS[x.site].name }) };
         }
       },
       // null while it's still being worked out (ask again shortly)
@@ -21470,14 +21514,14 @@
 
         return matches.map(({ addon, pack, result, files, selectedFile }, index) => {
           const episode = selectedFile.season == null ? "" : selectedFile.season === 0
-            ? "Specials"
+            ? t("Specials")
             : `S${String(selectedFile.season).padStart(2, "0")}${selectedFile.episode == null ? "" : `E${String(selectedFile.episode).padStart(2, "0")}`}`;
           return {
             index: items.length + index,
             play: "",
             addon: (addon.manifest && addon.manifest.name) || "Library addon",
             filename: selectedFile.title,
-            label: [episode, "Library file"].filter(Boolean).join(" · "),
+            label: [episode, t("Library file")].filter(Boolean).join(" · "),
             torrent: false,
             provider: (addon.manifest && addon.manifest.name) || "Library addon",
             site: "",
@@ -21792,7 +21836,6 @@ vec4 hook() {
       "White": ["Blanco", "Blanc", "Weiß", "Branco", "Bianco"],
       "Yellow": ["Amarillo", "Jaune", "Gelb", "Amarelo", "Giallo"],
       "Lite mode": ["Modo ligero", "Mode allégé", "Lite-Modus", "Modo leve", "Modalità leggera"],
-      "For slower TV boxes: loads fewer Home rows at once, skips hover cards and sharper posters, and ignores presses that arrive too late. Auto turns on with 2 GB of memory or less.": ["Para TV boxes lentos: carga menos filas de Inicio a la vez, omite las tarjetas de vista previa y los pósteres más nítidos, e ignora las pulsaciones que llegan tarde. Automático se activa con 2 GB de memoria o menos.", "Pour les box TV plus lentes : charge moins de rangées d’Accueil à la fois, se passe des cartes d’aperçu et des affiches plus nettes, et ignore les appuis qui arrivent trop tard. Auto s’active avec 2 Go de mémoire ou moins.", "Für langsamere TV-Boxen: lädt weniger Startseiten-Reihen auf einmal, verzichtet auf Vorschaukarten und schärfere Poster und ignoriert Tastendrücke, die zu spät ankommen. Auto schaltet sich bei 2 GB Arbeitsspeicher oder weniger ein.", "Para TV boxes mais lentos: carrega menos fileiras do Início de uma vez, dispensa os cartões de prévia e os pôsteres mais nítidos e ignora toques que chegam tarde demais. Automático liga com 2 GB de memória ou menos.", "Per i TV box più lenti: carica meno righe della Home alla volta, salta le schede di anteprima e le locandine più nitide e ignora le pressioni che arrivano troppo tardi. Automatico si attiva con 2 GB di memoria o meno."],
       "Auto": ["Automático", "Auto", "Auto", "Automático", "Automatico"],
       "On": ["Activado", "Activé", "An", "Ativado", "Attivato"],
       "Off": ["Desactivado", "Désactivé", "Aus", "Desativado", "Disattivato"],
@@ -22371,6 +22414,547 @@ vec4 hook() {
       "This list": ["Esta lista", "Cette liste", "Diese Liste", "Esta lista", "Questo elenco"],
       "Space": ["Espacio", "Espace", "Leertaste", "Espaço", "Spazio"],
       "↓ on a preview": ["↓ en una vista previa", "↓ sur un aperçu", "↓ auf einer Vorschau", "↓ numa prévia", "↓ su un’anteprima"],
+      "Previous": ["Anterior", "Précédent", "Vorherige", "Anterior", "Precedente"],
+      "Next": ["Después", "Ensuite", "Danach", "Depois", "Dopo"],
+      "{start}–now": ["{start}–hoy", "{start}–aujourd’hui", "{start}–heute", "{start}–hoje", "{start}–oggi"],
+      "Open on {name}: set its status, episodes and score": ["Abrir en {name}: indica su estado, episodios y puntuación", "Ouvrir sur {name} : indiquez son statut, les épisodes et la note", "Auf {name} öffnen: Status, Folgen und Bewertung eintragen", "Abrir no {name}: defina o status, os episódios e a nota", "Apri su {name}: imposta stato, episodi e voto"],
+      "Reviews": ["Reseñas", "Critiques", "Kritiken", "Críticas", "Recensioni"],
+      "Rotten Tomatoes: critics": ["Rotten Tomatoes: crítica", "Rotten Tomatoes : presse", "Rotten Tomatoes: Kritiker", "Rotten Tomatoes: crítica", "Rotten Tomatoes: critica"],
+      "Metacritic: critics": ["Metacritic: crítica", "Metacritic : presse", "Metacritic: Kritiker", "Metacritic: crítica", "Metacritic: critica"],
+      "Letterboxd: members, out of 5": ["Letterboxd: miembros, sobre 5", "Letterboxd : membres, sur 5", "Letterboxd: Mitglieder, von 5", "Letterboxd: membros, de 0 a 5", "Letterboxd: membri, su 5"],
+      "Gathering reviews…": ["Buscando reseñas…", "Recherche des critiques…", "Kritiken werden gesammelt…", "Buscando críticas…", "Raccolta delle recensioni…"],
+      "Scores": ["Puntuaciones", "Notes", "Wertungen", "Notas", "Voti"],
+      "1 rating": ["1 valoración", "1 note", "1 Bewertung", "1 avaliação", "1 voto"],
+      "{n} ratings": ["{n} valoraciones", "{n} notes", "{n} Bewertungen", "{n} avaliações", "{n} voti"],
+      "Critics": ["Crítica", "Presse", "Kritiker", "Crítica", "Critica"],
+      "Critic": ["Crítico", "Critique", "Kritiker", "Crítico", "Critico"],
+      "Audience": ["Público", "Public", "Publikum", "Público", "Pubblico"],
+      "Users": ["Usuarios", "Utilisateurs", "Nutzer", "Usuários", "Utenti"],
+      "Members": ["Miembros", "Membres", "Mitglieder", "Membros", "Membri"],
+      "What critics said": ["Lo que dijo la crítica", "Ce qu’en dit la presse", "Was Kritiker sagen", "O que a crítica disse", "Cosa dice la critica"],
+      "Read more on Wikipedia": ["Leer más en Wikipedia", "Lire la suite sur Wikipédia", "Mehr auf Wikipedia", "Leia mais na Wikipédia", "Leggi di più su Wikipedia"],
+      "Audience reviews": ["Reseñas del público", "Critiques du public", "Zuschauerkritiken", "Críticas do público", "Recensioni del pubblico"],
+      "Read more": ["Leer más", "Lire la suite", "Mehr lesen", "Leia mais", "Leggi di più"],
+      "All {n} reviews on TMDB": ["Las {n} reseñas en TMDB", "Les {n} critiques sur TMDB", "Alle {n} Kritiken auf TMDB", "Todas as {n} críticas no TMDB", "Tutte le {n} recensioni su TMDB"],
+      "TMDB didn't accept your key": ["TMDB no aceptó tu clave", "TMDB n’a pas accepté votre clé", "TMDB hat deinen Schlüssel nicht akzeptiert", "O TMDB não aceitou sua chave", "TMDB non ha accettato la tua chiave"],
+      "MDBList didn't accept your key": ["MDBList no aceptó tu clave", "MDBList n’a pas accepté votre clé", "MDBList hat deinen Schlüssel nicht akzeptiert", "O MDBList não aceitou sua chave", "MDBList non ha accettato la tua chiave"],
+      "MDBList's daily limit is used up": ["Se agotó el límite diario de MDBList", "La limite quotidienne de MDBList est atteinte", "Das Tageslimit von MDBList ist aufgebraucht", "O limite diário do MDBList acabou", "Il limite giornaliero di MDBList è esaurito"],
+      "{error}. Check the key in Settings → {section} → Plugins → Hank.": ["{error}. Revisa la clave en Ajustes → {section} → Plugins → Hank.", "{error}. Vérifiez la clé dans Paramètres → {section} → Plugins → Hank.", "{error}. Prüfe den Schlüssel unter Einstellungen → {section} → Plugins → Hank.", "{error}. Confira a chave em Configurações → {section} → Plugins → Hank.", "{error}. Controlla la chiave in Impostazioni → {section} → Plugins → Hank."],
+      "No one has reviewed this on TMDB yet.": ["Nadie ha reseñado esto en TMDB todavía.", "Personne n’a encore critiqué ce titre sur TMDB.", "Auf TMDB hat das noch niemand bewertet.", "Ninguém fez uma crítica disto no TMDB ainda.", "Nessuno l’ha ancora recensito su TMDB."],
+      "{error}, so these scores come from Wikidata.": ["{error}, así que estas puntuaciones vienen de Wikidata.", "{error}, ces notes viennent donc de Wikidata.", "{error}, daher kommen diese Wertungen von Wikidata.", "{error}, então estas notas vêm do Wikidata.", "{error}, quindi questi voti vengono da Wikidata."],
+      "No reviews found for this title yet.": ["Aún no hay reseñas de este título.", "Aucune critique trouvée pour ce titre pour l’instant.", "Für diesen Titel gibt es noch keine Kritiken.", "Ainda não há críticas para este título.", "Ancora nessuna recensione per questo titolo."],
+      "Want more? Add a free TMDB key for audience reviews and a free MDBList key for audience and Letterboxd scores in Settings → {section} → Plugins → Hank.": ["¿Quieres más? Añade una clave gratuita de TMDB para las reseñas del público y una clave gratuita de MDBList para las puntuaciones del público y de Letterboxd en Ajustes → {section} → Plugins → Hank.", "Envie de plus ? Ajoutez une clé TMDB gratuite pour les critiques du public et une clé MDBList gratuite pour les notes du public et de Letterboxd dans Paramètres → {section} → Plugins → Hank.", "Mehr gewünscht? Trage unter Einstellungen → {section} → Plugins → Hank einen kostenlosen TMDB-Schlüssel für Zuschauerkritiken und einen kostenlosen MDBList-Schlüssel für Publikums- und Letterboxd-Wertungen ein.", "Quer mais? Adicione uma chave grátis do TMDB para as críticas do público e uma chave grátis do MDBList para as notas do público e do Letterboxd em Configurações → {section} → Plugins → Hank.", "Ne vuoi di più? Aggiungi una chiave TMDB gratuita per le recensioni del pubblico e una chiave MDBList gratuita per i voti del pubblico e di Letterboxd in Impostazioni → {section} → Plugins → Hank."],
+      "Want more? Add a free TMDB key for audience reviews in Settings → {section} → Plugins → Hank.": ["¿Quieres más? Añade una clave gratuita de TMDB para las reseñas del público en Ajustes → {section} → Plugins → Hank.", "Envie de plus ? Ajoutez une clé TMDB gratuite pour les critiques du public dans Paramètres → {section} → Plugins → Hank.", "Mehr gewünscht? Trage unter Einstellungen → {section} → Plugins → Hank einen kostenlosen TMDB-Schlüssel für Zuschauerkritiken ein.", "Quer mais? Adicione uma chave grátis do TMDB para as críticas do público em Configurações → {section} → Plugins → Hank.", "Ne vuoi di più? Aggiungi una chiave TMDB gratuita per le recensioni del pubblico in Impostazioni → {section} → Plugins → Hank."],
+      "Want more? Add a free MDBList key for audience and Letterboxd scores in Settings → {section} → Plugins → Hank.": ["¿Quieres más? Añade una clave gratuita de MDBList para las puntuaciones del público y de Letterboxd en Ajustes → {section} → Plugins → Hank.", "Envie de plus ? Ajoutez une clé MDBList gratuite pour les notes du public et de Letterboxd dans Paramètres → {section} → Plugins → Hank.", "Mehr gewünscht? Trage unter Einstellungen → {section} → Plugins → Hank einen kostenlosen MDBList-Schlüssel für Publikums- und Letterboxd-Wertungen ein.", "Quer mais? Adicione uma chave grátis do MDBList para as notas do público e do Letterboxd em Configurações → {section} → Plugins → Hank.", "Ne vuoi di più? Aggiungi una chiave MDBList gratuita per i voti del pubblico e di Letterboxd in Impostazioni → {section} → Plugins → Hank."],
+      "Scores from MDBList": ["Puntuaciones de MDBList", "Notes de MDBList", "Wertungen von MDBList", "Notas do MDBList", "Voti da MDBList"],
+      "Scores from Wikidata": ["Puntuaciones de Wikidata", "Notes de Wikidata", "Wertungen von Wikidata", "Notas do Wikidata", "Voti da Wikidata"],
+      "Summary from Wikipedia (CC BY-SA)": ["Resumen de Wikipedia (CC BY-SA)", "Résumé tiré de Wikipédia (CC BY-SA)", "Zusammenfassung aus Wikipedia (CC BY-SA)", "Resumo da Wikipédia (CC BY-SA)", "Riassunto da Wikipedia (CC BY-SA)"],
+      "This product uses the TMDB API but is not endorsed or certified by TMDB": ["Este producto usa la API de TMDB, pero TMDB no lo respalda ni lo certifica", "Ce produit utilise l’API TMDB mais n’est ni approuvé ni certifié par TMDB", "Dieses Produkt nutzt die TMDB-API, ist aber nicht von TMDB unterstützt oder zertifiziert", "Este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB", "Questo prodotto usa l’API di TMDB ma non è approvato né certificato da TMDB"],
+      "Played on this device before": ["Ya se reprodujo en este dispositivo", "Déjà lu sur cet appareil", "Lief schon auf diesem Gerät", "Já foi reproduzido neste dispositivo", "Già riprodotto su questo dispositivo"],
+      "Didn't play on this device before": ["No se pudo reproducir antes en este dispositivo", "N’a pas pu être lu sur cet appareil", "Lief auf diesem Gerät schon einmal nicht", "Não foi reproduzido neste dispositivo antes", "Non è stato riprodotto su questo dispositivo"],
+      "Unknown": ["Desconocida", "Inconnue", "Unbekannt", "Desconhecida", "Sconosciuta"],
+      "Other": ["Otra", "Autre", "Andere", "Outra", "Altra"],
+      "No streams match these filters.": ["Ninguna fuente coincide con estos filtros.", "Aucun flux ne correspond à ces filtres.", "Keine Streams passen zu diesen Filtern.", "Nenhuma fonte corresponde a esses filtros.", "Nessuno stream corrisponde a questi filtri."],
+      "Clear filters": ["Quitar filtros", "Effacer les filtres", "Filter löschen", "Limpar filtros", "Cancella filtri"],
+      "Quality": ["Calidad", "Qualité", "Qualität", "Qualidade", "Qualità"],
+      "Language": ["Idioma", "Langue", "Sprache", "Idioma", "Lingua"],
+      "Provider": ["Proveedor", "Fournisseur", "Anbieter", "Provedor", "Provider"],
+      "Instant": ["Al instante", "Instantané", "Sofort", "Instantâneo", "Immediato"],
+      "{shown} of {total}": ["{shown} de {total}", "{shown} sur {total}", "{shown} von {total}", "{shown} de {total}", "{shown} di {total}"],
+      "1 stream": ["1 fuente", "1 flux", "1 Stream", "1 fonte", "1 stream"],
+      "{n} streams": ["{n} fuentes", "{n} flux", "{n} Streams", "{n} fontes", "{n} stream"],
+      "Addon order": ["Orden de complementos", "Ordre des extensions", "Add-on-Reihenfolge", "Ordem dos complementos", "Ordine degli addon"],
+      "Best quality": ["La mejor calidad", "Meilleure qualité", "Beste Qualität", "Melhor qualidade", "Qualità migliore"],
+      "Most seeds": ["Más seeds", "Plus de seeds", "Meiste Seeds", "Mais seeds", "Più seed"],
+      "Largest first": ["Más grandes primero", "Les plus gros d’abord", "Größte zuerst", "Maiores primeiro", "Prima i più grandi"],
+      "Smallest first": ["Más pequeños primero", "Les plus petits d’abord", "Kleinste zuerst", "Menores primeiro", "Prima i più piccoli"],
+      "You": ["Tú", "Vous", "Du", "Você", "Tu"],
+      "No messages yet": ["Aún no hay mensajes", "Pas encore de messages", "Noch keine Nachrichten", "Nenhuma mensagem ainda", "Ancora nessun messaggio"],
+      "Guided setup": ["Configuración guiada", "Configuration guidée", "Geführte Einrichtung", "Configuração guiada", "Configurazione guidata"],
+      "The first-run steps again: who's watching, Home rows, debrid and the look.": ["Los pasos del primer inicio otra vez: quién está viendo, filas de Inicio, debrid y el aspecto.", "Les étapes du premier lancement, à nouveau : qui regarde, rangées de l’Accueil, debrid et apparence.", "Die Schritte vom ersten Start noch einmal: Wer schaut, Zeilen der Startseite, Debrid und das Aussehen.", "Os passos do primeiro uso de novo: quem está assistindo, fileiras do Início, debrid e a aparência.", "Di nuovo i passaggi del primo avvio: chi guarda, righe della Home, debrid e aspetto."],
+      "Start": ["Empezar", "Commencer", "Starten", "Começar", "Inizia"],
+      "Multi audio": ["Multiaudio", "Multi-audio", "Mehrere Tonspuren", "Multiáudio", "Multiaudio"],
+      "Dual audio": ["Audio dual", "Double audio", "Zweikanalton", "Áudio duplo", "Doppio audio"],
+      "Not listed (usually English)": ["Sin indicar (suele ser inglés)", "Non précisée (souvent anglais)", "Nicht angegeben (meist Englisch)", "Não informado (geralmente inglês)", "Non indicata (di solito inglese)"],
+      "English": ["Inglés", "Anglais", "Englisch", "Inglês", "Inglese"],
+      "Italian": ["Italiano", "Italien", "Italienisch", "Italiano", "Italiano"],
+      "Spanish": ["Español", "Espagnol", "Spanisch", "Espanhol", "Spagnolo"],
+      "Spanish (Latino)": ["Español (Latinoamérica)", "Espagnol (Amérique latine)", "Spanisch (Lateinamerika)", "Espanhol (América Latina)", "Spagnolo (America Latina)"],
+      "French": ["Francés", "Français", "Französisch", "Francês", "Francese"],
+      "German": ["Alemán", "Allemand", "Deutsch", "Alemão", "Tedesco"],
+      "Russian": ["Ruso", "Russe", "Russisch", "Russo", "Russo"],
+      "Ukrainian": ["Ucraniano", "Ukrainien", "Ukrainisch", "Ucraniano", "Ucraino"],
+      "Portuguese": ["Portugués", "Portugais", "Portugiesisch", "Português", "Portoghese"],
+      "Portuguese (Brazil)": ["Portugués (Brasil)", "Portugais (Brésil)", "Portugiesisch (Brasilien)", "Português (Brasil)", "Portoghese (Brasile)"],
+      "Japanese": ["Japonés", "Japonais", "Japanisch", "Japonês", "Giapponese"],
+      "Korean": ["Coreano", "Coréen", "Koreanisch", "Coreano", "Coreano"],
+      "Chinese": ["Chino", "Chinois", "Chinesisch", "Chinês", "Cinese"],
+      "Hindi": ["Hindi", "Hindi", "Hindi", "Hindi", "Hindi"],
+      "Polish": ["Polaco", "Polonais", "Polnisch", "Polonês", "Polacco"],
+      "Dutch": ["Neerlandés", "Néerlandais", "Niederländisch", "Holandês", "Olandese"],
+      "Turkish": ["Turco", "Turc", "Türkisch", "Turco", "Turco"],
+      "Swedish": ["Sueco", "Suédois", "Schwedisch", "Sueco", "Svedese"],
+      "Norwegian": ["Noruego", "Norvégien", "Norwegisch", "Norueguês", "Norvegese"],
+      "Danish": ["Danés", "Danois", "Dänisch", "Dinamarquês", "Danese"],
+      "Finnish": ["Finés", "Finnois", "Finnisch", "Finlandês", "Finlandese"],
+      "Czech": ["Checo", "Tchèque", "Tschechisch", "Tcheco", "Ceco"],
+      "Slovak": ["Eslovaco", "Slovaque", "Slowakisch", "Eslovaco", "Slovacco"],
+      "Hungarian": ["Húngaro", "Hongrois", "Ungarisch", "Húngaro", "Ungherese"],
+      "Greek": ["Griego", "Grec", "Griechisch", "Grego", "Greco"],
+      "Romanian": ["Rumano", "Roumain", "Rumänisch", "Romeno", "Rumeno"],
+      "Bulgarian": ["Búlgaro", "Bulgare", "Bulgarisch", "Búlgaro", "Bulgaro"],
+      "Serbian": ["Serbio", "Serbe", "Serbisch", "Sérvio", "Serbo"],
+      "Croatian": ["Croata", "Croate", "Kroatisch", "Croata", "Croato"],
+      "Slovenian": ["Esloveno", "Slovène", "Slowenisch", "Esloveno", "Sloveno"],
+      "Hebrew": ["Hebreo", "Hébreu", "Hebräisch", "Hebraico", "Ebraico"],
+      "Arabic": ["Árabe", "Arabe", "Arabisch", "Árabe", "Arabo"],
+      "Thai": ["Tailandés", "Thaï", "Thailändisch", "Tailandês", "Thailandese"],
+      "Vietnamese": ["Vietnamita", "Vietnamien", "Vietnamesisch", "Vietnamita", "Vietnamita"],
+      "Indonesian": ["Indonesio", "Indonésien", "Indonesisch", "Indonésio", "Indonesiano"],
+      "Malay": ["Malayo", "Malais", "Malaiisch", "Malaio", "Malese"],
+      "Filipino": ["Filipino", "Filipino", "Filipino", "Filipino", "Filippino"],
+      "Persian": ["Persa", "Persan", "Persisch", "Persa", "Persiano"],
+      "Lithuanian": ["Lituano", "Lituanien", "Litauisch", "Lituano", "Lituano"],
+      "Latvian": ["Letón", "Letton", "Lettisch", "Letão", "Lettone"],
+      "Estonian": ["Estonio", "Estonien", "Estnisch", "Estoniano", "Estone"],
+      "The first-run steps again: who's watching, Home rows, debrid and the look": ["Los pasos del primer inicio otra vez: quién ve, filas de Inicio, debrid y el aspecto", "Les étapes du premier lancement à nouveau : qui regarde, rangées de l’accueil, debrid et apparence", "Die Schritte vom ersten Start noch einmal: wer schaut, Startseiten-Reihen, Debrid und Aussehen", "Os passos do primeiro uso de novo: quem está assistindo, fileiras do Início, debrid e a aparência", "Di nuovo i passaggi del primo avvio: chi guarda, righe della Home, debrid e aspetto"],
+      "Needs the app or debrid": ["Necesita la app o debrid", "Nécessite l’app ou debrid", "Braucht die App oder Debrid", "Precisa do app ou de debrid", "Serve l’app o un debrid"],
+      "Sort by": ["Ordenar por", "Trier par", "Sortieren nach", "Ordenar por", "Ordina per"],
+      "Folders": ["Carpetas", "Dossiers", "Ordner", "Pastas", "Cartelle"],
+      "This release isn't ready on your debrid service yet.": ["Esta versión aún no está lista en tu servicio debrid.", "Cette version n’est pas encore prête sur votre service debrid.", "Dieses Release ist bei deinem Debrid-Dienst noch nicht bereit.", "Esta versão ainda não está pronta no seu serviço debrid.", "Questa release non è ancora pronta sul tuo servizio debrid."],
+      "It's downloading it now, which can take a few minutes (longer for big or rarely shared releases). Pick a release marked {rd} or ⚡ (already cached) to watch straight away, or come back to this one later.": ["La está descargando ahora, lo que puede tardar unos minutos (más con versiones grandes o poco compartidas). Elige una versión marcada con {rd} o ⚡ (ya en caché) para verla al momento, o vuelve a esta más tarde.", "Il la télécharge en ce moment, ce qui peut prendre quelques minutes (plus pour les grosses versions ou celles peu partagées). Choisissez une version marquée {rd} ou ⚡ (déjà en cache) pour regarder tout de suite, ou revenez à celle-ci plus tard.", "Er lädt es gerade herunter, das kann ein paar Minuten dauern (länger bei großen oder selten geteilten Releases). Wähle ein Release mit {rd} oder ⚡ (schon im Cache), um sofort zu schauen, oder komm später auf dieses zurück.", "Ele está baixando agora, o que pode levar alguns minutos (mais para versões grandes ou pouco compartilhadas). Escolha uma versão marcada com {rd} ou ⚡ (já em cache) para assistir na hora, ou volte a esta mais tarde.", "La sta scaricando ora, e può volerci qualche minuto (di più per release grandi o poco condivise). Scegli una release segnata con {rd} o ⚡ (già in cache) per guardare subito, o torna su questa più tardi."],
+      "Your debrid account has hit its download limit for now.": ["Tu cuenta debrid ha llegado a su límite de descargas por ahora.", "Votre compte debrid a atteint sa limite de téléchargements pour le moment.", "Dein Debrid-Konto hat sein Download-Limit vorerst erreicht.", "Sua conta debrid atingiu o limite de downloads por enquanto.", "Il tuo account debrid ha raggiunto per ora il limite di download."],
+      "Pick a release marked {rd} or ⚡ (already cached) to watch straight away, or try again later.": ["Elige una versión marcada con {rd} o ⚡ (ya en caché) para verla al momento, o inténtalo más tarde.", "Choisissez une version marquée {rd} ou ⚡ (déjà en cache) pour regarder tout de suite, ou réessayez plus tard.", "Wähle ein Release mit {rd} oder ⚡ (schon im Cache), um sofort zu schauen, oder versuch es später noch einmal.", "Escolha uma versão marcada com {rd} ou ⚡ (já em cache) para assistir na hora, ou tente de novo mais tarde.", "Scegli una release segnata con {rd} o ⚡ (già in cache) per guardare subito, o riprova più tardi."],
+      "Your debrid service refused access.": ["Tu servicio debrid ha denegado el acceso.", "Votre service debrid a refusé l’accès.", "Dein Debrid-Dienst hat den Zugriff verweigert.", "Seu serviço debrid recusou o acesso.", "Il tuo servizio debrid ha negato l’accesso."],
+      "Check that your subscription is active and that the key in your stream addon's settings is still valid.": ["Comprueba que tu suscripción está activa y que la clave en los ajustes de tu complemento de streams sigue siendo válida.", "Vérifiez que votre abonnement est actif et que la clé dans les paramètres de votre extension de flux est toujours valide.", "Prüfe, ob dein Abo aktiv ist und der Schlüssel in den Einstellungen deines Stream-Add-ons noch gilt.", "Verifique se sua assinatura está ativa e se a chave nas configurações do seu complemento de streams ainda é válida.", "Controlla che il tuo abbonamento sia attivo e che la chiave nelle impostazioni del tuo addon di stream sia ancora valida."],
+      "Your debrid service couldn't get this release.": ["Tu servicio debrid no ha podido conseguir esta versión.", "Votre service debrid n’a pas pu obtenir cette version.", "Dein Debrid-Dienst konnte dieses Release nicht holen.", "Seu serviço debrid não conseguiu obter esta versão.", "Il tuo servizio debrid non è riuscito a ottenere questa release."],
+      "It may be unavailable, too big or in an unsupported format. Pick a release marked {rd} or ⚡ (already cached) to watch straight away.": ["Puede que no esté disponible, sea demasiado grande o tenga un formato no compatible. Elige una versión marcada con {rd} o ⚡ (ya en caché) para verla al momento.", "Elle est peut-être indisponible, trop lourde ou dans un format non pris en charge. Choisissez une version marquée {rd} ou ⚡ (déjà en cache) pour regarder tout de suite.", "Es ist vielleicht nicht verfügbar, zu groß oder in einem nicht unterstützten Format. Wähle ein Release mit {rd} oder ⚡ (schon im Cache), um sofort zu schauen.", "Ela pode estar indisponível, ser grande demais ou ter um formato não suportado. Escolha uma versão marcada com {rd} ou ⚡ (já em cache) para assistir na hora.", "Potrebbe non essere disponibile, essere troppo grande o in un formato non supportato. Scegli una release segnata con {rd} o ⚡ (già in cache) per guardare subito."],
+      "Pick another stream": ["Elegir otro stream", "Choisir un autre flux", "Anderen Stream wählen", "Escolher outro stream", "Scegli un altro stream"],
+      "Converting it so this PC can play it…": ["Convirtiéndolo para que este PC pueda reproducirlo…", "Conversion pour que ce PC puisse le lire…", "Wird umgewandelt, damit dieser PC es abspielen kann…", "Convertendo para que este PC consiga reproduzir…", "Conversione in corso perché questo PC possa riprodurlo…"],
+      "Checking what went wrong…": ["Comprobando qué ha fallado…", "Recherche de ce qui n’a pas marché…", "Es wird geprüft, was schiefging…", "Verificando o que deu errado…", "Verifica di cosa è andato storto…"],
+      "Couldn't change it from here: set {path} to {off}, then play the video again.": ["No se pudo cambiar desde aquí: pon {path} en {off} y vuelve a reproducir el vídeo.", "Impossible de le changer d’ici : réglez {path} sur {off}, puis relancez la vidéo.", "Ließ sich von hier nicht ändern: Stell {path} auf {off} und spiel das Video erneut ab.", "Não deu para mudar daqui: defina {path} como {off} e reproduza o vídeo de novo.", "Non è stato possibile cambiarlo da qui: imposta {path} su {off}, poi riproduci di nuovo il video."],
+      "Settings → Streaming → Transcode profile": ["Ajustes → Streaming → Perfil de transcodificación", "Paramètres → Streaming → Profil de transcodage", "Einstellungen → Streaming → Transcodierungsprofil", "Configurações → Streaming → Perfil de transcodificação", "Impostazioni → Streaming → Profilo di transcodifica"],
+      "Disabled": ["Desactivado", "Désactivé", "Deaktiviert", "Desativado", "Disattivato"],
+      "Switched to converting without hardware acceleration. Reopening the video…": ["Ahora se convierte sin aceleración por hardware. Volviendo a abrir el vídeo…", "Conversion désormais sans accélération matérielle. Réouverture de la vidéo…", "Umgestellt auf Umwandlung ohne Hardwarebeschleunigung. Das Video wird neu geöffnet…", "Agora a conversão é sem aceleração por hardware. Reabrindo o vídeo…", "Ora la conversione avviene senza accelerazione hardware. Riapertura del video…"],
+      "Copied": ["Copiado", "Copié", "Kopiert", "Copiado", "Copiato"],
+      "Copy details": ["Copiar detalles", "Copier les détails", "Details kopieren", "Copiar detalhes", "Copia dettagli"],
+      "Stremio's streaming server isn't running.": ["El servidor de streaming de Stremio no está funcionando.", "Le serveur de streaming de Stremio ne tourne pas.", "Der Streaming-Server von Stremio läuft nicht.", "O servidor de streaming do Stremio não está rodando.", "Il server di streaming di Stremio non è in esecuzione."],
+      "Torrents, and files the built-in player can't open by itself (MKV, HEVC/x265, Dolby Vision), need it. Restart {app} and accept its streaming server setup: on Windows, choosing {service} is easiest. Settings → Streaming shows whether it's online.": ["Lo necesitan los torrents y los archivos que el reproductor integrado no puede abrir solo (MKV, HEVC/x265, Dolby Vision). Reinicia {app} y acepta la configuración de su servidor de streaming: en Windows, lo más fácil es elegir {service}. Ajustes → Streaming muestra si está en línea.", "Les torrents, et les fichiers que le lecteur intégré ne sait pas ouvrir seul (MKV, HEVC/x265, Dolby Vision), en ont besoin. Redémarrez {app} et acceptez la configuration de son serveur de streaming : sous Windows, le plus simple est de choisir {service}. Paramètres → Streaming indique s’il est en ligne.", "Torrents und Dateien, die der eingebaute Player nicht selbst öffnen kann (MKV, HEVC/x265, Dolby Vision), brauchen ihn. Starte {app} neu und nimm die Einrichtung des Streaming-Servers an: Unter Windows ist {service} am einfachsten. Einstellungen → Streaming zeigt, ob er online ist.", "Os torrents, e os arquivos que o player integrado não abre sozinho (MKV, HEVC/x265, Dolby Vision), precisam dele. Reinicie o {app} e aceite a configuração do servidor de streaming: no Windows, escolher {service} é o mais fácil. Configurações → Streaming mostra se ele está online.", "Serve ai torrent e ai file che il player integrato non apre da solo (MKV, HEVC/x265, Dolby Vision). Riavvia {app} e accetta la configurazione del suo server di streaming: su Windows, la cosa più semplice è scegliere {service}. Impostazioni → Streaming mostra se è online."],
+      "Stremio's streaming server couldn't convert this video.": ["El servidor de streaming de Stremio no ha podido convertir este vídeo.", "Le serveur de streaming de Stremio n’a pas pu convertir cette vidéo.", "Der Streaming-Server von Stremio konnte dieses Video nicht umwandeln.", "O servidor de streaming do Stremio não conseguiu converter este vídeo.", "Il server di streaming di Stremio non è riuscito a convertire questo video."],
+      "It's set to convert with hardware acceleration ({profile}), which often doesn't work on a PC's graphics card or driver. Converting without it is slower but works everywhere. (Settings → Streaming → Transcode profile.)": ["Está configurado para convertir con aceleración por hardware ({profile}), que a menudo no funciona con la tarjeta gráfica o el controlador de un PC. Convertir sin ella es más lento, pero funciona en todas partes. (Ajustes → Streaming → Perfil de transcodificación.)", "Il est réglé pour convertir avec l’accélération matérielle ({profile}), qui souvent ne fonctionne pas avec la carte graphique ou le pilote d’un PC. Convertir sans est plus lent mais marche partout. (Paramètres → Streaming → Profil de transcodage.)", "Er wandelt mit Hardwarebeschleunigung um ({profile}), was mit der Grafikkarte oder dem Treiber eines PCs oft nicht klappt. Ohne ist es langsamer, funktioniert aber überall. (Einstellungen → Streaming → Transcodierungsprofil.)", "Ele está configurado para converter com aceleração por hardware ({profile}), que muitas vezes não funciona com a placa de vídeo ou o driver de um PC. Converter sem ela é mais lento, mas funciona em qualquer lugar. (Configurações → Streaming → Perfil de transcodificação.)", "È impostato per convertire con l’accelerazione hardware ({profile}), che spesso non funziona con la scheda video o il driver di un PC. Senza è più lento, ma funziona ovunque. (Impostazioni → Streaming → Profilo di transcodifica.)"],
+      "Windows can't start the streaming server's video tool (ffprobe): a file it needs is missing.": ["Windows no puede iniciar la herramienta de vídeo del servidor de streaming (ffprobe): falta un archivo que necesita.", "Windows ne peut pas lancer l’outil vidéo du serveur de streaming (ffprobe) : un fichier dont il a besoin manque.", "Windows kann das Videowerkzeug des Streaming-Servers (ffprobe) nicht starten: Eine benötigte Datei fehlt.", "O Windows não consegue iniciar a ferramenta de vídeo do servidor de streaming (ffprobe): falta um arquivo de que ela precisa.", "Windows non riesce ad avviare lo strumento video del server di streaming (ffprobe): manca un file che gli serve."],
+      "Restart {app}: when it starts, it checks the streaming server's ffmpeg and ffprobe and replaces copies that can't run, including the ones Stremio Service's Windows download comes with. If you've installed ffmpeg yourself (it's used first when it's on your PATH), remove or update it. Meanwhile, open this one in mpv or VLC.": ["Reinicia {app}: al arrancar, revisa el ffmpeg y el ffprobe del servidor de streaming y sustituye las copias que no funcionan, incluidas las que trae la descarga de Stremio Service para Windows. Si instalaste ffmpeg tú mismo (se usa primero si está en tu PATH), quítalo o actualízalo. Mientras tanto, abre este en mpv o VLC.", "Redémarrez {app} : au démarrage, il vérifie le ffmpeg et le ffprobe du serveur de streaming et remplace les copies qui ne fonctionnent pas, y compris celles fournies avec le téléchargement Windows de Stremio Service. Si vous avez installé ffmpeg vous-même (il passe en premier s’il est dans votre PATH), supprimez-le ou mettez-le à jour. En attendant, ouvrez celui-ci dans mpv ou VLC.", "Starte {app} neu: Beim Start prüft es ffmpeg und ffprobe des Streaming-Servers und ersetzt Kopien, die nicht laufen, auch die aus dem Windows-Download von Stremio Service. Wenn du ffmpeg selbst installiert hast (es wird zuerst genutzt, wenn es in deinem PATH liegt), entferne oder aktualisiere es. Öffne das hier solange in mpv oder VLC.", "Reinicie o {app}: ao iniciar, ele verifica o ffmpeg e o ffprobe do servidor de streaming e troca as cópias que não funcionam, inclusive as que vêm no download do Stremio Service para Windows. Se você instalou o ffmpeg por conta própria (ele é usado primeiro se estiver no seu PATH), remova ou atualize. Enquanto isso, abra este no mpv ou no VLC.", "Riavvia {app}: all’avvio controlla ffmpeg e ffprobe del server di streaming e sostituisce le copie che non funzionano, comprese quelle del download di Stremio Service per Windows. Se hai installato ffmpeg tu (viene usato per primo se è nel tuo PATH), rimuovilo o aggiornalo. Nel frattempo, apri questo in mpv o VLC."],
+      "If you use {service}, its Windows download comes without the files its ffprobe needs: the Hank app repairs that by itself, or choose server.js when {app} starts instead. With server.js, close {app} and delete {ffmpeg} and {ffprobe} in {folder} so fresh copies are downloaded. If you've installed ffmpeg yourself (it's used first when it's on your PATH), remove or update it. Meanwhile, open this one in mpv or VLC.": ["Si usas {service}, su descarga para Windows viene sin los archivos que necesita su ffprobe: la app de Hank lo repara sola, o elige server.js cuando {app} arranque. Con server.js, cierra {app} y borra {ffmpeg} y {ffprobe} en {folder} para que se descarguen copias nuevas. Si instalaste ffmpeg tú mismo (se usa primero si está en tu PATH), quítalo o actualízalo. Mientras tanto, abre este en mpv o VLC.", "Si vous utilisez {service}, son téléchargement Windows arrive sans les fichiers dont son ffprobe a besoin : l’app Hank répare cela toute seule, sinon choisissez server.js au démarrage de {app}. Avec server.js, fermez {app} et supprimez {ffmpeg} et {ffprobe} dans {folder} pour que de nouvelles copies soient téléchargées. Si vous avez installé ffmpeg vous-même (il passe en premier s’il est dans votre PATH), supprimez-le ou mettez-le à jour. En attendant, ouvrez celui-ci dans mpv ou VLC.", "Wenn du {service} nutzt: Sein Windows-Download kommt ohne die Dateien, die sein ffprobe braucht. Die Hank-App repariert das selbst, oder wähle beim Start von {app} stattdessen server.js. Mit server.js schließt du {app} und löschst {ffmpeg} und {ffprobe} in {folder}, damit frische Kopien geladen werden. Wenn du ffmpeg selbst installiert hast (es wird zuerst genutzt, wenn es in deinem PATH liegt), entferne oder aktualisiere es. Öffne das hier solange in mpv oder VLC.", "Se você usa o {service}, o download dele para Windows vem sem os arquivos de que o ffprobe precisa: o app do Hank corrige isso sozinho, ou escolha server.js quando o {app} iniciar. Com server.js, feche o {app} e apague {ffmpeg} e {ffprobe} em {folder} para que cópias novas sejam baixadas. Se você instalou o ffmpeg por conta própria (ele é usado primeiro se estiver no seu PATH), remova ou atualize. Enquanto isso, abra este no mpv ou no VLC.", "Se usi {service}, il suo download per Windows arriva senza i file che servono al suo ffprobe: l’app Hank lo ripara da sola, oppure scegli server.js all’avvio di {app}. Con server.js, chiudi {app} ed elimina {ffmpeg} e {ffprobe} in {folder} perché vengano scaricate copie nuove. Se hai installato ffmpeg tu (viene usato per primo se è nel tuo PATH), rimuovilo o aggiornalo. Nel frattempo, apri questo in mpv o VLC."],
+      "The streaming server couldn't open this link.": ["El servidor de streaming no ha podido abrir este enlace.", "Le serveur de streaming n’a pas pu ouvrir ce lien.", "Der Streaming-Server konnte diesen Link nicht öffnen.", "O servidor de streaming não conseguiu abrir este link.", "Il server di streaming non è riuscito ad aprire questo link."],
+      "Converting means the streaming server reads the file itself, and this source didn't let it: some only answer browsers, and links can expire. Try it as it is, pick another release, or open this one in mpv or VLC.": ["Para convertir, el servidor de streaming lee el archivo él mismo, y esta fuente no se lo ha permitido: algunas solo responden a navegadores, y los enlaces pueden caducar. Pruébalo tal cual, elige otra versión o abre esta en mpv o VLC.", "Convertir veut dire que le serveur de streaming lit le fichier lui-même, et cette source ne l’a pas permis : certaines ne répondent qu’aux navigateurs, et les liens peuvent expirer. Essayez-la telle quelle, choisissez une autre version ou ouvrez celle-ci dans mpv ou VLC.", "Zum Umwandeln liest der Streaming-Server die Datei selbst, und diese Quelle hat das nicht zugelassen: Manche antworten nur Browsern, und Links können ablaufen. Probier es unverändert, wähle ein anderes Release oder öffne dieses in mpv oder VLC.", "Converter significa que o servidor de streaming lê o arquivo por conta própria, e esta fonte não deixou: algumas só respondem a navegadores, e os links podem expirar. Tente como está, escolha outra versão ou abra esta no mpv ou no VLC.", "Convertire significa che il server di streaming legge il file da sé, e questa fonte non l’ha permesso: alcune rispondono solo ai browser, e i link possono scadere. Prova così com’è, scegli un’altra release o apri questa in mpv o VLC."],
+      "Converting means the streaming server reads the file itself, and this source didn't let it: some only answer browsers, and links can expire. Pick another release, or open this one in mpv or VLC.": ["Para convertir, el servidor de streaming lee el archivo él mismo, y esta fuente no se lo ha permitido: algunas solo responden a navegadores, y los enlaces pueden caducar. Elige otra versión o abre esta en mpv o VLC.", "Convertir veut dire que le serveur de streaming lit le fichier lui-même, et cette source ne l’a pas permis : certaines ne répondent qu’aux navigateurs, et les liens peuvent expirer. Choisissez une autre version ou ouvrez celle-ci dans mpv ou VLC.", "Zum Umwandeln liest der Streaming-Server die Datei selbst, und diese Quelle hat das nicht zugelassen: Manche antworten nur Browsern, und Links können ablaufen. Wähle ein anderes Release oder öffne dieses in mpv oder VLC.", "Converter significa que o servidor de streaming lê o arquivo por conta própria, e esta fonte não deixou: algumas só respondem a navegadores, e os links podem expirar. Escolha outra versão ou abra esta no mpv ou no VLC.", "Convertire significa che il server di streaming legge il file da sé, e questa fonte non l’ha permesso: alcune rispondono solo ai browser, e i link possono scadere. Scegli un’altra release o apri questa in mpv o VLC."],
+      "Its converter (ffmpeg) failed or is missing. Restart {app}, which checks the converter when it starts and replaces a copy that can't run. Meanwhile pick an x264/H.264 or WEB-DL release, or open this one in mpv or VLC.": ["Su conversor (ffmpeg) ha fallado o no está. Reinicia {app}, que revisa el conversor al arrancar y sustituye una copia que no funciona. Mientras tanto, elige una versión x264/H.264 o WEB-DL, o abre esta en mpv o VLC.", "Son convertisseur (ffmpeg) a échoué ou manque. Redémarrez {app}, qui vérifie le convertisseur au démarrage et remplace une copie qui ne fonctionne pas. En attendant, choisissez une version x264/H.264 ou WEB-DL, ou ouvrez celle-ci dans mpv ou VLC.", "Sein Umwandler (ffmpeg) ist fehlgeschlagen oder fehlt. Starte {app} neu: Es prüft den Umwandler beim Start und ersetzt eine Kopie, die nicht läuft. Wähle solange ein x264/H.264- oder WEB-DL-Release, oder öffne dieses in mpv oder VLC.", "O conversor dele (ffmpeg) falhou ou não está lá. Reinicie o {app}, que verifica o conversor ao iniciar e troca uma cópia que não funciona. Enquanto isso, escolha uma versão x264/H.264 ou WEB-DL, ou abra esta no mpv ou no VLC.", "Il suo convertitore (ffmpeg) non ha funzionato o manca. Riavvia {app}, che controlla il convertitore all’avvio e sostituisce una copia che non funziona. Nel frattempo scegli una release x264/H.264 o WEB-DL, o apri questa in mpv o VLC."],
+      "Its converter (ffmpeg) failed or is missing. Restart {app}. Meanwhile pick an x264/H.264 or WEB-DL release, or open this one in mpv or VLC.": ["Su conversor (ffmpeg) ha fallado o no está. Reinicia {app}. Mientras tanto, elige una versión x264/H.264 o WEB-DL, o abre esta en mpv o VLC.", "Son convertisseur (ffmpeg) a échoué ou manque. Redémarrez {app}. En attendant, choisissez une version x264/H.264 ou WEB-DL, ou ouvrez celle-ci dans mpv ou VLC.", "Sein Umwandler (ffmpeg) ist fehlgeschlagen oder fehlt. Starte {app} neu. Wähle solange ein x264/H.264- oder WEB-DL-Release, oder öffne dieses in mpv oder VLC.", "O conversor dele (ffmpeg) falhou ou não está lá. Reinicie o {app}. Enquanto isso, escolha uma versão x264/H.264 ou WEB-DL, ou abra esta no mpv ou no VLC.", "Il suo convertitore (ffmpeg) non ha funzionato o manca. Riavvia {app}. Nel frattempo scegli una release x264/H.264 o WEB-DL, o apri questa in mpv o VLC."],
+      "Converting this release didn't work.": ["No ha funcionado convertir esta versión.", "La conversion de cette version n’a pas marché.", "Das Umwandeln dieses Releases hat nicht geklappt.", "Converter esta versão não funcionou.", "La conversione di questa release non ha funzionato."],
+      "Hank converted it before trying it, because it looked like 10-bit HEVC and this computer seemed unable to play that. Try it as it is, pick another release (x264/H.264 or WEB-DL are the safest), or open it in mpv or VLC.": ["Hank la convirtió antes de probarla porque parecía HEVC de 10 bits y este ordenador no parecía poder reproducirlo. Pruébala tal cual, elige otra versión (x264/H.264 o WEB-DL son las más seguras) o ábrela en mpv o VLC.", "Hank l’a convertie avant de l’essayer, car elle semblait en HEVC 10 bits et cet ordinateur ne semblait pas pouvoir le lire. Essayez-la telle quelle, choisissez une autre version (x264/H.264 ou WEB-DL sont les plus sûres) ou ouvrez-la dans mpv ou VLC.", "Hank hat es vor dem Abspielen umgewandelt, weil es nach 10-Bit-HEVC aussah und dieser Computer das anscheinend nicht abspielen kann. Probier es unverändert, wähle ein anderes Release (x264/H.264 oder WEB-DL sind am sichersten) oder öffne es in mpv oder VLC.", "O Hank converteu antes de testar, porque parecia HEVC de 10 bits e este computador não parecia conseguir reproduzir isso. Tente como está, escolha outra versão (x264/H.264 ou WEB-DL são as mais seguras) ou abra no mpv ou no VLC.", "Hank l’ha convertita prima di provarla, perché sembrava HEVC a 10 bit e questo computer non sembrava in grado di riprodurlo. Provala così com’è, scegli un’altra release (x264/H.264 o WEB-DL sono le più sicure) o aprila in mpv o VLC."],
+      "This release can't play here, even converted.": ["Esta versión no se puede reproducir aquí, ni siquiera convertida.", "Cette version ne peut pas être lue ici, même convertie.", "Dieses Release läuft hier nicht, auch nicht umgewandelt.", "Esta versão não toca aqui, nem convertida.", "Questa release non si può riprodurre qui, nemmeno convertita."],
+      "The file may be damaged or in an unusual format. Pick another release (x264/H.264 or WEB-DL are the safest), or open this one in mpv or VLC.": ["Puede que el archivo esté dañado o tenga un formato poco habitual. Elige otra versión (x264/H.264 o WEB-DL son las más seguras) o abre esta en mpv o VLC.", "Le fichier est peut-être abîmé ou dans un format inhabituel. Choisissez une autre version (x264/H.264 ou WEB-DL sont les plus sûres) ou ouvrez celle-ci dans mpv ou VLC.", "Die Datei ist vielleicht beschädigt oder in einem ungewöhnlichen Format. Wähle ein anderes Release (x264/H.264 oder WEB-DL sind am sichersten) oder öffne dieses in mpv oder VLC.", "O arquivo pode estar danificado ou num formato incomum. Escolha outra versão (x264/H.264 ou WEB-DL são as mais seguras) ou abra esta no mpv ou no VLC.", "Il file potrebbe essere danneggiato o in un formato insolito. Scegli un’altra release (x264/H.264 o WEB-DL sono le più sicure) o apri questa in mpv o VLC."],
+      "This release can't play in the built-in player on this computer.": ["Esta versión no se puede reproducir en el reproductor integrado de este ordenador.", "Cette version ne peut pas être lue dans le lecteur intégré sur cet ordinateur.", "Dieses Release läuft auf diesem Computer nicht im eingebauten Player.", "Esta versão não toca no player integrado deste computador.", "Questa release non si può riprodurre nel player integrato su questo computer."],
+      "It's usually the format (HEVC/x265, Dolby Vision or DTS audio). Pick a release marked x264/H.264 or WEB-DL, or open this one in mpv or VLC.": ["Suele ser por el formato (HEVC/x265, Dolby Vision o audio DTS). Elige una versión marcada como x264/H.264 o WEB-DL, o abre esta en mpv o VLC.", "C’est en général le format (HEVC/x265, Dolby Vision ou audio DTS). Choisissez une version marquée x264/H.264 ou WEB-DL, ou ouvrez celle-ci dans mpv ou VLC.", "Meist liegt es am Format (HEVC/x265, Dolby Vision oder DTS-Ton). Wähle ein Release mit x264/H.264 oder WEB-DL, oder öffne dieses in mpv oder VLC.", "Normalmente é o formato (HEVC/x265, Dolby Vision ou áudio DTS). Escolha uma versão marcada como x264/H.264 ou WEB-DL, ou abra esta no mpv ou no VLC.", "Di solito è il formato (HEVC/x265, Dolby Vision o audio DTS). Scegli una release segnata x264/H.264 o WEB-DL, o apri questa in mpv o VLC."],
+      "This stream didn't load.": ["Este stream no ha cargado.", "Ce flux ne s’est pas chargé.", "Dieser Stream hat nicht geladen.", "Este stream não carregou.", "Questo stream non si è caricato."],
+      "The source may be offline or still caching. Try another release.": ["Puede que la fuente esté desconectada o aún guardándose en caché. Prueba otra versión.", "La source est peut-être hors ligne ou encore en cours de mise en cache. Essayez une autre version.", "Die Quelle ist vielleicht offline oder noch im Caching. Probier ein anderes Release.", "A fonte pode estar offline ou ainda entrando em cache. Tente outra versão.", "La fonte potrebbe essere offline o ancora in caching. Prova un’altra release."],
+      "Convert without hardware acceleration": ["Convertir sin aceleración por hardware", "Convertir sans accélération matérielle", "Ohne Hardwarebeschleunigung umwandeln", "Converter sem aceleração por hardware", "Converti senza accelerazione hardware"],
+      "Play without converting": ["Reproducir sin convertir", "Lire sans convertir", "Ohne Umwandeln abspielen", "Reproduzir sem converter", "Riproduci senza convertire"],
+      "Back to Hank": ["Volver a Hank", "Retour à Hank", "Zurück zu Hank", "Voltar ao Hank", "Torna a Hank"],
+      "Drag to resize": ["Arrastra para cambiar el tamaño", "Faites glisser pour redimensionner", "Ziehen zum Ändern der Größe", "Arraste para redimensionar", "Trascina per ridimensionare"],
+      "Order & backup": ["Orden y copia", "Ordre et sauvegarde", "Reihenfolge & Sicherung", "Ordem e backup", "Ordine e backup"],
+      "Drag addons (or use the arrows) to set the order Stremio asks them for streams and shows their catalogs.": ["Arrastra los complementos (o usa las flechas) para fijar el orden en que Stremio les pide streams y muestra sus catálogos.", "Faites glisser les extensions (ou utilisez les flèches) pour définir l’ordre dans lequel Stremio leur demande des flux et affiche leurs catalogues.", "Zieh die Add-ons (oder nutze die Pfeile), um festzulegen, in welcher Reihenfolge Stremio sie nach Streams fragt und ihre Kataloge zeigt.", "Arraste os complementos (ou use as setas) para definir a ordem em que o Stremio pede streams a eles e mostra seus catálogos.", "Trascina gli addon (o usa le frecce) per decidere l’ordine in cui Stremio chiede loro gli stream e ne mostra i cataloghi."],
+      "Back up": ["Hacer copia", "Sauvegarder", "Sichern", "Fazer backup", "Backup"],
+      "Restore…": ["Restaurar…", "Restaurer…", "Wiederherstellen…", "Restaurar…", "Ripristina…"],
+      "Undo last change": ["Deshacer el último cambio", "Annuler la dernière modification", "Letzte Änderung rückgängig", "Desfazer a última alteração", "Annulla l’ultima modifica"],
+      "Add Hank Home rows": ["Añadir las filas de Inicio de Hank", "Ajouter les rangées d’accueil de Hank", "Hanks Startseiten-Reihen hinzufügen", "Adicionar as fileiras do Início do Hank", "Aggiungi le righe Home di Hank"],
+      "Save order": ["Guardar orden", "Enregistrer l’ordre", "Reihenfolge speichern", "Salvar ordem", "Salva ordine"],
+      "Backups include your addon links, which can contain debrid keys: keep the file private.": ["Las copias incluyen los enlaces de tus complementos, que pueden contener claves de debrid: guarda el archivo en privado.", "Les sauvegardes contiennent les liens de vos extensions, qui peuvent inclure des clés debrid : gardez le fichier privé.", "Sicherungen enthalten deine Add-on-Links, die Debrid-Schlüssel enthalten können: Halte die Datei privat.", "Os backups incluem os links dos seus complementos, que podem conter chaves de debrid: mantenha o arquivo privado.", "I backup includono i link dei tuoi addon, che possono contenere chiavi debrid: tieni il file privato."],
+      "Sign in to change the order: it's saved to your account.": ["Inicia sesión para cambiar el orden: se guarda en tu cuenta.", "Connectez-vous pour changer l’ordre : il est enregistré dans votre compte.", "Melde dich an, um die Reihenfolge zu ändern: Sie wird in deinem Konto gespeichert.", "Entre para mudar a ordem: ela fica salva na sua conta.", "Accedi per cambiare l’ordine: viene salvato nel tuo account."],
+      "Addon": ["Complemento", "Extension", "Add-on", "Complemento", "Addon"],
+      "Move up": ["Subir", "Monter", "Nach oben", "Mover para cima", "Sposta su"],
+      "Move down": ["Bajar", "Descendre", "Nach unten", "Mover para baixo", "Sposta giù"],
+      "Order saved.": ["Orden guardado.", "Ordre enregistré.", "Reihenfolge gespeichert.", "Ordem salva.", "Ordine salvato."],
+      "Added 1 catalog addon: its rows are on Home now.": ["Se añadió 1 complemento de catálogo: sus filas ya están en Inicio.", "1 extension de catalogue ajoutée : ses rangées sont maintenant sur l’accueil.", "1 Katalog-Add-on hinzugefügt: Seine Reihen sind jetzt auf der Startseite.", "1 complemento de catálogo adicionado: as fileiras dele já estão no Início.", "Aggiunto 1 addon di cataloghi: le sue righe ora sono nella Home."],
+      "Added {n} catalog addons: their rows are on Home now.": ["Se añadieron {n} complementos de catálogo: sus filas ya están en Inicio.", "{n} extensions de catalogue ajoutées : leurs rangées sont maintenant sur l’accueil.", "{n} Katalog-Add-ons hinzugefügt: Ihre Reihen sind jetzt auf der Startseite.", "{n} complementos de catálogo adicionados: as fileiras deles já estão no Início.", "Aggiunti {n} addon di cataloghi: le loro righe ora sono nella Home."],
+      "Couldn't reach those addons right now. Try again in a minute.": ["Ahora mismo no se puede contactar con esos complementos. Inténtalo dentro de un minuto.", "Impossible de joindre ces extensions pour le moment. Réessayez dans une minute.", "Diese Add-ons sind gerade nicht erreichbar. Versuch es in einer Minute noch einmal.", "Não foi possível acessar esses complementos agora. Tente de novo em um minuto.", "Al momento quegli addon non sono raggiungibili. Riprova tra un minuto."],
+      "Restored the addons from before your last change.": ["Se restauraron los complementos de antes de tu último cambio.", "Les extensions d’avant votre dernière modification ont été restaurées.", "Die Add-ons von vor deiner letzten Änderung sind wiederhergestellt.", "Os complementos de antes da sua última alteração foram restaurados.", "Ripristinati gli addon di prima della tua ultima modifica."],
+      "That list doesn't look like addons, so nothing was changed.": ["Esa lista no parece de complementos, así que no se cambió nada.", "Cette liste ne ressemble pas à des extensions, rien n’a donc été modifié.", "Diese Liste sieht nicht nach Add-ons aus, also wurde nichts geändert.", "Essa lista não parece ser de complementos, então nada foi alterado.", "Quell’elenco non sembra di addon, quindi non è cambiato nulla."],
+      "Sign in first: addons are saved to your account.": ["Inicia sesión primero: los complementos se guardan en tu cuenta.", "Connectez-vous d’abord : les extensions sont enregistrées dans votre compte.", "Melde dich zuerst an: Add-ons werden in deinem Konto gespeichert.", "Entre primeiro: os complementos ficam salvos na sua conta.", "Prima accedi: gli addon vengono salvati nel tuo account."],
+      "Saving…": ["Guardando…", "Enregistrement…", "Wird gespeichert…", "Salvando…", "Salvataggio…"],
+      "Your account didn't accept the change ({error}). Nothing was changed.": ["Tu cuenta no aceptó el cambio ({error}). No se cambió nada.", "Votre compte n’a pas accepté la modification ({error}). Rien n’a été modifié.", "Dein Konto hat die Änderung nicht angenommen ({error}). Es wurde nichts geändert.", "Sua conta não aceitou a alteração ({error}). Nada foi alterado.", "Il tuo account non ha accettato la modifica ({error}). Non è cambiato nulla."],
+      "Backup saved to your downloads. It includes your addon links (and any keys in them): keep it private.": ["Copia guardada en tus descargas. Incluye los enlaces de tus complementos (y las claves que contengan): guárdala en privado.", "Sauvegarde enregistrée dans vos téléchargements. Elle contient les liens de vos extensions (et les clés qu’ils incluent) : gardez-la privée.", "Sicherung in deinen Downloads gespeichert. Sie enthält deine Add-on-Links (und alle Schlüssel darin): Halte sie privat.", "Backup salvo nos seus downloads. Ele inclui os links dos seus complementos (e as chaves neles): mantenha-o privado.", "Backup salvato nei tuoi download. Include i link dei tuoi addon (e le chiavi che contengono): tienilo privato."],
+      "That file isn't an addon backup.": ["Ese archivo no es una copia de complementos.", "Ce fichier n’est pas une sauvegarde d’extensions.", "Diese Datei ist keine Add-on-Sicherung.", "Esse arquivo não é um backup de complementos.", "Quel file non è un backup di addon."],
+      "Restored 1 addon from the backup.": ["Se restauró 1 complemento de la copia.", "1 extension restaurée depuis la sauvegarde.", "1 Add-on aus der Sicherung wiederhergestellt.", "1 complemento restaurado do backup.", "Ripristinato 1 addon dal backup."],
+      "Restored {n} addons from the backup.": ["Se restauraron {n} complementos de la copia.", "{n} extensions restaurées depuis la sauvegarde.", "{n} Add-ons aus der Sicherung wiederhergestellt.", "{n} complementos restaurados do backup.", "Ripristinati {n} addon dal backup."],
+      "More than one person uses Hank here. Each viewer has their own library, Continue Watching and stats.": ["Aquí usa Hank más de una persona. Cada perfil tiene su propia biblioteca, Seguir viendo y estadísticas.", "Plusieurs personnes utilisent Hank ici. Chaque profil a sa propre bibliothèque, ses Reprendre et ses statistiques.", "Hier nutzt mehr als eine Person Hank. Jedes Profil hat seine eigene Bibliothek, Weiterschauen und Statistik.", "Mais de uma pessoa usa o Hank aqui. Cada perfil tem sua própria biblioteca, Continuar assistindo e estatísticas.", "Qui Hank lo usa più di una persona. Ogni profilo ha la sua libreria, Continua a guardare e statistiche."],
+      "Choose who's watching": ["Elegir quién ve", "Choisir qui regarde", "Auswählen, wer schaut", "Escolher quem está assistindo", "Scegli chi guarda"],
+      "Home's rows come from catalog addons. Add these free ones (no accounts or keys needed)? You can remove them any time in Addons.": ["Las filas de Inicio vienen de complementos de catálogo. ¿Añadir estos gratuitos (sin cuentas ni claves)? Puedes quitarlos cuando quieras en Complementos.", "Les rangées de l’accueil viennent d’extensions de catalogue. Ajouter celles-ci, gratuites (sans compte ni clé) ? Vous pouvez les retirer à tout moment dans Extensions.", "Die Reihen der Startseite kommen von Katalog-Add-ons. Diese kostenlosen hinzufügen (ohne Konto oder Schlüssel)? Du kannst sie jederzeit unter Add-ons entfernen.", "As fileiras do Início vêm de complementos de catálogo. Adicionar estes gratuitos (sem contas nem chaves)? Você pode removê-los quando quiser em Complementos.", "Le righe della Home vengono dagli addon di cataloghi. Aggiungere questi gratuiti (senza account né chiavi)? Puoi rimuoverli quando vuoi in Addon."],
+      "Have Real-Debrid, TorBox, AllDebrid or Premiumize? Add it in Debrid accounts for faster, cached streams. It's also in your profile menu any time.": ["¿Tienes Real-Debrid, TorBox, AllDebrid o Premiumize? Añádelo en Cuentas debrid para tener streams más rápidos y en caché. También está siempre en el menú de tu perfil.", "Vous avez Real-Debrid, TorBox, AllDebrid ou Premiumize ? Ajoutez-le dans Comptes debrid pour des flux plus rapides et en cache. C’est aussi dans le menu de votre profil à tout moment.", "Du hast Real-Debrid, TorBox, AllDebrid oder Premiumize? Füg es unter Debrid-Konten hinzu, für schnellere Streams aus dem Cache. Es ist auch jederzeit in deinem Profilmenü.", "Tem Real-Debrid, TorBox, AllDebrid ou Premiumize? Adicione em Contas debrid para ter streams mais rápidos e em cache. Também fica no menu do seu perfil a qualquer hora.", "Hai Real-Debrid, TorBox, AllDebrid o Premiumize? Aggiungilo in Account debrid per stream più veloci e in cache. È sempre anche nel menu del tuo profilo."],
+      "Open Debrid accounts": ["Abrir Cuentas debrid", "Ouvrir Comptes debrid", "Debrid-Konten öffnen", "Abrir Contas debrid", "Apri Account debrid"],
+      "Pick an accent colour, and arrange Home's rows if you like. Both are in Settings later too.": ["Elige un color de acento y, si quieres, ordena las filas de Inicio. Ambas cosas también están luego en Ajustes.", "Choisissez une couleur d’accent et, si vous voulez, organisez les rangées de l’accueil. Les deux restent dans Paramètres ensuite.", "Wähle eine Akzentfarbe und ordne die Reihen der Startseite, wenn du magst. Beides findest du später auch in den Einstellungen.", "Escolha uma cor de destaque e, se quiser, organize as fileiras do Início. Os dois também ficam em Configurações depois.", "Scegli un colore di risalto e, se vuoi, sistema le righe della Home. Entrambi restano poi anche in Impostazioni."],
+      "Who's watching": ["Quién ve", "Qui regarde", "Wer schaut", "Quem está assistindo", "Chi guarda"],
+      "Home rows": ["Filas de Inicio", "Rangées de l’accueil", "Startseiten-Reihen", "Fileiras do Início", "Righe della Home"],
+      "Debrid (optional)": ["Debrid (opcional)", "Debrid (facultatif)", "Debrid (optional)", "Debrid (opcional)", "Debrid (facoltativo)"],
+      "Look and feel": ["Aspecto", "Apparence", "Aussehen", "Aparência", "Aspetto"],
+      "Set up Hank": ["Configurar Hank", "Configurer Hank", "Hank einrichten", "Configurar o Hank", "Configura Hank"],
+      "Set up Hank: {step}": ["Configurar Hank: {step}", "Configurer Hank : {step}", "Hank einrichten: {step}", "Configurar o Hank: {step}", "Configura Hank: {step}"],
+      "Step {n} of {total}. Skip anything: it's all in Settings later.": ["Paso {n} de {total}. Sáltate lo que quieras: todo está luego en Ajustes.", "Étape {n} sur {total}. Passez ce que vous voulez : tout est ensuite dans Paramètres.", "Schritt {n} von {total}. Überspring, was du willst: Alles ist später in den Einstellungen.", "Passo {n} de {total}. Pule o que quiser: está tudo em Configurações depois.", "Passaggio {n} di {total}. Salta quello che vuoi: è tutto poi in Impostazioni."],
+      "Skip setup": ["Saltar configuración", "Passer la configuration", "Einrichtung überspringen", "Pular configuração", "Salta configurazione"],
+      "Added 1 catalog addon.": ["Se añadió 1 complemento de catálogo.", "1 extension de catalogue ajoutée.", "1 Katalog-Add-on hinzugefügt.", "1 complemento de catálogo adicionado.", "Aggiunto 1 addon di cataloghi."],
+      "Added {n} catalog addons.": ["Se añadieron {n} complementos de catálogo.", "{n} extensions de catalogue ajoutées.", "{n} Katalog-Add-ons hinzugefügt.", "{n} complementos de catálogo adicionados.", "Aggiunti {n} addon di cataloghi."],
+      "Couldn't reach those addons right now. They're in Addons → Order & backup later.": ["Ahora mismo no se puede contactar con esos complementos. Los tienes luego en Complementos → Orden y copia.", "Impossible de joindre ces extensions pour le moment. Elles sont ensuite dans Extensions → Ordre et sauvegarde.", "Diese Add-ons sind gerade nicht erreichbar. Du findest sie später unter Add-ons → Reihenfolge & Sicherung.", "Não foi possível acessar esses complementos agora. Eles ficam depois em Complementos → Ordem e backup.", "Al momento quegli addon non sono raggiungibili. Li trovi poi in Addon → Ordine e backup."],
+      "Netflix, Disney+, HBO Max, Prime Video and Apple TV+ rows": ["filas de Netflix, Disney+, HBO Max, Prime Video y Apple TV+", "rangées Netflix, Disney+, HBO Max, Prime Video et Apple TV+", "Reihen von Netflix, Disney+, HBO Max, Prime Video und Apple TV+", "fileiras de Netflix, Disney+, HBO Max, Prime Video e Apple TV+", "righe di Netflix, Disney+, HBO Max, Prime Video e Apple TV+"],
+      "top anime series and films from MyAnimeList, and anime search": ["las mejores series y películas de anime de MyAnimeList, y búsqueda de anime", "les meilleures séries et films d’anime de MyAnimeList, et la recherche d’anime", "die besten Anime-Serien und -Filme von MyAnimeList und Anime-Suche", "as melhores séries e filmes de anime do MyAnimeList, e busca de anime", "le migliori serie e film anime da MyAnimeList, e la ricerca anime"],
+      "popular and top rated film series and collections": ["sagas y colecciones de películas populares y mejor valoradas", "sagas et collections de films populaires et les mieux notées", "beliebte und top bewertete Filmreihen und Sammlungen", "franquias e coleções de filmes populares e mais bem avaliadas", "saghe e collezioni di film popolari e più votate"],
+      "Reporting isn't set up in this version.": ["Los informes no están disponibles en esta versión.", "Les signalements ne sont pas disponibles dans cette version.", "Meldungen sind in dieser Version nicht eingerichtet.", "Os relatos não estão disponíveis nesta versão.", "Le segnalazioni non sono disponibili in questa versione."],
+      "A report was just sent: wait a minute before sending another.": ["Acabas de enviar un informe: espera un minuto antes de enviar otro.", "Un signalement vient d’être envoyé : attendez une minute avant d’en envoyer un autre.", "Gerade wurde eine Meldung gesendet: Warte eine Minute, bevor du die nächste sendest.", "Um relato acabou de ser enviado: espere um minuto antes de enviar outro.", "Hai appena inviato una segnalazione: aspetta un minuto prima di inviarne un’altra."],
+      "Say in a few words what went wrong and what you were doing, then send it.": ["Cuenta en pocas palabras qué falló y qué estabas haciendo, y luego envíalo.", "Dites en quelques mots ce qui n’a pas marché et ce que vous faisiez, puis envoyez.", "Beschreib in ein paar Worten, was schiefging und was du gerade gemacht hast, und sende es dann.", "Diga em poucas palavras o que deu errado e o que você estava fazendo, depois envie.", "Scrivi in poche parole cosa non ha funzionato e cosa stavi facendo, poi invia."],
+      "Couldn't send the report ({status}).": ["No se pudo enviar el informe ({status}).", "Impossible d’envoyer le signalement ({status}).", "Die Meldung konnte nicht gesendet werden ({status}).", "Não foi possível enviar o relato ({status}).", "Impossibile inviare la segnalazione ({status})."],
+      "Say what went wrong and what you were doing. Hank adds the details that help fix it: its version, your device, your settings, addon names, how many titles are in your library, and recent errors. No e-mail, passwords, keys or stream links are sent.": ["Cuenta qué falló y qué estabas haciendo. Hank añade los detalles que ayudan a arreglarlo: su versión, tu dispositivo, tus ajustes, los nombres de los complementos, cuántos títulos hay en tu biblioteca y los errores recientes. No se envían correos, contraseñas, claves ni enlaces de streams.", "Dites ce qui n’a pas marché et ce que vous faisiez. Hank ajoute les détails utiles pour corriger le problème : sa version, votre appareil, vos paramètres, le nom des extensions, le nombre de titres dans votre bibliothèque et les erreurs récentes. Aucun e-mail, mot de passe, clé ni lien de flux n’est envoyé.", "Beschreib, was schiefging und was du gerade gemacht hast. Hank fügt die Details hinzu, die beim Beheben helfen: seine Version, dein Gerät, deine Einstellungen, Add-on-Namen, wie viele Titel in deiner Bibliothek sind und die letzten Fehler. E-Mail, Passwörter, Schlüssel und Stream-Links werden nicht gesendet.", "Diga o que deu errado e o que você estava fazendo. O Hank adiciona os detalhes que ajudam a corrigir: a versão dele, seu dispositivo, suas configurações, os nomes dos complementos, quantos títulos há na sua biblioteca e os erros recentes. Nenhum e-mail, senha, chave ou link de stream é enviado.", "Scrivi cosa non ha funzionato e cosa stavi facendo. Hank aggiunge i dettagli utili per risolvere: la sua versione, il tuo dispositivo, le tue impostazioni, i nomi degli addon, quanti titoli ci sono nella tua libreria e gli errori recenti. Non vengono inviati email, password, chiavi né link degli stream."],
+      "e.g. The calendar is empty, even though my library has shows that are airing": ["p. ej. El calendario está vacío, aunque mi biblioteca tiene series en emisión", "ex. : le calendrier est vide alors que ma bibliothèque contient des séries en cours de diffusion", "z. B. Der Kalender ist leer, obwohl in meiner Bibliothek laufende Serien sind", "ex.: O calendário está vazio, mesmo com séries em exibição na minha biblioteca", "es. Il calendario è vuoto, anche se nella mia libreria ci sono serie in onda"],
+      "Send report": ["Enviar informe", "Envoyer le signalement", "Bericht senden", "Enviar relato", "Invia segnalazione"],
+      "Sending…": ["Enviando…", "Envoi…", "Wird gesendet…", "Enviando…", "Invio…"],
+      "Thanks! Your report code is {code}. Post it in Hank's Discord (#bug-reports) so it can be matched to you.": ["¡Gracias! El código de tu informe es {code}. Publícalo en el Discord de Hank (#bug-reports) para que podamos asociarlo contigo.", "Merci ! Le code de votre signalement est {code}. Publiez-le sur le Discord de Hank (#bug-reports) pour qu’on puisse le relier à vous.", "Danke! Dein Meldungscode ist {code}. Poste ihn im Discord von Hank (#bug-reports), damit die Meldung dir zugeordnet werden kann.", "Obrigado! O código do seu relato é {code}. Publique no Discord do Hank (#bug-reports) para que ele possa ser associado a você.", "Grazie! Il codice della tua segnalazione è {code}. Pubblicalo nel Discord di Hank (#bug-reports) così potremo collegarla a te."],
+      "Report sent": ["Informe enviado", "Signalement envoyé", "Bericht gesendet", "Relato enviado", "Segnalazione inviata"],
+      "This week": ["Esta semana", "Cette semaine", "Diese Woche", "Esta semana", "Questa settimana"],
+      "This month": ["Este mes", "Ce mois-ci", "Dieser Monat", "Este mês", "Questo mese"],
+      "Episode {n} marked watched on {sites}": ["Episodio {n} marcado como visto en {sites}", "Épisode {n} marqué comme vu sur {sites}", "Folge {n} auf {sites} als gesehen markiert", "Episódio {n} marcado como assistido no {sites}", "Episodio {n} segnato come visto su {sites}"],
+      "{a} and {b}": ["{a} y {b}", "{a} et {b}", "{a} und {b}", "{a} e {b}", "{a} e {b}"],
+      "That sign-in didn't work. Try connecting again.": ["Ese inicio de sesión no funcionó. Intenta conectar de nuevo.", "Cette connexion n’a pas marché. Réessayez de vous connecter.", "Diese Anmeldung hat nicht geklappt. Versuch noch einmal, dich zu verbinden.", "Esse login não funcionou. Tente conectar de novo.", "Questo accesso non ha funzionato. Prova a collegarti di nuovo."],
+      "The sign-in ran out of time. Try connecting again.": ["Se agotó el tiempo para iniciar sesión. Intenta conectar de nuevo.", "Le délai de connexion est dépassé. Réessayez de vous connecter.", "Die Zeit für die Anmeldung ist abgelaufen. Versuch noch einmal, dich zu verbinden.", "O tempo do login acabou. Tente conectar de novo.", "Il tempo per l’accesso è scaduto. Prova a collegarti di nuovo."],
+      "Not set up in this version of Hank yet": ["Aún no está disponible en esta versión de Hank", "Pas encore disponible dans cette version de Hank", "In dieser Version von Hank noch nicht eingerichtet", "Ainda não disponível nesta versão do Hank", "Non ancora disponibile in questa versione di Hank"],
+      "Waiting for the sign-in…": ["Esperando el inicio de sesión…", "En attente de la connexion…", "Warte auf die Anmeldung…", "Aguardando o login…", "In attesa dell’accesso…"],
+      "Signed out: connect again": ["Sesión cerrada: vuelve a conectar", "Déconnecté : reconnectez-vous", "Abgemeldet: neu verbinden", "Sessão encerrada: conecte de novo", "Disconnesso: collegati di nuovo"],
+      "Connected as {name}": ["Conectado como {name}", "Connecté en tant que {name}", "Verbunden als {name}", "Conectado como {name}", "Collegato come {name}"],
+      "Connected": ["Conectado", "Connecté", "Verbunden", "Conectado", "Collegato"],
+      "Not connected": ["Sin conectar", "Non connecté", "Nicht verbunden", "Não conectado", "Non collegato"],
+      "Disconnect": ["Desconectar", "Déconnecter", "Trennen", "Desconectar", "Scollega"],
+      "Connect": ["Conectar", "Connecter", "Verbinden", "Conectar", "Collega"],
+      "Scan this with your phone and sign in to {site} there:": ["Escanea esto con tu teléfono e inicia sesión en {site} allí:", "Scannez ce code avec votre téléphone et connectez-vous à {site} :", "Scanne das mit deinem Handy und melde dich dort bei {site} an:", "Escaneie isto com seu celular e entre no {site} por lá:", "Scansiona questo con il telefono e accedi a {site} da lì:"],
+      "Sign in to {site} on the page that opened (or {link}). Hank picks it up by itself.": ["Inicia sesión en {site} en la página que se abrió (o {link}). Hank lo detecta solo.", "Connectez-vous à {site} sur la page qui s’est ouverte (ou {link}). Hank s’en aperçoit tout seul.", "Melde dich auf der geöffneten Seite bei {site} an (oder {link}). Hank merkt es von selbst.", "Entre no {site} na página que abriu (ou {link}). O Hank percebe sozinho.", "Accedi a {site} nella pagina che si è aperta (oppure {link}). Hank se ne accorge da solo."],
+      "open it again": ["ábrela de nuevo", "rouvrez-la", "öffne sie noch einmal", "abra de novo", "riaprila"],
+      "Asking {site} for a code…": ["Pidiendo un código a {site}…", "Demande d’un code à {site}…", "Code wird bei {site} angefragt…", "Pedindo um código ao {site}…", "Richiesta di un codice a {site}…"],
+      "On your phone or computer, go to {link} (or scan this) and enter:": ["En tu teléfono o computadora, ve a {link} (o escanea esto) e introduce:", "Sur votre téléphone ou ordinateur, allez sur {link} (ou scannez ce code) et saisissez :", "Geh auf deinem Handy oder Computer zu {link} (oder scanne das) und gib ein:", "No celular ou computador, acesse {link} (ou escaneie isto) e digite:", "Sul telefono o sul computer, vai su {link} (o scansiona questo) e inserisci:"],
+      "On your phone or computer, go to {link} and enter:": ["En tu teléfono o computadora, ve a {link} e introduce:", "Sur votre téléphone ou ordinateur, allez sur {link} et saisissez :", "Geh auf deinem Handy oder Computer zu {link} und gib ein:", "No celular ou computador, acesse {link} e digite:", "Sul telefono o sul computer, vai su {link} e inserisci:"],
+      "For {name}, on this device. What you watch past 80% is marked watched there, and what's watched there shows here when you open a title.": ["Para {name}, en este dispositivo. Lo que veas más allá del 80 % se marca como visto allí, y lo visto allí aparece aquí al abrir un título.", "Pour {name}, sur cet appareil. Ce que vous regardez au-delà de 80 % y est marqué comme vu, et ce qui y est vu s’affiche ici quand vous ouvrez un titre.", "Für {name}, auf diesem Gerät. Was du über 80 % hinaus schaust, wird dort als gesehen markiert, und was dort gesehen ist, erscheint hier, wenn du einen Titel öffnest.", "Para {name}, neste dispositivo. O que você assistir além de 80% é marcado como assistido lá, e o que foi assistido lá aparece aqui quando você abre um título.", "Per {name}, su questo dispositivo. Ciò che guardi oltre l’80% viene segnato come visto lì, e ciò che è visto lì compare qui quando apri un titolo."],
+      "Import history": ["Importar historial", "Importer l’historique", "Verlauf importieren", "Importar histórico", "Importa cronologia"],
+      "Forget": ["Olvidar", "Oublier", "Vergessen", "Esquecer", "Dimentica"],
+      "Choose files": ["Elegir archivos", "Choisir des fichiers", "Dateien auswählen", "Escolher arquivos", "Scegli file"],
+      "AniList and MyAnimeList: series from IMDb-based catalogs update for season 1 only, for now. Trakt and Simkl: titles from IMDb-based catalogs (Cinemeta and most others).": ["AniList y MyAnimeList: por ahora, las series de catálogos basados en IMDb solo se actualizan en la temporada 1. Trakt y Simkl: títulos de catálogos basados en IMDb (Cinemeta y la mayoría de los demás).", "AniList et MyAnimeList : pour l’instant, les séries des catalogues basés sur IMDb ne sont mises à jour que pour la saison 1. Trakt et Simkl : titres des catalogues basés sur IMDb (Cinemeta et la plupart des autres).", "AniList und MyAnimeList: Serien aus IMDb-basierten Katalogen werden vorerst nur für Staffel 1 aktualisiert. Trakt und Simkl: Titel aus IMDb-basierten Katalogen (Cinemeta und die meisten anderen).", "AniList e MyAnimeList: por enquanto, séries de catálogos baseados no IMDb só atualizam a temporada 1. Trakt e Simkl: títulos de catálogos baseados no IMDb (Cinemeta e a maioria dos outros).", "AniList e MyAnimeList: per ora le serie dei cataloghi basati su IMDb si aggiornano solo per la stagione 1. Trakt e Simkl: titoli dei cataloghi basati su IMDb (Cinemeta e quasi tutti gli altri)."],
+      "{what} marked watched on {sites}": ["{what} marcado como visto en {sites}", "{what} marqué comme vu sur {sites}", "{what} auf {sites} als gesehen markiert", "{what} marcado como assistido no {sites}", "{what} segnato come visto su {sites}"],
+      "{name} didn't answer. Try again in a moment.": ["{name} no respondió. Inténtalo de nuevo en un momento.", "{name} n’a pas répondu. Réessayez dans un instant.", "{name} hat nicht geantwortet. Versuch es gleich noch einmal.", "{name} não respondeu. Tente de novo daqui a pouco.", "{name} non ha risposto. Riprova tra un attimo."],
+      "The sign-in didn't go through, or ran out of time. Try connecting again.": ["El inicio de sesión no se completó o se agotó el tiempo. Intenta conectar de nuevo.", "La connexion n’a pas abouti, ou le délai est dépassé. Réessayez de vous connecter.", "Die Anmeldung hat nicht geklappt oder die Zeit ist abgelaufen. Versuch noch einmal, dich zu verbinden.", "O login não foi concluído ou o tempo acabou. Tente conectar de novo.", "L’accesso non è andato a buon fine o il tempo è scaduto. Prova a collegarti di nuovo."],
+      "That's a watchlist, not what you've watched": ["Eso es una lista de pendientes, no lo que has visto", "C’est une liste d’envies, pas ce que vous avez regardé", "Das ist eine Merkliste, nicht das, was du gesehen hast", "Isso é uma lista para assistir, não o que você já assistiu", "Questa è una lista da vedere, non ciò che hai già visto"],
+      "Hank doesn't know this file. Pick a Trakt or Simkl export, or a Letterboxd CSV.": ["Hank no reconoce este archivo. Elige una exportación de Trakt o Simkl, o un CSV de Letterboxd.", "Hank ne reconnaît pas ce fichier. Choisissez un export Trakt ou Simkl, ou un CSV Letterboxd.", "Hank kennt diese Datei nicht. Wähl einen Trakt- oder Simkl-Export oder eine Letterboxd-CSV.", "O Hank não reconhece este arquivo. Escolha uma exportação do Trakt ou Simkl, ou um CSV do Letterboxd.", "Hank non riconosce questo file. Scegli un’esportazione di Trakt o Simkl, o un CSV di Letterboxd."],
+      "1 film": ["1 película", "1 film", "1 Film", "1 filme", "1 film"],
+      "{n} films": ["{n} películas", "{n} films", "{n} Filme", "{n} filmes", "{n} film"],
+      "1 episode": ["1 episodio", "1 épisode", "1 Folge", "1 episódio", "1 episodio"],
+      "{n} episodes": ["{n} episodios", "{n} épisodes", "{n} Folgen", "{n} episódios", "{n} episodi"],
+      "Imported: {films} and {episodes}. Each shows as watched when you open it.": ["Importado: {films} y {episodes}. Cada uno aparece como visto al abrirlo.", "Importé : {films} et {episodes}. Chacun s’affiche comme vu quand vous l’ouvrez.", "Importiert: {films} und {episodes}. Jeder Titel erscheint als gesehen, wenn du ihn öffnest.", "Importado: {films} e {episodes}. Cada um aparece como assistido quando você abre.", "Importati: {films} e {episodes}. Ognuno risulta visto quando lo apri."],
+      "From a Trakt or Simkl export, or Letterboxd's watched.csv or diary.csv": ["Desde una exportación de Trakt o Simkl, o el watched.csv o diary.csv de Letterboxd", "Depuis un export Trakt ou Simkl, ou le watched.csv ou diary.csv de Letterboxd", "Aus einem Trakt- oder Simkl-Export oder der watched.csv bzw. diary.csv von Letterboxd", "De uma exportação do Trakt ou Simkl, ou do watched.csv ou diary.csv do Letterboxd", "Da un’esportazione di Trakt o Simkl, o dal watched.csv o diary.csv di Letterboxd"],
+      "Finding your Letterboxd films… {done} of {total}": ["Buscando tus películas de Letterboxd… {done} de {total}", "Recherche de vos films Letterboxd… {done} sur {total}", "Deine Letterboxd-Filme werden gesucht… {done} von {total}", "Procurando seus filmes do Letterboxd… {done} de {total}", "Ricerca dei tuoi film di Letterboxd… {done} di {total}"],
+      "There's no room left on this device to keep it.": ["No queda espacio en este dispositivo para guardarlo.", "Il n’y a plus de place sur cet appareil pour le garder.", "Auf diesem Gerät ist kein Platz mehr, um es zu speichern.", "Não há mais espaço neste dispositivo para guardar isso.", "Non c’è più spazio su questo dispositivo per conservarlo."],
+      "Added 1 new.": ["1 nuevo añadido.", "1 nouveau ajouté.", "1 neuer hinzugefügt.", "1 novo adicionado.", "1 nuovo aggiunto."],
+      "Added {n} new.": ["{n} nuevos añadidos.", "{n} nouveaux ajoutés.", "{n} neue hinzugefügt.", "{n} novos adicionados.", "{n} nuovi aggiunti."],
+      "1 couldn't be matched on Cinemeta.": ["1 no se encontró en Cinemeta.", "1 n’a pas été trouvé sur Cinemeta.", "1 wurde auf Cinemeta nicht gefunden.", "1 não foi encontrado no Cinemeta.", "1 non è stato trovato su Cinemeta."],
+      "{n} couldn't be matched on Cinemeta.": ["{n} no se encontraron en Cinemeta.", "{n} n’ont pas été trouvés sur Cinemeta.", "{n} wurden auf Cinemeta nicht gefunden.", "{n} não foram encontrados no Cinemeta.", "{n} non sono stati trovati su Cinemeta."],
+      "1 couldn't be matched.": ["1 no se pudo identificar.", "1 n’a pas pu être identifié.", "1 konnte nicht zugeordnet werden.", "1 não pôde ser identificado.", "1 non è stato riconosciuto."],
+      "{n} couldn't be matched.": ["{n} no se pudieron identificar.", "{n} n’ont pas pu être identifiés.", "{n} konnten nicht zugeordnet werden.", "{n} não puderam ser identificados.", "{n} non sono stati riconosciuti."],
+      "Each shows as watched when you open it.": ["Cada uno aparece como visto al abrirlo.", "Chacun s’affiche comme vu quand vous l’ouvrez.", "Jeder Titel erscheint als gesehen, wenn du ihn öffnest.", "Cada um aparece como assistido quando você abre.", "Ognuno risulta visto quando lo apri."],
+      "That file couldn't be read": ["No se pudo leer ese archivo", "Impossible de lire ce fichier", "Diese Datei konnte nicht gelesen werden", "Não foi possível ler esse arquivo", "Impossibile leggere questo file"],
+      "That doesn't look like a key: copy it again from the page linked here.": ["Eso no parece una clave: cópiala de nuevo desde la página enlazada aquí.", "Ça ne ressemble pas à une clé : copiez-la à nouveau depuis la page indiquée ici.", "Das sieht nicht nach einem Schlüssel aus: Kopier ihn noch einmal von der hier verlinkten Seite.", "Isso não parece uma chave: copie de novo da página indicada aqui.", "Non sembra una chiave: copiala di nuovo dalla pagina indicata qui."],
+      "{name} didn't accept that key.": ["{name} no aceptó esa clave.", "{name} n’a pas accepté cette clé.", "{name} hat diesen Schlüssel nicht angenommen.", "{name} não aceitou essa chave.", "{name} non ha accettato questa chiave."],
+      "Works in the Hank desktop, Android and iPhone apps": ["Funciona en las apps de Hank para escritorio, Android e iPhone", "Fonctionne dans les apps Hank pour ordinateur, Android et iPhone", "Funktioniert in den Hank-Apps für Desktop, Android und iPhone", "Funciona nos apps do Hank para computador, Android e iPhone", "Funziona nelle app di Hank per desktop, Android e iPhone"],
+      "Checking with {name}…": ["Comprobando con {name}…", "Vérification auprès de {name}…", "Wird bei {name} geprüft…", "Verificando com {name}…", "Verifica con {name}…"],
+      "Not added": ["Sin añadir", "Non ajouté", "Nicht hinzugefügt", "Não adicionado", "Non aggiunto"],
+      "{name} no longer accepts this key: add it again": ["{name} ya no acepta esta clave: vuelve a añadirla", "{name} n’accepte plus cette clé : ajoutez-la à nouveau", "{name} akzeptiert diesen Schlüssel nicht mehr: Füg ihn erneut hinzu", "{name} não aceita mais esta chave: adicione de novo", "{name} non accetta più questa chiave: aggiungila di nuovo"],
+      "Added": ["Añadida", "Ajouté", "Hinzugefügt", "Adicionado", "Aggiunto"],
+      "Premium has ended": ["El premium ha terminado", "Le premium est terminé", "Premium ist abgelaufen", "O premium acabou", "Il premium è scaduto"],
+      "Premium for 1 more day": ["Premium 1 día más", "Premium encore 1 jour", "Premium noch 1 Tag", "Premium por mais 1 dia", "Premium per un altro giorno"],
+      "Premium for {n} more days": ["Premium {n} días más", "Premium encore {n} jours", "Premium noch {n} Tage", "Premium por mais {n} dias", "Premium per altri {n} giorni"],
+      "{name} API key": ["Clave API de {name}", "Clé API {name}", "{name}-API-Schlüssel", "Chave de API do {name}", "Chiave API di {name}"],
+      "API key": ["Clave API", "Clé API", "API-Schlüssel", "Chave de API", "Chiave API"],
+      "Add": ["Añadir", "Ajouter", "Hinzufügen", "Adicionar", "Aggiungi"],
+      "Get your key": ["Consigue tu clave", "Obtenir votre clé", "Schlüssel holen", "Pegue sua chave", "Ottieni la chiave"],
+      "Optional. Keys stay on this device: they aren't synced, and each goes only to its own service.": ["Opcional. Las claves se quedan en este dispositivo: no se sincronizan y cada una va solo a su propio servicio.", "Facultatif. Les clés restent sur cet appareil : elles ne sont pas synchronisées et chacune ne va qu’à son propre service.", "Optional. Schlüssel bleiben auf diesem Gerät: Sie werden nicht synchronisiert und gehen jeweils nur an ihren eigenen Dienst.", "Opcional. As chaves ficam neste dispositivo: não são sincronizadas e cada uma vai só para o próprio serviço.", "Facoltativo. Le chiavi restano su questo dispositivo: non vengono sincronizzate e ognuna va solo al proprio servizio."],
+      "Your addons (Torrentio and others) keep their own debrid settings. These are for Hank's own debrid features, starting with caching progress.": ["Tus complementos (Torrentio y otros) mantienen sus propios ajustes de debrid. Estos son para las funciones debrid de Hank, empezando por el progreso de la caché.", "Vos extensions (Torrentio et autres) gardent leurs propres réglages debrid. Ceux-ci servent aux fonctions debrid de Hank, à commencer par la progression de la mise en cache.", "Deine Add-ons (Torrentio und andere) behalten ihre eigenen Debrid-Einstellungen. Diese hier sind für Hanks eigene Debrid-Funktionen, angefangen beim Cache-Fortschritt.", "Seus complementos (Torrentio e outros) mantêm as próprias configurações de debrid. Estas são para os recursos de debrid do Hank, começando pelo progresso do cache.", "I tuoi addon (Torrentio e altri) mantengono le proprie impostazioni debrid. Queste servono alle funzioni debrid di Hank, a partire dall’avanzamento della cache."],
+      "1 day": ["1 día", "1 jour", "1 Tag", "1 dia", "1 giorno"],
+      "{n} days": ["{n} días", "{n} jours", "{n} Tage", "{n} dias", "{n} giorni"],
+      "1 series": ["1 serie", "1 série", "1 Serie", "1 série", "1 serie"],
+      "{n} series": ["{n} series", "{n} séries", "{n} Serien", "{n} séries", "{n} serie"],
+      "About this video": ["Sobre este vídeo", "À propos de cette vidéo", "Über dieses Video", "Sobre este vídeo", "Informazioni su questo video"],
+      "Add to my debrid": ["Añadir a mi debrid", "Ajouter à mon debrid", "Zu meinem Debrid hinzufügen", "Adicionar ao meu debrid", "Aggiungi al mio debrid"],
+      "Adding…": ["Añadiendo…", "Ajout…", "Wird hinzugefügt…", "Adicionando…", "Aggiunta in corso…"],
+      "Cached: play": ["En caché: reproducir", "En cache : lire", "Im Cache: abspielen", "Em cache: reproduzir", "In cache: riproduci"],
+      "Caching {pct}%": ["Guardando en caché {pct}%", "Mise en cache {pct} %", "Wird zwischengespeichert {pct} %", "Armazenando em cache {pct}%", "Memorizzazione in cache {pct}%"],
+      "Failed on {service}: try another": ["Falló en {service}: prueba otro", "Échec sur {service} : essayez-en un autre", "Fehlgeschlagen bei {service}: probier einen anderen", "Falhou no {service}: tente outro", "Non riuscito su {service}: provane un altro"],
+      "Key refused: see Debrid accounts": ["Clave rechazada: mira Cuentas debrid", "Clé refusée : voir Comptes debrid", "Schlüssel abgelehnt: siehe Debrid-Konten", "Chave recusada: veja Contas debrid", "Chiave rifiutata: vedi Account debrid"],
+      "Couldn't add it: try again": ["No se pudo añadir: inténtalo de nuevo", "Ajout impossible : réessayez", "Konnte nicht hinzugefügt werden: versuch es noch mal", "Não foi possível adicionar: tente de novo", "Impossibile aggiungerlo: riprova"],
+      "My {year}": ["Mi {year}", "Mon année {year}", "Mein {year}", "Meu {year}", "Il mio {year}"],
+      "watched": ["vistos", "regardées", "geschaut", "assistidas", "di visione"],
+      "Most watched": ["Lo más visto", "Les plus regardés", "Am meisten geschaut", "Mais assistidos", "I più visti"],
+      "Most watched in {year}": ["Lo más visto en {year}", "Les plus regardés en {year}", "Am meisten geschaut {year}", "Mais assistidos em {year}", "I più visti nel {year}"],
+      "Top genre: {genre}": ["Género principal: {genre}", "Genre préféré : {genre}", "Top-Genre: {genre}", "Gênero principal: {genre}", "Genere preferito: {genre}"],
+      "Top genres in {year}": ["Géneros principales en {year}", "Genres préférés en {year}", "Top-Genres {year}", "Principais gêneros em {year}", "Generi preferiti nel {year}"],
+      "Longest streak: 1 day": ["Racha más larga: 1 día", "Plus longue série : 1 jour", "Längste Serie: 1 Tag", "Maior sequência: 1 dia", "Serie più lunga: 1 giorno"],
+      "Longest streak: {n} days": ["Racha más larga: {n} días", "Plus longue série : {n} jours", "Längste Serie: {n} Tage", "Maior sequência: {n} dias", "Serie più lunga: {n} giorni"],
+      "{name} · counted by Hank since {since} · {total} in total": ["{name} · contado por Hank desde el {since} · {total} en total", "{name} · compté par Hank depuis le {since} · {total} au total", "{name} · von Hank gezählt seit {since} · {total} insgesamt", "{name} · contado pelo Hank desde {since} · {total} no total", "{name} · contato da Hank dal {since} · {total} in tutto"],
+      "Switch viewer": ["Cambiar de perfil", "Changer de profil", "Profil wechseln", "Trocar de perfil", "Cambia profilo"],
+      "Save my year": ["Guardar mi año", "Enregistrer mon année", "Mein Jahr speichern", "Salvar meu ano", "Salva il mio anno"],
+      "Streak": ["Racha", "Série", "Serie", "Sequência", "Serie"],
+      "best {n}": ["récord {n}", "record {n}", "Rekord {n}", "recorde {n}", "record {n}"],
+      "Last 30 days": ["Últimos 30 días", "30 derniers jours", "Letzte 30 Tage", "Últimos 30 dias", "Ultimi 30 giorni"],
+      "Nothing yet this year. Start watching and it shows up here.": ["Nada todavía este año. Empieza a ver algo y aparecerá aquí.", "Rien pour l’instant cette année. Regardez quelque chose et ça s’affichera ici.", "Dieses Jahr noch nichts. Schau etwas, dann erscheint es hier.", "Nada ainda este ano. Comece a assistir e aparecerá aqui.", "Ancora niente quest’anno. Inizia a guardare e comparirà qui."],
+      "Genres appear once you've watched a few titles.": ["Los géneros aparecen cuando hayas visto algunos títulos.", "Les genres s’affichent une fois quelques titres regardés.", "Genres erscheinen, sobald du ein paar Titel geschaut hast.", "Os gêneros aparecem depois que você assistir a alguns títulos.", "I generi compaiono dopo che avrai guardato qualche titolo."],
+      "Habits": ["Hábitos", "Habitudes", "Gewohnheiten", "Hábitos", "Abitudini"],
+      "Favourite time": ["Hora favorita", "Heure préférée", "Lieblingszeit", "Horário favorito", "Orario preferito"],
+      "Busiest day": ["Día con más actividad", "Jour le plus chargé", "Aktivster Tag", "Dia mais movimentado", "Giorno più attivo"],
+      "In your Stremio library": ["En tu biblioteca de Stremio", "Dans votre bibliothèque Stremio", "In deiner Stremio-Bibliothek", "Na sua biblioteca do Stremio", "Nella tua libreria di Stremio"],
+      "Stats stay on this PC (saved with Hank's data, per viewer). Only time spent actually playing counts.": ["Las estadísticas se quedan en este PC (guardadas con los datos de Hank, por perfil). Solo cuenta el tiempo de reproducción real.", "Les statistiques restent sur ce PC (enregistrées avec les données de Hank, par profil). Seul le temps de lecture réel compte.", "Die Statistik bleibt auf diesem PC (mit Hanks Daten gespeichert, pro Profil). Nur echte Wiedergabezeit zählt.", "As estatísticas ficam neste PC (salvas com os dados do Hank, por perfil). Só conta o tempo realmente assistindo.", "Le statistiche restano su questo PC (salvate con i dati di Hank, per profilo). Conta solo il tempo di riproduzione effettivo."],
+      "Episode {n}": ["Episodio {n}", "Épisode {n}", "Folge {n}", "Episódio {n}", "Episodio {n}"],
+      "Live TV": ["TV en directo", "TV en direct", "Live-TV", "TV ao vivo", "TV in diretta"],
+      "Channels from your addons": ["Canales de tus complementos", "Chaînes de vos extensions", "Sender aus deinen Add-ons", "Canais dos seus complementos", "Canali dai tuoi addon"],
+      "Loading channels…": ["Cargando canales…", "Chargement des chaînes…", "Sender werden geladen…", "Carregando canais…", "Caricamento dei canali…"],
+      "Couldn't load the channels. Try again in a moment.": ["No se pudieron cargar los canales. Inténtalo de nuevo en un momento.", "Impossible de charger les chaînes. Réessayez dans un instant.", "Die Sender konnten nicht geladen werden. Versuch es gleich noch mal.", "Não foi possível carregar os canais. Tente de novo em instantes.", "Impossibile caricare i canali. Riprova tra un momento."],
+      "None of your addons has TV channels.": ["Ninguno de tus complementos tiene canales de TV.", "Aucune de vos extensions n’a de chaînes TV.", "Keines deiner Add-ons hat TV-Sender.", "Nenhum dos seus complementos tem canais de TV.", "Nessuno dei tuoi addon ha canali TV."],
+      "Your TV addons have no channels right now.": ["Tus complementos de TV no tienen canales ahora mismo.", "Vos extensions TV n’ont aucune chaîne pour le moment.", "Deine TV-Add-ons haben gerade keine Sender.", "Seus complementos de TV não têm canais agora.", "I tuoi addon TV non hanno canali al momento."],
+      "Now": ["Ahora", "En ce moment", "Jetzt", "Agora", "Ora"],
+      "Cast to a Chromecast": ["Enviar a un Chromecast", "Caster vers un Chromecast", "An Chromecast streamen", "Transmitir para um Chromecast", "Trasmetti a un Chromecast"],
+      "No Chromecast found on this network": ["No se encontró ningún Chromecast en esta red", "Aucun Chromecast trouvé sur ce réseau", "Kein Chromecast in diesem Netzwerk gefunden", "Nenhum Chromecast encontrado nesta rede", "Nessun Chromecast trovato su questa rete"],
+      "Cast to": ["Enviar a", "Caster vers", "Streamen an", "Transmitir para", "Trasmetti a"],
+      "Starting…": ["Iniciando…", "Démarrage…", "Wird gestartet…", "Iniciando…", "Avvio…"],
+      "Playing on your TV": ["Reproduciendo en tu TV", "Lecture sur votre TV", "Läuft auf deinem Fernseher", "Reproduzindo na sua TV", "In riproduzione sulla tua TV"],
+      "Couldn't cast to {name}": ["No se pudo enviar a {name}", "Impossible de caster vers {name}", "Streamen an {name} fehlgeschlagen", "Não foi possível transmitir para {name}", "Impossibile trasmettere a {name}"],
+      "Couldn't cast to the Chromecast": ["No se pudo enviar al Chromecast", "Impossible de caster vers le Chromecast", "Streamen an den Chromecast fehlgeschlagen", "Não foi possível transmitir para o Chromecast", "Impossibile trasmettere al Chromecast"],
+      "Casting to {name}": ["Enviando a {name}", "Cast vers {name}", "Streamt an {name}", "Transmitindo para {name}", "Trasmissione su {name}"],
+      "Stop casting": ["Dejar de enviar", "Arrêter le cast", "Streamen beenden", "Parar de transmitir", "Interrompi trasmissione"],
+      "Your debrid cloud": ["Tu nube debrid", "Votre cloud debrid", "Deine Debrid-Cloud", "Sua nuvem debrid", "Il tuo cloud debrid"],
+      "From your Letterboxd": ["De tu Letterboxd", "Depuis votre Letterboxd", "Aus deinem Letterboxd", "Do seu Letterboxd", "Dal tuo Letterboxd"],
+      "Move, hide or rename rows, whichever addon they come from. Saved for this viewer.": ["Mueve, oculta o renombra filas, sea cual sea el complemento del que vengan. Se guarda para este perfil.", "Déplacez, masquez ou renommez les rangées, quelle que soit l’extension d’origine. Enregistré pour ce profil.", "Verschiebe, verstecke oder benenne Reihen um, egal von welchem Add-on sie kommen. Gilt für dieses Profil.", "Mova, oculte ou renomeie fileiras, seja qual for o complemento de origem. Salvo para este perfil.", "Sposta, nascondi o rinomina le righe, da qualunque addon provengano. Salvato per questo profilo."],
+      "Movie": ["Película", "Film", "Film", "Filme", "Film"],
+      "Home has no rows yet. Open Home first, or add a catalog addon.": ["Inicio aún no tiene filas. Abre Inicio primero o añade un complemento de catálogo.", "L’accueil n’a pas encore de rangées. Ouvrez d’abord l’accueil ou ajoutez une extension de catalogue.", "Die Startseite hat noch keine Reihen. Öffne zuerst die Startseite oder füge ein Katalog-Add-on hinzu.", "O Início ainda não tem fileiras. Abra o Início primeiro ou adicione um complemento de catálogo.", "La Home non ha ancora righe. Apri prima la Home o aggiungi un addon di catalogo."],
+      "Trailer sound": ["Sonido del tráiler", "Son de la bande-annonce", "Trailer-Ton", "Som do trailer", "Audio del trailer"],
+      "Watch trailer full screen": ["Ver el tráiler a pantalla completa", "Regarder la bande-annonce en plein écran", "Trailer im Vollbild ansehen", "Ver o trailer em tela cheia", "Guarda il trailer a schermo intero"],
+      "Full screen": ["Pantalla completa", "Plein écran", "Vollbild", "Tela cheia", "Schermo intero"],
+      "{title} trailer": ["Tráiler de {title}", "Bande-annonce de {title}", "Trailer zu {title}", "Trailer de {title}", "Trailer di {title}"],
+      "Trailer": ["Tráiler", "Bande-annonce", "Trailer", "Trailer", "Trailer"],
+      "Close trailer": ["Cerrar tráiler", "Fermer la bande-annonce", "Trailer schließen", "Fechar trailer", "Chiudi trailer"],
+      "Close (Esc)": ["Cerrar (Esc)", "Fermer (Échap)", "Schließen (Esc)", "Fechar (Esc)", "Chiudi (Esc)"],
+      "Pause": ["Pausar", "Pause", "Pausieren", "Pausar", "Pausa"],
+      "Pause (Space)": ["Pausa (Espacio)", "Pause (Espace)", "Pause (Leertaste)", "Pausar (Espaço)", "Pausa (Spazio)"],
+      "Play (Space)": ["Reproducir (Espacio)", "Lecture (Espace)", "Abspielen (Leertaste)", "Reproduzir (Espaço)", "Riproduci (Spazio)"],
+      "Mute (M)": ["Silenciar (M)", "Couper le son (M)", "Stumm (M)", "Silenciar (M)", "Disattiva audio (M)"],
+      "Unmute": ["Activar sonido", "Remettre le son", "Ton an", "Ativar som", "Riattiva audio"],
+      "Unmute (M)": ["Activar sonido (M)", "Remettre le son (M)", "Ton an (M)", "Ativar som (M)", "Riattiva audio (M)"],
+      "From animefillerlist.com": ["De animefillerlist.com", "D’après animefillerlist.com", "Von animefillerlist.com", "De animefillerlist.com", "Da animefillerlist.com"],
+      "Link": ["Enlace", "Lien", "Link", "Link", "Link"],
+      "1 seed": ["1 semilla", "1 source", "1 Seed", "1 seed", "1 seed"],
+      "{n} seeds": ["{n} semillas", "{n} sources", "{n} Seeds", "{n} seeds", "{n} seed"],
+      "Download": ["Descargar", "Télécharger", "Herunterladen", "Baixar", "Scarica"],
+      "Best match": ["Mejor opción", "Meilleur choix", "Beste Wahl", "Melhor opção", "Scelta migliore"],
+      "Torrents need the Hank app or a debrid service": ["Los torrents necesitan la app de Hank o un servicio debrid", "Les torrents demandent l’app Hank ou un service debrid", "Torrents brauchen die Hank-App oder einen Debrid-Dienst", "Torrents precisam do app Hank ou de um serviço debrid", "I torrent richiedono l’app Hank o un servizio debrid"],
+      "This needs the Hank app or a debrid service": ["Esto necesita la app de Hank o un servicio debrid", "Il faut l’app Hank ou un service debrid", "Dafür brauchst du die Hank-App oder einen Debrid-Dienst", "Isso precisa do app Hank ou de um serviço debrid", "Serve l’app Hank o un servizio debrid"],
+      "It's a torrent, and a browser can't download torrents.": ["Es un torrent, y un navegador no puede descargar torrents.", "C’est un torrent, et un navigateur ne peut pas télécharger de torrents.", "Es ist ein Torrent, und ein Browser kann keine Torrents laden.", "É um torrent, e um navegador não consegue baixar torrents.", "È un torrent, e un browser non può scaricare torrent."],
+      "Get the Hank app": ["Descarga la app de Hank", "Installez l’app Hank", "Hol dir die Hank-App", "Baixe o app Hank", "Scarica l’app Hank"],
+      "for Windows, Mac, Linux, TV or your phone: torrents play there, nothing else needed.": ["para Windows, Mac, Linux, TV o tu móvil: ahí los torrents se reproducen sin nada más.", "pour Windows, Mac, Linux, TV ou votre téléphone : les torrents y sont lus, rien d’autre à faire.", "für Windows, Mac, Linux, TV oder dein Handy: Dort laufen Torrents, sonst brauchst du nichts.", "para Windows, Mac, Linux, TV ou seu celular: lá os torrents tocam, sem mais nada.", "per Windows, Mac, Linux, TV o il telefono: lì i torrent si riproducono, non serve altro."],
+      "Or add a debrid service": ["O añade un servicio debrid", "Ou ajoutez un service debrid", "Oder füge einen Debrid-Dienst hinzu", "Ou adicione um serviço debrid", "Oppure aggiungi un servizio debrid"],
+      "(Real-Debrid, TorBox, AllDebrid…) to Torrentio: its streams then play right here in the browser.": ["(Real-Debrid, TorBox, AllDebrid…) a Torrentio: así sus streams se reproducen aquí mismo, en el navegador.", "(Real-Debrid, TorBox, AllDebrid…) à Torrentio : ses flux se lisent alors ici, dans le navigateur.", "(Real-Debrid, TorBox, AllDebrid…) zu Torrentio: Dann laufen seine Streams direkt hier im Browser.", "(Real-Debrid, TorBox, AllDebrid…) ao Torrentio: assim os streams tocam aqui mesmo, no navegador.", "(Real-Debrid, TorBox, AllDebrid…) a Torrentio: i suoi stream si riproducono qui, nel browser."],
+      "Set up Torrentio": ["Configurar Torrentio", "Configurer Torrentio", "Torrentio einrichten", "Configurar Torrentio", "Configura Torrentio"],
+      "Get the app": ["Descargar la app", "Obtenir l’app", "App holen", "Baixar o app", "Scarica l’app"],
+      "Surprise me": ["Sorpréndeme", "Surprenez-moi", "Überrasch mich", "Me surpreenda", "Sorprendimi"],
+      "Genre": ["Género", "Genre", "Genre", "Gênero", "Genere"],
+      "All genres": ["Todos los géneros", "Tous les genres", "Alle Genres", "Todos os gêneros", "Tutti i generi"],
+      "Nothing in your library is watched yet.": ["Aún no has visto nada de tu biblioteca.", "Vous n’avez encore rien vu de votre bibliothèque.", "In deiner Bibliothek ist noch nichts gesehen.", "Você ainda não assistiu nada da sua biblioteca.", "Non hai ancora visto nulla della tua libreria."],
+      "You've watched everything in your library.": ["Has visto todo lo de tu biblioteca.", "Vous avez tout vu dans votre bibliothèque.", "Du hast alles in deiner Bibliothek gesehen.", "Você assistiu tudo da sua biblioteca.", "Hai visto tutto nella tua libreria."],
+      "{n} folders at most": ["{n} carpetas como máximo", "{n} dossiers au maximum", "Höchstens {n} Ordner", "No máximo {n} pastas", "Al massimo {n} cartelle"],
+      "{n} titles a folder at most": ["{n} títulos por carpeta como máximo", "{n} titres par dossier au maximum", "Höchstens {n} Titel pro Ordner", "No máximo {n} títulos por pasta", "Al massimo {n} titoli per cartella"],
+      "1 title marked watched": ["1 título marcado como visto", "1 titre marqué comme vu", "1 Titel als gesehen markiert", "1 título marcado como assistido", "1 titolo segnato come visto"],
+      "1 title marked unwatched": ["1 título marcado como no visto", "1 titre marqué comme non vu", "1 Titel als ungesehen markiert", "1 título marcado como não assistido", "1 titolo segnato come non visto"],
+      "{n} titles marked watched": ["{n} títulos marcados como vistos", "{n} titres marqués comme vus", "{n} Titel als gesehen markiert", "{n} títulos marcados como assistidos", "{n} titoli segnati come visti"],
+      "{n} titles marked unwatched": ["{n} títulos marcados como no vistos", "{n} titres marqués comme non vus", "{n} Titel als ungesehen markiert", "{n} títulos marcados como não assistidos", "{n} titoli segnati come non visti"],
+      "Shared list link or code": ["Enlace o código de la lista compartida", "Lien ou code de la liste partagée", "Link oder Code der geteilten Liste", "Link ou código da lista compartilhada", "Link o codice della lista condivisa"],
+      "Paste a shared list link or code": ["Pega el enlace o código de una lista compartida", "Collez le lien ou le code d’une liste partagée", "Link oder Code einer geteilten Liste einfügen", "Cole o link ou código de uma lista compartilhada", "Incolla il link o il codice di una lista condivisa"],
+      "Folder name": ["Nombre de la carpeta", "Nom du dossier", "Ordnername", "Nome da pasta", "Nome della cartella"],
+      "Save": ["Guardar", "Enregistrer", "Speichern", "Salvar", "Salva"],
+      "All": ["Todo", "Tout", "Alle", "Tudo", "Tutto"],
+      "+ New folder": ["+ Nueva carpeta", "+ Nouveau dossier", "+ Neuer Ordner", "+ Nova pasta", "+ Nuova cartella"],
+      "Open a shared list": ["Abrir una lista compartida", "Ouvrir une liste partagée", "Geteilte Liste öffnen", "Abrir uma lista compartilhada", "Apri una lista condivisa"],
+      "Marking…": ["Marcando…", "Marquage…", "Wird markiert…", "Marcando…", "Segno…"],
+      "Add or remove titles": ["Añadir o quitar títulos", "Ajouter ou retirer des titres", "Titel hinzufügen oder entfernen", "Adicionar ou remover títulos", "Aggiungi o togli titoli"],
+      "Share": ["Compartir", "Partager", "Teilen", "Compartilhar", "Condividi"],
+      "Press a title to put it in this folder or take it out": ["Pulsa un título para meterlo en esta carpeta o sacarlo", "Appuyez sur un titre pour l’ajouter à ce dossier ou l’en retirer", "Drück auf einen Titel, um ihn in diesen Ordner zu legen oder herauszunehmen", "Toque em um título para colocá-lo nesta pasta ou tirá-lo", "Premi un titolo per metterlo in questa cartella o toglierlo"],
+      "Mark all watched": ["Marcar todo como visto", "Tout marquer comme vu", "Alle als gesehen markieren", "Marcar tudo como assistido", "Segna tutto come visto"],
+      "Mark all unwatched": ["Marcar todo como no visto", "Tout marquer comme non vu", "Alle als ungesehen markieren", "Marcar tudo como não assistido", "Segna tutto come non visto"],
+      "Delete folder": ["Eliminar carpeta", "Supprimer le dossier", "Ordner löschen", "Excluir pasta", "Elimina cartella"],
+      "Newest": ["Más recientes", "Plus récents", "Neueste", "Mais recentes", "Più recenti"],
+      "Oldest": ["Más antiguos", "Plus anciens", "Älteste", "Mais antigos", "Più vecchi"],
+      "Top rated": ["Mejor valorados", "Mieux notés", "Am besten bewertet", "Mais bem avaliados", "I più votati"],
+      "Disc quality": ["Calidad de disco", "Qualité disque", "Disc-Qualität", "Qualidade de disco", "Qualità disco"],
+      "Blu-ray": ["Blu-ray", "Blu-ray", "Blu-ray", "Blu-ray", "Blu-ray"],
+      "Web": ["Web", "Web", "Web", "Web", "Web"],
+      "TV broadcast": ["Emisión de TV", "Diffusion TV", "TV-Ausstrahlung", "Transmissão de TV", "Trasmissione TV"],
+      "Cinema recording": ["Grabación en cine", "Enregistrement en salle", "Kinoaufnahme", "Gravação de cinema", "Registrazione al cinema"],
+      "That list is too big.": ["Esa lista es demasiado grande.", "Cette liste est trop grande.", "Diese Liste ist zu groß.", "Essa lista é grande demais.", "Questa lista è troppo grande."],
+      "That isn't a Hank list link or code.": ["Eso no es un enlace ni un código de lista de Hank.", "Ce n’est pas un lien ni un code de liste Hank.", "Das ist kein Hank-Listenlink und kein Listencode.", "Isso não é um link nem um código de lista do Hank.", "Questo non è un link né un codice di lista di Hank."],
+      "That code is damaged: copy it again.": ["Ese código está dañado: vuelve a copiarlo.", "Ce code est abîmé : copiez-le à nouveau.", "Der Code ist beschädigt: Kopiere ihn noch einmal.", "Esse código está danificado: copie de novo.", "Il codice è danneggiato: copialo di nuovo."],
+      "This app is too old to open shared lists: update it (or its WebView) first.": ["Esta app es demasiado antigua para abrir listas compartidas: actualízala (o su WebView) primero.", "Cette app est trop ancienne pour ouvrir les listes partagées : mettez-la à jour (ou sa WebView) d’abord.", "Diese App ist zu alt für geteilte Listen: Aktualisiere zuerst die App (oder ihr WebView).", "Este app é antigo demais para abrir listas compartilhadas: atualize-o (ou o WebView) primeiro.", "Questa app è troppo vecchia per aprire le liste condivise: aggiornala (o la sua WebView) prima."],
+      "That list has no titles Hank can open.": ["Esa lista no tiene títulos que Hank pueda abrir.", "Cette liste ne contient aucun titre que Hank peut ouvrir.", "Diese Liste hat keine Titel, die Hank öffnen kann.", "Essa lista não tem títulos que o Hank consiga abrir.", "Questa lista non ha titoli che Hank possa aprire."],
+      "Shared list": ["Lista compartida", "Liste partagée", "Geteilte Liste", "Lista compartilhada", "Lista condivisa"],
+      "A list someone shared with you: 1 title ({dropped} Hank couldn't read left out).": ["Una lista que alguien compartió contigo: 1 título ({dropped} que Hank no pudo leer, fuera).", "Une liste qu’on vous a partagée : 1 titre ({dropped} que Hank n’a pas pu lire, laissés de côté).", "Eine Liste, die jemand mit dir geteilt hat: 1 Titel ({dropped}, die Hank nicht lesen konnte, fehlen).", "Uma lista que alguém compartilhou com você: 1 título ({dropped} que o Hank não conseguiu ler ficaram de fora).", "Una lista che qualcuno ha condiviso con te: 1 titolo ({dropped} che Hank non ha potuto leggere esclusi)."],
+      "A list someone shared with you: {n} titles ({dropped} Hank couldn't read left out).": ["Una lista que alguien compartió contigo: {n} títulos ({dropped} que Hank no pudo leer, fuera).", "Une liste qu’on vous a partagée : {n} titres ({dropped} que Hank n’a pas pu lire, laissés de côté).", "Eine Liste, die jemand mit dir geteilt hat: {n} Titel ({dropped}, die Hank nicht lesen konnte, fehlen).", "Uma lista que alguém compartilhou com você: {n} títulos ({dropped} que o Hank não conseguiu ler ficaram de fora).", "Una lista che qualcuno ha condiviso con te: {n} titoli ({dropped} che Hank non ha potuto leggere esclusi)."],
+      "A list someone shared with you: 1 title.": ["Una lista que alguien compartió contigo: 1 título.", "Une liste qu’on vous a partagée : 1 titre.", "Eine Liste, die jemand mit dir geteilt hat: 1 Titel.", "Uma lista que alguém compartilhou com você: 1 título.", "Una lista che qualcuno ha condiviso con te: 1 titolo."],
+      "A list someone shared with you: {n} titles.": ["Una lista que alguien compartió contigo: {n} títulos.", "Une liste qu’on vous a partagée : {n} titres.", "Eine Liste, die jemand mit dir geteilt hat: {n} Titel.", "Uma lista que alguém compartilhou com você: {n} títulos.", "Una lista che qualcuno ha condiviso con te: {n} titoli."],
+      "Nothing to share": ["Nada que compartir", "Rien à partager", "Nichts zu teilen", "Nada para compartilhar", "Niente da condividere"],
+      "Only titles with IMDb ids can be shared, and this folder has none.": ["Solo se pueden compartir títulos con ID de IMDb, y esta carpeta no tiene ninguno.", "Seuls les titres avec un identifiant IMDb peuvent être partagés, et ce dossier n’en a aucun.", "Nur Titel mit IMDb-ID lassen sich teilen, und dieser Ordner hat keine.", "Só títulos com ID do IMDb podem ser compartilhados, e esta pasta não tem nenhum.", "Si possono condividere solo titoli con ID IMDb, e questa cartella non ne ha."],
+      "1 title ({left} without IMDb ids left out).": ["1 título ({left} sin ID de IMDb, fuera).", "1 titre ({left} sans identifiant IMDb laissés de côté).", "1 Titel ({left} ohne IMDb-ID weggelassen).", "1 título ({left} sem ID do IMDb ficaram de fora).", "1 titolo ({left} senza ID IMDb esclusi)."],
+      "{count} titles ({left} without IMDb ids left out).": ["{count} títulos ({left} sin ID de IMDb, fuera).", "{count} titres ({left} sans identifiant IMDb laissés de côté).", "{count} Titel ({left} ohne IMDb-ID weggelassen).", "{count} títulos ({left} sem ID do IMDb ficaram de fora).", "{count} titoli ({left} senza ID IMDb esclusi)."],
+      "1 title.": ["1 título.", "1 titre.", "1 Titel.", "1 título.", "1 titolo."],
+      "{count} titles.": ["{count} títulos.", "{count} titres.", "{count} Titel.", "{count} títulos.", "{count} titoli."],
+      "Share “{name}”": ["Compartir «{name}»", "Partager « {name} »", "„{name}“ teilen", "Compartilhar “{name}”", "Condividi «{name}»"],
+      "Send this link: in Hank (or Stremio with Hank's plugin) it opens the list. Or paste it into Library → Open a shared list.": ["Envía este enlace: en Hank (o en Stremio con el plugin de Hank) abre la lista. O pégalo en Biblioteca → Abrir una lista compartida.", "Envoyez ce lien : dans Hank (ou Stremio avec le plugin Hank), il ouvre la liste. Ou collez-le dans Bibliothèque → Ouvrir une liste partagée.", "Schick diesen Link: In Hank (oder Stremio mit Hanks Plugin) öffnet er die Liste. Oder füge ihn unter Bibliothek → Geteilte Liste öffnen ein.", "Envie este link: no Hank (ou no Stremio com o plugin do Hank) ele abre a lista. Ou cole em Biblioteca → Abrir uma lista compartilhada.", "Invia questo link: in Hank (o in Stremio con il plugin di Hank) apre la lista. Oppure incollalo in Libreria → Apri una lista condivisa."],
+      "Link to the list": ["Enlace a la lista", "Lien vers la liste", "Link zur Liste", "Link para a lista", "Link alla lista"],
+      "Share…": ["Compartir…", "Partager…", "Teilen…", "Compartilhar…", "Condividi…"],
+      "Copy link": ["Copiar enlace", "Copier le lien", "Link kopieren", "Copiar link", "Copia link"],
+      "Copied.": ["Copiado.", "Copié.", "Kopiert.", "Copiado.", "Copiato."],
+      "Couldn't copy: select the link and copy it.": ["No se pudo copiar: selecciona el enlace y cópialo.", "Impossible de copier : sélectionnez le lien et copiez-le.", "Kopieren ging nicht: Markiere den Link und kopiere ihn.", "Não deu para copiar: selecione o link e copie.", "Impossibile copiare: seleziona il link e copialo."],
+      "In My List": ["En Mi lista", "Dans Ma liste", "In Meiner Liste", "Na Minha lista", "In La mia lista"],
+      "Add all to My List": ["Añadir todo a Mi lista", "Tout ajouter à Ma liste", "Alle zu Meiner Liste hinzufügen", "Adicionar tudo à Minha lista", "Aggiungi tutto a La mia lista"],
+      "Added 1 title to My List.": ["1 título añadido a Mi lista.", "1 titre ajouté à Ma liste.", "1 Titel zu Meiner Liste hinzugefügt.", "1 título adicionado à Minha lista.", "1 titolo aggiunto a La mia lista."],
+      "Added {n} titles to My List.": ["{n} títulos añadidos a Mi lista.", "{n} titres ajoutés à Ma liste.", "{n} Titel zu Meiner Liste hinzugefügt.", "{n} títulos adicionados à Minha lista.", "{n} titoli aggiunti a La mia lista."],
+      "They're all in My List already.": ["Ya están todos en Mi lista.", "Ils sont déjà tous dans Ma liste.", "Die sind schon alle in Meiner Liste.", "Já estão todos na Minha lista.", "Sono già tutti in La mia lista."],
+      "New episode": ["Nuevo episodio", "Nouvel épisode", "Neue Folge", "Novo episódio", "Nuovo episodio"],
+      "Your debrid service doesn't have this one ready (it's fetching it now). Try again in a few minutes, or pick another stream.": ["Tu servicio debrid aún no lo tiene listo (lo está descargando). Vuelve a intentarlo en unos minutos o elige otro stream.", "Votre service debrid ne l’a pas encore (il le récupère). Réessayez dans quelques minutes ou choisissez un autre flux.", "Dein Debrid-Dienst hat das noch nicht bereit (er holt es gerade). Versuch es in ein paar Minuten noch mal oder nimm einen anderen Stream.", "Seu serviço debrid ainda não tem este pronto (está buscando agora). Tente de novo em alguns minutos ou escolha outro stream.", "Il tuo servizio debrid non ce l’ha ancora pronto (lo sta recuperando). Riprova tra qualche minuto o scegli un altro stream."],
+      "That link doesn't work any more. Pick another stream.": ["Ese enlace ya no funciona. Elige otro stream.", "Ce lien ne marche plus. Choisissez un autre flux.", "Der Link funktioniert nicht mehr. Nimm einen anderen Stream.", "Esse link não funciona mais. Escolha outro stream.", "Questo link non funziona più. Scegli un altro stream."],
+      "None of your addons has a stream for it.": ["Ninguno de tus complementos tiene un stream para esto.", "Aucune de vos extensions n’a de flux pour ce titre.", "Keins deiner Add-ons hat einen Stream dafür.", "Nenhum dos seus complementos tem um stream para isso.", "Nessuno dei tuoi addon ha uno stream per questo."],
+      "No stream is ready to download yet (the ones there need your debrid service to fetch them first).": ["Aún no hay ningún stream listo para descargar (los que hay necesitan que tu servicio debrid los traiga primero).", "Aucun flux n’est encore prêt à télécharger (ceux proposés doivent d’abord être récupérés par votre service debrid).", "Noch kein Stream ist bereit zum Herunterladen (die vorhandenen muss dein Debrid-Dienst erst holen).", "Nenhum stream está pronto para baixar ainda (os que existem precisam ser buscados pelo seu serviço debrid primeiro).", "Nessuno stream è ancora pronto da scaricare (quelli presenti devono prima essere recuperati dal tuo servizio debrid)."],
+      "No debrid or direct stream for it: torrents can't be downloaded here.": ["No hay stream debrid ni directo: aquí no se pueden descargar torrents.", "Aucun flux debrid ou direct : les torrents ne peuvent pas être téléchargés ici.", "Kein Debrid- oder Direkt-Stream dafür: Torrents lassen sich hier nicht herunterladen.", "Não há stream debrid nem direto: torrents não podem ser baixados aqui.", "Nessuno stream debrid o diretto: qui i torrent non si possono scaricare."],
+      "No debrid or direct stream for it: torrents need Hank's streaming server.": ["No hay stream debrid ni directo: los torrents necesitan el servidor de streaming de Hank.", "Aucun flux debrid ou direct : les torrents ont besoin du serveur de streaming de Hank.", "Kein Debrid- oder Direkt-Stream dafür: Torrents brauchen Hanks Streaming-Server.", "Não há stream debrid nem direto: torrents precisam do servidor de streaming do Hank.", "Nessuno stream debrid o diretto: i torrent richiedono il server di streaming di Hank."],
+      "Torrents can't be downloaded here. Pick a debrid or direct stream.": ["Aquí no se pueden descargar torrents. Elige un stream debrid o directo.", "Les torrents ne peuvent pas être téléchargés ici. Choisissez un flux debrid ou direct.", "Torrents lassen sich hier nicht herunterladen. Nimm einen Debrid- oder Direkt-Stream.", "Torrents não podem ser baixados aqui. Escolha um stream debrid ou direto.", "Qui i torrent non si possono scaricare. Scegli uno stream debrid o diretto."],
+      "Torrents need Hank's streaming server, which isn't running.": ["Los torrents necesitan el servidor de streaming de Hank, que no está en marcha.", "Les torrents ont besoin du serveur de streaming de Hank, qui n’est pas lancé.", "Torrents brauchen Hanks Streaming-Server, und der läuft nicht.", "Torrents precisam do servidor de streaming do Hank, que não está rodando.", "I torrent richiedono il server di streaming di Hank, che non è avviato."],
+      "The app didn't take it.": ["La app no lo aceptó.", "L’app ne l’a pas accepté.", "Die App hat es nicht angenommen.", "O app não aceitou.", "L’app non l’ha accettato."],
+      "Download {title}": ["Descargar {title}", "Télécharger {title}", "{title} herunterladen", "Baixar {title}", "Scarica {title}"],
+      "Choose the source myself": ["Elegir la fuente yo mismo", "Choisir la source moi-même", "Quelle selbst wählen", "Escolher a fonte eu mesmo", "Scelgo io la fonte"],
+      "Opens the stream list: press ⬇ on the one you want.": ["Abre la lista de streams: pulsa ⬇ en el que quieras.", "Ouvre la liste des flux : appuyez sur ⬇ sur celui que vous voulez.", "Öffnet die Stream-Liste: Drück ⬇ beim gewünschten Stream.", "Abre a lista de streams: toque em ⬇ no que você quiser.", "Apre la lista degli stream: premi ⬇ su quello che vuoi."],
+      "Always use this quality (change it in Downloads → Settings)": ["Usar siempre esta calidad (cámbiala en Descargas → Ajustes)", "Toujours utiliser cette qualité (à changer dans Téléchargements → Paramètres)", "Immer diese Qualität nehmen (änderbar unter Downloads → Einstellungen)", "Sempre usar esta qualidade (mude em Downloads → Configurações)", "Usa sempre questa qualità (cambiala in Download → Impostazioni)"],
+      "Downloaded · {quality}": ["Descargado · {quality}", "Téléchargé · {quality}", "Heruntergeladen · {quality}", "Baixado · {quality}", "Scaricato · {quality}"],
+      "Downloaded · on this computer": ["Descargado · en este ordenador", "Téléchargé · sur cet ordinateur", "Heruntergeladen · auf diesem Computer", "Baixado · neste computador", "Scaricato · su questo computer"],
+      "Downloaded": ["Descargado", "Téléchargé", "Heruntergeladen", "Baixado", "Scaricato"],
+      "Didn't download: {error}": ["No se descargó: {error}", "Échec du téléchargement : {error}", "Nicht heruntergeladen: {error}", "Não baixou: {error}", "Non scaricato: {error}"],
+      "Waiting to download": ["Esperando para descargar", "En attente de téléchargement", "Wartet auf Download", "Aguardando para baixar", "In attesa di download"],
+      "Downloading {p}%": ["Descargando {p}%", "Téléchargement {p} %", "Lädt herunter {p} %", "Baixando {p}%", "Download {p}%"],
+      "Download the other {n}": ["Descargar los otros {n}", "Télécharger les {n} autres", "Die anderen {n} herunterladen", "Baixar os outros {n}", "Scarica gli altri {n}"],
+      "Download season ({n})": ["Descargar temporada ({n})", "Télécharger la saison ({n})", "Staffel herunterladen ({n})", "Baixar temporada ({n})", "Scarica la stagione ({n})"],
+      "Season downloaded": ["Temporada descargada", "Saison téléchargée", "Staffel heruntergeladen", "Temporada baixada", "Stagione scaricata"],
+      "Download failed": ["Descarga fallida", "Échec du téléchargement", "Download fehlgeschlagen", "Falha no download", "Download non riuscito"],
+      "Waiting…": ["Esperando…", "En attente…", "Wartet…", "Aguardando…", "In attesa…"],
+      "Choose a stream to download: press ⬇ on its right.": ["Elige un stream para descargar: pulsa ⬇ a su derecha.", "Choisissez un flux à télécharger : appuyez sur ⬇ à sa droite.", "Wähl einen Stream zum Herunterladen: Drück rechts daneben auf ⬇.", "Escolha um stream para baixar: toque em ⬇ à direita dele.", "Scegli uno stream da scaricare: premi ⬇ alla sua destra."],
+      "Download this stream": ["Descargar este stream", "Télécharger ce flux", "Diesen Stream herunterladen", "Baixar este stream", "Scarica questo stream"],
+      "{title} · Season {season}": ["{title} · Temporada {season}", "{title} · Saison {season}", "{title} · Staffel {season}", "{title} · Temporada {season}", "{title} · Stagione {season}"],
+      "Play downloaded": ["Reproducir descarga", "Lire le téléchargement", "Download abspielen", "Assistir download", "Riproduci download"],
+      "Delete download": ["Borrar descarga", "Supprimer le téléchargement", "Download löschen", "Apagar download", "Elimina download"],
+      "Try again": ["Reintentar", "Réessayer", "Erneut versuchen", "Tentar de novo", "Riprova"],
+      "Cancel download": ["Cancelar descarga", "Annuler le téléchargement", "Download abbrechen", "Cancelar download", "Annulla download"],
+      "See all downloads": ["Ver todas las descargas", "Voir tous les téléchargements", "Alle Downloads ansehen", "Ver todos os downloads", "Vedi tutti i download"],
+      "Sure?": ["¿Seguro?", "Sûr ?", "Sicher?", "Certeza?", "Sicuro?"],
+      "Delete": ["Borrar", "Supprimer", "Löschen", "Apagar", "Elimina"],
+      "under a minute left": ["queda menos de un minuto", "moins d’une minute restante", "weniger als eine Minute übrig", "falta menos de um minuto", "manca meno di un minuto"],
+      "{m} min left": ["quedan {m} min", "{m} min restantes", "noch {m} Min.", "faltam {m} min", "mancano {m} min"],
+      "{h} h {m} min left": ["quedan {h} h {m} min", "{h} h {m} min restantes", "noch {h} Std. {m} Min.", "faltam {h} h {m} min", "mancano {h} h {m} min"],
+      "{size} · Watched": ["{size} · Visto", "{size} · Vu", "{size} · Gesehen", "{size} · Assistido", "{size} · Visto"],
+      "Didn't download": ["No se descargó", "Non téléchargé", "Nicht heruntergeladen", "Não baixou", "Non scaricato"],
+      "Paused · {p}% of {size}": ["En pausa · {p}% de {size}", "En pause · {p} % de {size}", "Pausiert · {p} % von {size}", "Pausado · {p}% de {size}", "In pausa · {p}% di {size}"],
+      "Paused · {p}%": ["En pausa · {p}%", "En pause · {p} %", "Pausiert · {p} %", "Pausado · {p}%", "In pausa · {p}%"],
+      "Waiting · {p}%": ["Esperando · {p}%", "En attente · {p} %", "Wartet · {p} %", "Aguardando · {p}%", "In attesa · {p}%"],
+      "Waiting to start": ["Esperando para empezar", "En attente de démarrage", "Wartet auf Start", "Aguardando para começar", "In attesa di iniziare"],
+      "{got} of {size}": ["{got} de {size}", "{got} sur {size}", "{got} von {size}", "{got} de {size}", "{got} di {size}"],
+      "Films and episodes saved on this computer, to watch without internet": ["Películas y episodios guardados en este ordenador, para ver sin internet", "Films et épisodes enregistrés sur cet ordinateur, à regarder sans internet", "Filme und Folgen auf diesem Computer, zum Ansehen ohne Internet", "Filmes e episódios salvos neste computador, para assistir sem internet", "Film ed episodi salvati su questo computer, da guardare senza internet"],
+      "Settings": ["Ajustes", "Paramètres", "Einstellungen", "Configurações", "Impostazioni"],
+      "{size} saved": ["{size} guardados", "{size} enregistrés", "{size} gespeichert", "{size} salvos", "{size} salvati"],
+      "Nothing saved": ["Nada guardado", "Rien d’enregistré", "Nichts gespeichert", "Nada salvo", "Niente salvato"],
+      "{saved} · {size} free": ["{saved} · {size} libres", "{saved} · {size} libres", "{saved} · {size} frei", "{saved} · {size} livres", "{saved} · {size} liberi"],
+      "No downloads yet": ["Aún no hay descargas", "Aucun téléchargement pour l’instant", "Noch keine Downloads", "Nenhum download ainda", "Ancora nessun download"],
+      "On a film, press Download. On a series, press ⬇ on an episode, or Download season. You choose the quality each time (or once, in Settings), or press ⬇ on any stream in the list to download exactly that one.": ["En una película, pulsa Descargar. En una serie, pulsa ⬇ en un episodio o Descargar temporada. Eliges la calidad cada vez (o una sola vez, en Ajustes), o pulsa ⬇ en cualquier stream de la lista para descargar justo ese.", "Sur un film, appuyez sur Télécharger. Sur une série, appuyez sur ⬇ sur un épisode, ou sur Télécharger la saison. Vous choisissez la qualité à chaque fois (ou une fois pour toutes, dans Paramètres), ou appuyez sur ⬇ sur n’importe quel flux de la liste pour télécharger exactement celui-là.", "Bei einem Film drück auf Herunterladen. Bei einer Serie drück ⬇ bei einer Folge oder Staffel herunterladen. Du wählst die Qualität jedes Mal (oder einmal, in den Einstellungen), oder drück ⬇ bei einem Stream in der Liste, um genau diesen zu laden.", "Num filme, toque em Baixar. Numa série, toque em ⬇ num episódio ou em Baixar temporada. Você escolhe a qualidade toda vez (ou uma vez só, em Configurações), ou toque em ⬇ em qualquer stream da lista para baixar exatamente esse.", "Su un film, premi Scarica. Su una serie, premi ⬇ su un episodio o Scarica la stagione. Scegli la qualità ogni volta (o una volta sola, in Impostazioni), oppure premi ⬇ su uno stream della lista per scaricare proprio quello."],
+      "Keep it: not watched yet": ["Consérvalo: aún no visto", "Le garder : pas encore vu", "Behalten: noch nicht gesehen", "Manter: ainda não assistido", "Tienilo: non ancora visto"],
+      "Not watched": ["No visto", "Non vu", "Nicht gesehen", "Não assistido", "Non visto"],
+      "Show the file": ["Mostrar el archivo", "Afficher le fichier", "Datei zeigen", "Mostrar o arquivo", "Mostra il file"],
+      "Delete watched ({n})": ["Borrar vistos ({n})", "Supprimer les vus ({n})", "Gesehene löschen ({n})", "Apagar assistidos ({n})", "Elimina visti ({n})"],
+      "Open folder": ["Abrir carpeta", "Ouvrir le dossier", "Ordner öffnen", "Abrir pasta", "Apri cartella"],
+      "Download folder": ["Carpeta de descargas", "Dossier de téléchargement", "Download-Ordner", "Pasta de downloads", "Cartella dei download"],
+      "Where new downloads are saved. Ones already saved stay where they are.": ["Dónde se guardan las nuevas descargas. Las que ya están guardadas se quedan donde están.", "Où les nouveaux téléchargements sont enregistrés. Ceux déjà enregistrés restent où ils sont.", "Wo neue Downloads gespeichert werden. Bereits gespeicherte bleiben, wo sie sind.", "Onde os novos downloads são salvos. Os que já foram salvos ficam onde estão.", "Dove vengono salvati i nuovi download. Quelli già salvati restano dove sono."],
+      "{size} free there.": ["{size} libres ahí.", "{size} libres à cet endroit.", "Dort {size} frei.", "{size} livres lá.", "{size} liberi lì."],
+      "Change…": ["Cambiar…", "Changer…", "Ändern…", "Alterar…", "Cambia…"],
+      "Use the default": ["Usar la predeterminada", "Utiliser celui par défaut", "Standard verwenden", "Usar o padrão", "Usa quella predefinita"],
+      "What the Download buttons save. \"Ask each time\" lets you choose for every download, including picking the exact stream yourself.": ["Lo que guardan los botones de Descargar. «Preguntar cada vez» te deja elegir en cada descarga, incluso el stream exacto.", "Ce que les boutons Télécharger enregistrent. « Demander à chaque fois » vous laisse choisir à chaque téléchargement, y compris le flux exact.", "Was die Download-Tasten speichern. „Jedes Mal fragen“ lässt dich bei jedem Download wählen, auch den genauen Stream.", "O que os botões de Baixar salvam. “Perguntar toda vez” deixa você escolher em cada download, inclusive o stream exato.", "Cosa salvano i pulsanti Scarica. «Chiedi ogni volta» ti fa scegliere per ogni download, anche lo stream esatto."],
+      "Ask each time": ["Preguntar cada vez", "Demander à chaque fois", "Jedes Mal fragen", "Perguntar toda vez", "Chiedi ogni volta"],
+      "Delete watched downloads": ["Borrar descargas vistas", "Supprimer les téléchargements vus", "Gesehene Downloads löschen", "Apagar downloads assistidos", "Elimina i download visti"],
+      "A download counts as watched once you play it to the end in Hank. You can always delete any download yourself.": ["Una descarga cuenta como vista cuando la reproduces hasta el final en Hank. Siempre puedes borrar cualquier descarga tú mismo.", "Un téléchargement compte comme vu une fois lu jusqu’au bout dans Hank. Vous pouvez toujours supprimer un téléchargement vous-même.", "Ein Download gilt als gesehen, wenn du ihn in Hank bis zum Ende abspielst. Du kannst jeden Download jederzeit selbst löschen.", "Um download conta como assistido quando você o reproduz até o fim no Hank. Você sempre pode apagar qualquer download.", "Un download conta come visto quando lo riproduci fino alla fine in Hank. Puoi sempre eliminare un download da te."],
+      "Never: I'll delete them": ["Nunca: los borro yo", "Jamais : je les supprime moi-même", "Nie: Ich lösche sie selbst", "Nunca: eu apago", "Mai: li elimino io"],
+      "As soon as I finish one": ["En cuanto termine una", "Dès que j’en termine un", "Sobald ich einen fertig habe", "Assim que eu terminar um", "Appena ne finisco uno"],
+      "A day after I finish one": ["Un día después de terminar una", "Un jour après en avoir terminé un", "Einen Tag nachdem ich einen fertig habe", "Um dia depois de terminar um", "Un giorno dopo averne finito uno"],
+      "Downloads at once": ["Descargas a la vez", "Téléchargements simultanés", "Downloads gleichzeitig", "Downloads ao mesmo tempo", "Download contemporanei"],
+      "More at once can be quicker on a fast connection.": ["Más a la vez puede ser más rápido con una conexión rápida.", "Plusieurs à la fois peut aller plus vite avec une connexion rapide.", "Mehrere gleichzeitig können bei schneller Verbindung schneller sein.", "Mais ao mesmo tempo pode ser mais rápido numa conexão rápida.", "Più insieme può essere più veloce con una connessione rapida."],
+      "Downloads are ordinary video files with their subtitles beside them, so other players can open them too. Debrid and direct streams download fastest; torrents download through Hank's streaming server from the people sharing them.": ["Las descargas son archivos de vídeo normales con sus subtítulos al lado, así que otros reproductores también pueden abrirlas. Los streams debrid y directos se descargan más rápido; los torrents se descargan con el servidor de streaming de Hank desde quienes los comparten.", "Les téléchargements sont des fichiers vidéo ordinaires avec leurs sous-titres à côté, que d’autres lecteurs peuvent aussi ouvrir. Les flux debrid et directs se téléchargent le plus vite ; les torrents passent par le serveur de streaming de Hank, depuis les personnes qui les partagent.", "Downloads sind normale Videodateien mit ihren Untertiteln daneben, also können auch andere Player sie öffnen. Debrid- und Direkt-Streams laden am schnellsten; Torrents laden über Hanks Streaming-Server von den Leuten, die sie teilen.", "Os downloads são arquivos de vídeo comuns com as legendas ao lado, então outros players também conseguem abrir. Streams debrid e diretos baixam mais rápido; torrents baixam pelo servidor de streaming do Hank, de quem está compartilhando.", "I download sono normali file video con i sottotitoli accanto, quindi anche altri player possono aprirli. Gli stream debrid e diretti si scaricano più in fretta; i torrent si scaricano tramite il server di streaming di Hank da chi li condivide."],
+      "That stream isn't there any more. Open the list again.": ["Ese stream ya no está. Vuelve a abrir la lista.", "Ce flux n’est plus là. Rouvrez la liste.", "Den Stream gibt es nicht mehr. Öffne die Liste noch einmal.", "Esse stream não está mais lá. Abra a lista de novo.", "Quello stream non c’è più. Riapri la lista."],
+      "Couldn't tell which title that's for. Try again.": ["No se pudo saber de qué título es. Vuelve a intentarlo.", "Impossible de savoir à quel titre ça correspond. Réessayez.", "Unklar, zu welchem Titel das gehört. Versuch es noch mal.", "Não deu para saber de qual título é. Tente de novo.", "Non è chiaro a quale titolo si riferisca. Riprova."],
+      "Couldn't find a stream to download.": ["No se encontró ningún stream para descargar.", "Aucun flux à télécharger trouvé.", "Kein Stream zum Herunterladen gefunden.", "Não foi encontrado nenhum stream para baixar.", "Nessuno stream da scaricare trovato."],
+      "Your debrid cloud is off. Turn it on in Settings → Home.": ["Tu nube debrid está desactivada. Actívala en Ajustes → Inicio.", "Votre cloud debrid est désactivé. Activez-le dans Paramètres → Accueil.", "Deine Debrid-Cloud ist aus. Schalte sie unter Einstellungen → Startseite ein.", "Sua nuvem debrid está desligada. Ative em Configurações → Início.", "Il tuo cloud debrid è disattivato. Attivalo in Impostazioni → Home."],
+      "That file isn't in your debrid account any more.": ["Ese archivo ya no está en tu cuenta debrid.", "Ce fichier n’est plus dans votre compte debrid.", "Die Datei ist nicht mehr in deinem Debrid-Konto.", "Esse arquivo não está mais na sua conta debrid.", "Quel file non è più nel tuo account debrid."],
+      "{service} didn't give a link to play. Try again in a moment.": ["{service} no dio un enlace para reproducir. Vuelve a intentarlo en un momento.", "{service} n’a pas donné de lien à lire. Réessayez dans un instant.", "{service} hat keinen Link zum Abspielen geliefert. Versuch es gleich noch mal.", "{service} não deu um link para reproduzir. Tente de novo daqui a pouco.", "{service} non ha dato un link da riprodurre. Riprova tra un attimo."],
+      "Specials": ["Especiales", "Épisodes spéciaux", "Specials", "Especiais", "Speciali"],
+      "Library file": ["Archivo de la biblioteca", "Fichier de la bibliothèque", "Bibliotheksdatei", "Arquivo da biblioteca", "File della libreria"],
+      "The sharpest stream that's ready. Biggest files (a 4K film can be 20 GB or more).": ["El stream más nítido que esté listo. Los archivos más grandes (una película 4K puede pasar de 20 GB).", "Le flux le plus net qui est prêt. Les plus gros fichiers (un film 4K peut dépasser 20 Go).", "Der schärfste Stream, der bereit ist. Die größten Dateien (ein 4K-Film kann 20 GB oder mehr haben).", "O stream mais nítido que estiver pronto. Os maiores arquivos (um filme 4K pode passar de 20 GB).", "Lo stream più nitido già pronto. I file più grandi (un film 4K può superare i 20 GB)."],
+      "Up to 4K.": ["Hasta 4K.", "Jusqu’à 4K.", "Bis 4K.", "Até 4K.", "Fino a 4K."],
+      "Sharp on any screen. Usually 1–4 GB for a film.": ["Nítido en cualquier pantalla. Suele ocupar 1–4 GB por película.", "Net sur tout écran. En général 1 à 4 Go pour un film.", "Scharf auf jedem Bildschirm. Meist 1–4 GB pro Film.", "Nítido em qualquer tela. Geralmente 1–4 GB por filme.", "Nitido su ogni schermo. Di solito 1–4 GB per un film."],
+      "Smaller files, fine on a laptop or phone. Usually around 1 GB.": ["Archivos más pequeños, bien para un portátil o un móvil. Suele rondar 1 GB.", "Fichiers plus petits, très bien sur un portable ou un téléphone. Environ 1 Go en général.", "Kleinere Dateien, gut für Laptop oder Handy. Meist um 1 GB.", "Arquivos menores, bons para notebook ou celular. Geralmente cerca de 1 GB.", "File più piccoli, vanno bene su portatile o telefono. Di solito circa 1 GB."],
+      "Smallest file": ["Archivo más pequeño", "Fichier le plus petit", "Kleinste Datei", "Menor arquivo", "File più piccolo"],
+      "The smallest 720p or better: saves the most space.": ["El más pequeño en 720p o más: ahorra más espacio.", "Le plus petit en 720p ou mieux : économise le plus d’espace.", "Die kleinste mit 720p oder besser: spart am meisten Platz.", "O menor em 720p ou melhor: economiza mais espaço.", "Il più piccolo a 720p o superiore: risparmia più spazio."],
+      "Add viewers and switch between them. Each viewer has their own library and Continue Watching": ["Añade perfiles y cambia entre ellos. Cada perfil tiene su propia biblioteca y su Seguir viendo", "Ajoutez des profils et passez de l’un à l’autre. Chaque profil a sa propre bibliothèque et sa liste Reprendre", "Füge Profile hinzu und wechsle zwischen ihnen. Jedes Profil hat seine eigene Bibliothek und sein eigenes Weiterschauen", "Adicione perfis e alterne entre eles. Cada perfil tem sua própria biblioteca e seu Continuar assistindo", "Aggiungi profili e passa dall’uno all’altro. Ogni profilo ha la sua libreria e il suo Continua a guardare"],
+      "Couldn't change the streaming server. Try again from Settings.": ["No se pudo cambiar el servidor de streaming. Inténtalo de nuevo desde Ajustes.", "Impossible de changer de serveur de streaming. Réessayez depuis les Paramètres.", "Der Streaming-Server konnte nicht geändert werden. Versuche es in den Einstellungen noch einmal.", "Não foi possível trocar o servidor de streaming. Tente de novo em Configurações.", "Impossibile cambiare il server di streaming. Riprova dalle Impostazioni."],
+      "Couldn't reach your streaming server ({server}). Check that Hank is running there, and that this iPhone is on the same network (or the same VPN, like Tailscale).": ["No se pudo conectar con tu servidor de streaming ({server}). Comprueba que Hank está abierto allí y que este iPhone está en la misma red (o en la misma VPN, como Tailscale).", "Impossible de joindre votre serveur de streaming ({server}). Vérifiez que Hank y est ouvert et que cet iPhone est sur le même réseau (ou le même VPN, comme Tailscale).", "Dein Streaming-Server ({server}) ist nicht erreichbar. Prüfe, ob Hank dort läuft und dieses iPhone im selben Netzwerk ist (oder im selben VPN, etwa Tailscale).", "Não foi possível conectar ao seu servidor de streaming ({server}). Verifique se o Hank está aberto lá e se este iPhone está na mesma rede (ou na mesma VPN, como o Tailscale).", "Impossibile raggiungere il tuo server di streaming ({server}). Controlla che Hank sia aperto lì e che questo iPhone sia sulla stessa rete (o sulla stessa VPN, come Tailscale)."],
+      "Couldn't send the report": ["No se pudo enviar el informe", "Impossible d’envoyer le signalement", "Bericht konnte nicht gesendet werden", "Não foi possível enviar o relato", "Impossibile inviare la segnalazione"],
+      "Couldn't start the torrent. Try another stream.": ["No se pudo iniciar el torrent. Prueba con otro stream.", "Impossible de lancer le torrent. Essayez un autre flux.", "Der Torrent konnte nicht starten. Versuche einen anderen Stream.", "Não foi possível iniciar o torrent. Tente outro stream.", "Impossibile avviare il torrent. Prova un altro stream."],
+      "Find": ["Buscar", "Chercher", "Suchen", "Procurar", "Cerca"],
+      "Find one on my network": ["Buscar uno en mi red", "En chercher un sur mon réseau", "Einen in meinem Netzwerk suchen", "Procurar um na minha rede", "Cercane uno nella mia rete"],
+      "Hank hasn't finished loading yet. Try again in a moment.": ["Hank aún no ha terminado de cargar. Inténtalo de nuevo en un momento.", "Hank n’a pas fini de charger. Réessayez dans un instant.", "Hank lädt noch. Versuche es gleich noch einmal.", "O Hank ainda não terminou de carregar. Tente de novo em instantes.", "Hank non ha ancora finito di caricarsi. Riprova tra un momento."],
+      "Hank is free. If you enjoy it, you can buy its developer a coffee": ["Hank es gratis. Si te gusta, puedes invitar a un café a quien lo desarrolla", "Hank est gratuit. S’il vous plaît, vous pouvez offrir un café à son développeur", "Hank ist kostenlos. Wenn es dir gefällt, kannst du dem Entwickler einen Kaffee spendieren", "O Hank é gratuito. Se você gosta dele, pode pagar um café para quem o desenvolve", "Hank è gratuito. Se ti piace, puoi offrire un caffè a chi lo sviluppa"],
+      "Hank settings": ["Ajustes de Hank", "Paramètres de Hank", "Hank-Einstellungen", "Configurações do Hank", "Impostazioni di Hank"],
+      "It's a torrent, and this TV has no streaming server. Use the one in Hank or Stremio on a computer on your network, or let this TV download it itself (it connects to other people sharing the file).\n\nDebrid streams play without either. To always play torrents on this TV: Hank settings → Play torrents on this TV.": ["Es un torrent y esta TV no tiene servidor de streaming. Usa el de Hank o Stremio en un ordenador de tu red, o deja que esta TV lo descargue (se conecta con otras personas que comparten el archivo).\n\nLos streams debrid se reproducen sin ninguno de los dos. Para reproducir siempre los torrents en esta TV: Ajustes de Hank → Reproducir torrents en esta TV.", "C’est un torrent, et cette TV n’a pas de serveur de streaming. Utilisez celui de Hank ou de Stremio sur un ordinateur de votre réseau, ou laissez cette TV le télécharger elle-même (elle se connecte à d’autres personnes qui partagent le fichier).\n\nLes flux debrid se lisent sans l’un ni l’autre. Pour toujours lire les torrents sur cette TV : Paramètres de Hank → Lire les torrents sur cette TV.", "Das ist ein Torrent, und dieser Fernseher hat keinen Streaming-Server. Nutze den von Hank oder Stremio auf einem Computer in deinem Netzwerk, oder lass diesen Fernseher ihn selbst laden (er verbindet sich mit anderen, die die Datei teilen).\n\nDebrid-Streams laufen ohne beides. Um Torrents immer auf diesem Fernseher abzuspielen: Hank-Einstellungen → Torrents auf diesem Fernseher abspielen.", "É um torrent, e esta TV não tem servidor de streaming. Use o do Hank ou do Stremio em um computador da sua rede, ou deixe esta TV baixá-lo sozinha (ela se conecta a outras pessoas que compartilham o arquivo).\n\nStreams debrid tocam sem nenhum dos dois. Para sempre reproduzir torrents nesta TV: Configurações do Hank → Reproduzir torrents nesta TV.", "È un torrent e questa TV non ha un server di streaming. Usa quello di Hank o Stremio su un computer della tua rete, oppure lascia che questa TV lo scarichi da sola (si collega ad altre persone che condividono il file).\n\nGli stream debrid si riproducono senza nessuno dei due. Per riprodurre sempre i torrent su questa TV: Impostazioni di Hank → Riproduci i torrent su questa TV."],
+      "Look, Home rows, previews, trailers, reviews, sounds and more": ["Aspecto, filas de Inicio, vistas previas, tráilers, reseñas, sonidos y más", "Apparence, rangées de l’Accueil, aperçus, bandes-annonces, critiques, sons et plus", "Aussehen, Startseiten-Reihen, Vorschauen, Trailer, Rezensionen, Sounds und mehr", "Aparência, fileiras do Início, prévias, trailers, avaliações, sons e mais", "Aspetto, righe della Home, anteprime, trailer, recensioni, suoni e altro"],
+      "Looking for Hank on your network…": ["Buscando Hank en tu red…", "Recherche de Hank sur votre réseau…", "Suche Hank in deinem Netzwerk…", "Procurando o Hank na sua rede…", "Cerco Hank nella tua rete…"],
+      "Move, hide or rename Home's rows, whichever addon they come from": ["Mueve, oculta o renombra las filas de Inicio, venga de donde venga cada una", "Déplacez, masquez ou renommez les rangées de l’Accueil, quelle que soit l’extension d’origine", "Startseiten-Reihen verschieben, ausblenden oder umbenennen, egal von welchem Add-on sie kommen", "Mova, oculte ou renomeie as fileiras do Início, seja qual for o complemento de origem", "Sposta, nascondi o rinomina le righe della Home, da qualunque addon arrivino"],
+      "No streaming server found": ["No se encontró ningún servidor de streaming", "Aucun serveur de streaming trouvé", "Kein Streaming-Server gefunden", "Nenhum servidor de streaming encontrado", "Nessun server di streaming trovato"],
+      "Not set": ["Sin configurar", "Non défini", "Nicht festgelegt", "Não definido", "Non impostato"],
+      "Open Hank or Stremio on a computer connected to the same network as this TV, leave it running, then try again. On Windows, it also has to be allowed through the firewall on private networks.\n\nDebrid streams play without a streaming server.": ["Abre Hank o Stremio en un ordenador conectado a la misma red que esta TV, déjalo abierto y vuelve a intentarlo. En Windows, además debe tener permiso en el firewall para redes privadas.\n\nLos streams debrid se reproducen sin servidor de streaming.", "Ouvrez Hank ou Stremio sur un ordinateur connecté au même réseau que cette TV, laissez-le ouvert, puis réessayez. Sous Windows, il doit aussi être autorisé dans le pare-feu sur les réseaux privés.\n\nLes flux debrid se lisent sans serveur de streaming.", "Öffne Hank oder Stremio auf einem Computer im selben Netzwerk wie dieser Fernseher, lass es laufen und versuche es dann noch einmal. Unter Windows muss es außerdem in der Firewall für private Netzwerke erlaubt sein.\n\nDebrid-Streams laufen ohne Streaming-Server.", "Abra o Hank ou o Stremio em um computador conectado à mesma rede desta TV, deixe-o aberto e tente de novo. No Windows, ele também precisa ser liberado no firewall para redes privadas.\n\nStreams debrid tocam sem servidor de streaming.", "Apri Hank o Stremio su un computer collegato alla stessa rete di questa TV, lascialo aperto e riprova. Su Windows deve anche essere consentito nel firewall per le reti private.\n\nGli stream debrid si riproducono senza server di streaming."],
+      "Play it on this TV": ["Reproducir en esta TV", "Le lire sur cette TV", "Auf diesem Fernseher abspielen", "Reproduzir nesta TV", "Riproduci su questa TV"],
+      "Report": ["Informar", "Signaler", "Melden", "Relatar", "Segnala"],
+      "Scan this with your phone, or go to {link}": ["Escanéalo con tu teléfono o ve a {link}", "Scannez ce code avec votre téléphone, ou allez sur {link}", "Scanne das mit deinem Handy oder geh auf {link}", "Escaneie com seu celular ou acesse {link}", "Inquadralo con il telefono o vai su {link}"],
+      "Sends Hank's developer the details that help fix it (no passwords, keys or stream links)": ["Envía al desarrollador de Hank los datos que ayudan a arreglarlo (sin contraseñas, claves ni enlaces de streams)", "Envoie au développeur de Hank les détails qui aident à corriger le problème (sans mots de passe, clés ni liens de flux)", "Schickt dem Entwickler von Hank die Details, die beim Beheben helfen (keine Passwörter, Schlüssel oder Stream-Links)", "Envia ao desenvolvedor do Hank os detalhes que ajudam a corrigir (sem senhas, chaves ou links de streams)", "Invia allo sviluppatore di Hank i dettagli che aiutano a risolverlo (niente password, chiavi o link degli stream)"],
+      "Set": ["Configurado", "Défini", "Festgelegt", "Definido", "Impostato"],
+      "Streaming server for torrents": ["Servidor de streaming para torrents", "Serveur de streaming pour les torrents", "Streaming-Server für Torrents", "Servidor de streaming para torrents", "Server di streaming per i torrent"],
+      "Streaming server found": ["Servidor de streaming encontrado", "Serveur de streaming trouvé", "Streaming-Server gefunden", "Servidor de streaming encontrado", "Server di streaming trovato"],
+      "Streaming servers found": ["Servidores de streaming encontrados", "Serveurs de streaming trouvés", "Streaming-Server gefunden", "Servidores de streaming encontrados", "Server di streaming trovati"],
+      "Support Hank": ["Apoya a Hank", "Soutenir Hank", "Hank unterstützen", "Apoie o Hank", "Sostieni Hank"],
+      "S{season} E{episode}": ["T{season} E{episode}", "S{season} É{episode}", "S{season} F{episode}", "T{season} E{episode}", "S{season} E{episode}"],
+      "S{season} · E{episode}": ["T{season} · E{episode}", "S{season} · É{episode}", "S{season} · F{episode}", "T{season} · E{episode}", "S{season} · E{episode}"],
+      "Thanks! Your report code is {code}.\nPost it in Hank's Discord (#bug-reports) so it can be matched to you.": ["¡Gracias! El código de tu informe es {code}.\nPublícalo en el Discord de Hank (#bug-reports) para que puedan relacionarlo contigo.", "Merci ! Le code de votre signalement est {code}.\nPubliez-le sur le Discord de Hank (#bug-reports) pour qu’il puisse vous être associé.", "Danke! Dein Berichtscode ist {code}.\nPoste ihn im Discord von Hank (#bug-reports), damit er dir zugeordnet werden kann.", "Obrigado! O código do seu relato é {code}.\nPublique-o no Discord do Hank (#bug-reports) para que ele possa ser associado a você.", "Grazie! Il codice della tua segnalazione è {code}.\nPubblicalo nel Discord di Hank (#bug-reports) così potrà essere collegato a te."],
+      "That stream didn't play. Trying {label}.": ["Ese stream no se reprodujo. Probando {label}.", "Ce flux n’a pas été lu. Essai de {label}.", "Dieser Stream lief nicht. Versuche {label}.", "Esse stream não tocou. Tentando {label}.", "Quello stream non è partito. Provo {label}."],
+      "This TV (Stremio's app)": ["Esta TV (app de Stremio)", "Cette TV (app Stremio)", "Dieser Fernseher (Stremio-App)", "Esta TV (app do Stremio)", "Questa TV (app di Stremio)"],
+      "This is a torrent, and it needs a streaming server. Pick a debrid stream, set a streaming server in Profile → Playback, or turn on Hank settings → Player → Play torrents on this phone.": ["Es un torrent y necesita un servidor de streaming. Elige un stream debrid, configura un servidor de streaming en Perfil → Reproducción o activa Ajustes de Hank → Reproductor → Reproducir torrents en este teléfono.", "C’est un torrent, et il faut un serveur de streaming. Choisissez un flux debrid, réglez un serveur de streaming dans Profil → Lecture, ou activez Paramètres de Hank → Lecteur → Lire les torrents sur ce téléphone.", "Das ist ein Torrent und braucht einen Streaming-Server. Wähle einen Debrid-Stream, richte unter Profil → Wiedergabe einen Streaming-Server ein oder schalte Hank-Einstellungen → Player → Torrents auf diesem Handy abspielen ein.", "É um torrent e precisa de um servidor de streaming. Escolha um stream debrid, defina um servidor de streaming em Perfil → Reprodução ou ative Configurações do Hank → Player → Reproduzir torrents neste celular.", "È un torrent e serve un server di streaming. Scegli uno stream debrid, imposta un server di streaming in Profilo → Riproduzione oppure attiva Impostazioni di Hank → Player → Riproduci i torrent su questo telefono."],
+      "This is a torrent, and it needs a streaming server: set one in Settings, or pick a debrid stream.": ["Es un torrent y necesita un servidor de streaming: configura uno en Ajustes o elige un stream debrid.", "C’est un torrent, et il faut un serveur de streaming : réglez-en un dans les Paramètres, ou choisissez un flux debrid.", "Das ist ein Torrent und braucht einen Streaming-Server: Richte einen in den Einstellungen ein oder wähle einen Debrid-Stream.", "É um torrent e precisa de um servidor de streaming: defina um em Configurações ou escolha um stream debrid.", "È un torrent e serve un server di streaming: impostane uno nelle Impostazioni o scegli uno stream debrid."],
+      "This stream couldn't play: {reason}. Try another one.": ["Este stream no se pudo reproducir: {reason}. Prueba con otro.", "Ce flux n’a pas pu être lu : {reason}. Essayez-en un autre.", "Dieser Stream konnte nicht abgespielt werden: {reason}. Versuche einen anderen.", "Não foi possível reproduzir este stream: {reason}. Tente outro.", "Impossibile riprodurre questo stream: {reason}. Provane un altro."],
+      "This stream needs a streaming server": ["Este stream necesita un servidor de streaming", "Ce flux a besoin d’un serveur de streaming", "Dieser Stream braucht einen Streaming-Server", "Este stream precisa de um servidor de streaming", "Questo stream ha bisogno di un server di streaming"],
+      "Torrents play through Hank running on a computer on your network, or on this TV if you switch on Play torrents on this TV (Hank settings). Debrid streams don't need either": ["Los torrents se reproducen a través de Hank abierto en un ordenador de tu red, o en esta TV si activas Reproducir torrents en esta TV (Ajustes de Hank). Los streams debrid no necesitan ninguno de los dos", "Les torrents passent par Hank ouvert sur un ordinateur de votre réseau, ou par cette TV si vous activez Lire les torrents sur cette TV (Paramètres de Hank). Les flux debrid n’ont besoin ni de l’un ni de l’autre", "Torrents laufen über Hank auf einem Computer in deinem Netzwerk, oder auf diesem Fernseher, wenn du Torrents auf diesem Fernseher abspielen einschaltest (Hank-Einstellungen). Debrid-Streams brauchen beides nicht", "Os torrents tocam pelo Hank aberto em um computador da sua rede, ou nesta TV se você ativar Reproduzir torrents nesta TV (Configurações do Hank). Streams debrid não precisam de nenhum dos dois", "I torrent passano da Hank aperto su un computer della tua rete, o da questa TV se attivi Riproduci i torrent su questa TV (Impostazioni di Hank). Gli stream debrid non hanno bisogno di nessuno dei due"],
+      "Torrents will play through the one you pick. Keep it running while you watch.": ["Los torrents se reproducirán a través del que elijas. Déjalo abierto mientras ves.", "Les torrents passeront par celui que vous choisissez. Laissez-le ouvert pendant que vous regardez.", "Torrents laufen über den, den du wählst. Lass ihn laufen, während du schaust.", "Os torrents vão tocar pelo que você escolher. Deixe-o aberto enquanto assiste.", "I torrent passeranno da quello che scegli. Lascialo aperto mentre guardi."],
+      "Try again in a moment.": ["Inténtalo de nuevo en un momento.", "Réessayez dans un instant.", "Versuche es gleich noch einmal.", "Tente de novo em instantes.", "Riprova tra un momento."],
+      "Using the streaming server at {server}": ["Usando el servidor de streaming de {server}", "Serveur de streaming utilisé : {server}", "Streaming-Server: {server}", "Usando o servidor de streaming em {server}", "Uso il server di streaming su {server}"],
+      "What went wrong, and what were you doing? Hank adds its version, this TV's model, your settings, addon names and recent errors. No passwords, keys or stream links are sent.": ["¿Qué ha fallado y qué estabas haciendo? Hank añade su versión, el modelo de esta TV, tus ajustes, los nombres de los complementos y los errores recientes. No se envían contraseñas, claves ni enlaces de streams.", "Qu’est-ce qui n’a pas marché, et que faisiez-vous ? Hank ajoute sa version, le modèle de cette TV, vos réglages, le nom des extensions et les erreurs récentes. Aucun mot de passe, clé ou lien de flux n’est envoyé.", "Was ist schiefgelaufen, und was hast du gerade gemacht? Hank fügt seine Version, das Modell dieses Fernsehers, deine Einstellungen, Add-on-Namen und letzte Fehler hinzu. Passwörter, Schlüssel und Stream-Links werden nicht gesendet.", "O que deu errado e o que você estava fazendo? O Hank inclui a versão dele, o modelo desta TV, suas configurações, os nomes dos complementos e os erros recentes. Nenhuma senha, chave ou link de stream é enviado.", "Cosa non ha funzionato e cosa stavi facendo? Hank aggiunge la sua versione, il modello di questa TV, le tue impostazioni, i nomi degli addon e gli errori recenti. Non vengono inviati password, chiavi né link degli stream."],
+      "For slower TV boxes: loads fewer Home rows at once, skips hover cards and sharper posters, and ignores presses that arrive too late. Auto turns on with 2 GB of memory or less, or when the TV runs short of memory.": ["Para TV boxes lentos: carga menos filas de Inicio a la vez, omite las tarjetas de vista previa y los pósteres más nítidos, e ignora las pulsaciones que llegan tarde. Automático se activa con 2 GB de memoria o menos, o cuando a la TV le falta memoria.", "Pour les box TV plus lentes : charge moins de rangées d’Accueil à la fois, se passe des cartes d’aperçu et des affiches plus nettes, et ignore les appuis qui arrivent trop tard. Auto s’active avec 2 Go de mémoire ou moins, ou quand la TV manque de mémoire.", "Für langsamere TV-Boxen: lädt weniger Startseiten-Reihen auf einmal, verzichtet auf Vorschaukarten und schärfere Poster und ignoriert Tastendrücke, die zu spät ankommen. Auto schaltet sich bei 2 GB Arbeitsspeicher oder weniger ein, oder wenn dem Fernseher der Speicher ausgeht.", "Para TV boxes mais lentos: carrega menos fileiras do Início de uma vez, dispensa os cartões de prévia e os pôsteres mais nítidos e ignora toques que chegam tarde demais. Automático liga com 2 GB de memória ou menos, ou quando falta memória na TV.", "Per i TV box più lenti: carica meno righe della Home alla volta, salta le schede di anteprima e le locandine più nitide e ignora le pressioni che arrivano troppo tardi. Automatico si attiva con 2 GB di memoria o meno, o quando la TV resta a corto di memoria."],
+      "A row on Home with the videos already in your Real-Debrid or TorBox account (added in Debrid accounts). Press one to play it.": ["Una fila en Inicio con los vídeos que ya están en tu cuenta de Real-Debrid o TorBox (añadida en Cuentas debrid). Pulsa uno para reproducirlo.", "Une rangée sur l’Accueil avec les vidéos déjà présentes dans votre compte Real-Debrid ou TorBox (ajouté dans Comptes debrid). Choisissez-en une pour la lire.", "Eine Reihe auf der Startseite mit den Videos, die schon in deinem Real-Debrid- oder TorBox-Konto liegen (hinzugefügt unter Debrid-Konten). Drück auf eines, um es abzuspielen.", "Uma fileira no Início com os vídeos que já estão na sua conta Real-Debrid ou TorBox (adicionada em Contas debrid). Toque em um para reproduzir.", "Una riga nella Home con i video già presenti nel tuo account Real-Debrid o TorBox (aggiunto in Account debrid). Premine uno per riprodurlo."],
+      "A Letterboxd username: a Home row with the films from that profile's public feed. In the desktop and phone apps (Letterboxd doesn't let websites read its feed).": ["Un usuario de Letterboxd: una fila en Inicio con las películas del feed público de ese perfil. En las apps de escritorio y del móvil (Letterboxd no deja que los sitios web lean su feed).", "Un nom d’utilisateur Letterboxd : une rangée sur l’Accueil avec les films du flux public de ce profil. Dans les applis pour ordinateur et téléphone (Letterboxd ne laisse pas les sites web lire son flux).", "Ein Letterboxd-Benutzername: eine Reihe auf der Startseite mit den Filmen aus dem öffentlichen Feed dieses Profils. In der Desktop- und der Handy-App (Letterboxd lässt Websites seinen Feed nicht lesen).", "Um usuário do Letterboxd: uma fileira no Início com os filmes do feed público desse perfil. Nos apps para computador e celular (o Letterboxd não deixa sites lerem o feed).", "Un nome utente Letterboxd: una riga nella Home con i film del feed pubblico di quel profilo. Nelle app per computer e telefono (Letterboxd non lascia che i siti web leggano il suo feed)."],
+      "Info when paused": ["Información al pausar", "Infos en pause", "Infos bei Pause", "Informações ao pausar", "Info in pausa"],
+      "Paused for a few seconds, the title, episode, year, runtime, rating, a short synopsis and the cast fade in over the video. Play or any key hides it. Not during a watch party.": ["Tras unos segundos en pausa, aparecen sobre el vídeo el título, el episodio, el año, la duración, la valoración, una breve sinopsis y el reparto. Reproducir o cualquier tecla lo oculta. No durante Ver juntos.", "Après quelques secondes de pause, le titre, l’épisode, l’année, la durée, la note, un court résumé et la distribution apparaissent sur la vidéo. Lecture ou n’importe quelle touche les masque. Pas pendant une soirée ciné.", "Nach ein paar Sekunden Pause erscheinen über dem Video Titel, Folge, Jahr, Laufzeit, Bewertung, eine kurze Inhaltsangabe und die Besetzung. Abspielen oder eine beliebige Taste blendet sie aus. Nicht während einer Watchparty.", "Depois de alguns segundos pausado, o título, o episódio, o ano, a duração, a nota, uma sinopse curta e o elenco aparecem sobre o vídeo. Reproduzir ou qualquer tecla esconde. Não durante uma sessão de Assistir juntos.", "Dopo qualche secondo di pausa, sul video compaiono titolo, episodio, anno, durata, valutazione, una breve trama e il cast. Riproduci o un tasto qualsiasi lo nasconde. Non durante una sessione di Guarda insieme."],
+      "Press again to confirm": ["Pulsa otra vez para confirmar", "Appuyez encore pour confirmer", "Zum Bestätigen noch mal drücken", "Toque de novo para confirmar", "Premi di nuovo per confermare"]
     };
   }
 

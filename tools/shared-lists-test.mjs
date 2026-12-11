@@ -9,11 +9,13 @@ import { deflateSync } from "node:zlib";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const source = readFileSync(join(root, "dxbi.plugin.js"), "utf8");
+// Hank's t(), which the sliced code calls (English: no interface language here)
+const i18n = source.slice(source.indexOf("  const UI_LANGS ="), source.indexOf("  // Stremio Web can drop window.core"));
 const a = source.indexOf("  const SHARED_ID = ");
 const b = source.indexOf("  const sharedLists = {", a);
 assert.ok(a > 0 && b > a, "shared list codec found");
 const globals = { TextEncoder, TextDecoder, Blob, Response, CompressionStream, DecompressionStream, btoa, atob, Uint8Array };
-const { encodeSharedList, decodeSharedList, SHARED_PARAM } = vm.runInNewContext(`${source.slice(a, b)}({ encodeSharedList, decodeSharedList, SHARED_PARAM })`, globals);
+const { encodeSharedList, decodeSharedList, SHARED_PARAM } = vm.runInNewContext(`${i18n}\n${source.slice(a, b)}({ encodeSharedList, decodeSharedList, SHARED_PARAM })`, globals);
 const b64url = (buf) => Buffer.from(buf).toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const packed = (obj) => `1${b64url(deflateSync(Buffer.from(JSON.stringify(obj))))}`;
 const refuses = async (text, why) => assert.rejects(decodeSharedList(text), (e) => why.test(e.message));
@@ -30,7 +32,7 @@ for (const text of [code, `https://web.stremio.com/#/?${SHARED_PARAM}=${code}`, 
   assert.equal(list.dropped, 0);
 }
 // a WebView without CompressionStream sends plain codes, which still open
-const plain = await vm.runInNewContext(`${source.slice(a, b)}encodeSharedList("Old", [{ id: "tt1", type: "movie" }])`, { ...globals, CompressionStream: undefined });
+const plain = await vm.runInNewContext(`${i18n}\n${source.slice(a, b)}encodeSharedList("Old", [{ id: "tt1", type: "movie" }])`, { ...globals, CompressionStream: undefined });
 assert.match(plain.code, /^0/);
 assert.equal((await decodeSharedList(plain.code)).items[0].id, "tt1");
 // 100 titles fit in a code; more are cut at 100

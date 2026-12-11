@@ -9,6 +9,8 @@ import { createHash } from "node:crypto";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const source = readFileSync(join(root, "dxbi.plugin.js"), "utf8").replace(/\r\n/g, "\n");
+// Hank's t(), which the sliced code calls (English: no interface language here)
+const i18n = source.slice(source.indexOf("  const UI_LANGS ="), source.indexOf("  // Stremio Web can drop window.core"));
 const from = source.indexOf("  const ANILIST_CLIENT_ID = ");
 const to = source.indexOf("\n  };\n", source.indexOf("  const tracking = {", from));
 assert.ok(from > 0 && to > from, "anime tracking found");
@@ -53,7 +55,7 @@ const ctx = {
     return answer({}, 404);
   },
 };
-vm.runInNewContext(source.slice(from, to + 5) + "\nthis.tracking = tracking; this.animeSync = animeSync; this.animeEpisode = animeEpisode; this.qrPath = qrPath;", ctx);
+vm.runInNewContext(i18n + "\n" + source.slice(from, to + 5) + "\nthis.tracking = tracking; this.animeSync = animeSync; this.animeEpisode = animeEpisode; this.qrPath = qrPath;", ctx);
 const { animeSync: sync, animeEpisode, qrPath } = ctx;
 const settle = async () => { for (let i = 0; i < 50; i++) await new Promise((r) => setImmediate(r)); };
 

@@ -8,6 +8,8 @@ import vm from "node:vm";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const source = readFileSync(join(root, "dxbi.plugin.js"), "utf8").replace(/\r\n/g, "\n");
+// Hank's t(), which the sliced code calls (English: no interface language here)
+const i18n = source.slice(source.indexOf("  const UI_LANGS ="), source.indexOf("  // Stremio Web can drop window.core"));
 const from = source.indexOf("  const FOLDERS_MAX = ");
 const to = source.indexOf("\n  };\n", source.indexOf("  const libraryFolders = {", from));
 assert.ok(from > 0 && to > from, "library folders found");
@@ -40,7 +42,7 @@ const ctx = {
   libraryWatched: { at: 1 },
   document: { querySelector: () => lib, addEventListener: (t, fn) => { clickListener = fn; }, createElement: () => bar },
 };
-vm.runInNewContext(`${source.slice(from, to + 5)}\nthis.f = libraryFolders; this.cleanFolders = cleanFolders;`, ctx);
+vm.runInNewContext(`${i18n}\n${source.slice(from, to + 5)}\nthis.f = libraryFolders; this.cleanFolders = cleanFolders;`, ctx);
 const { f, cleanFolders } = ctx;
 const names = () => [...f.list()].map((x) => `${x.name}:${x.items.join(",")}`);
 const off = () => cards.filter((c) => c.classList.contains("dxl-folder-off")).map((c) => c.id);

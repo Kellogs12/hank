@@ -7,6 +7,8 @@ import vm from "node:vm";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const source = readFileSync(join(root, "dxbi.plugin.js"), "utf8");
+// dx.bi TV's own screens use the same table, through the plugin's __dxbi.t
+const tvSource = readFileSync(join(root, "tv/app/src/main/assets/dxbi-tv.js"), "utf8");
 const i18nStart = source.indexOf("  const UI_LANGS =");
 const i18nEnd = source.indexOf("  // Stremio Web can drop window.core");
 const tableStart = source.indexOf("  function translations() {");
@@ -59,7 +61,9 @@ for (const [key, list] of Object.entries(table)) {
 console.log(`PASS ${Object.keys(table).length} strings in ${LANGS.length} languages keep their placeholders`);
 
 // 3. No key that the code no longer uses (the English text stays in the code as a string)
-const code = source.slice(0, tableStart) + source.slice(tableEnd);
+const code = source.slice(0, tableStart) + source.slice(tableEnd) + "\n" + tvSource;
+assert.match(source, /\n\s+t,\n/, "the plugin's api hands out t");
+assert.match(tvSource, /const t = \(text, vars\) => \(window\.__dxbi && window\.__dxbi\.t \? window\.__dxbi\.t\(text, vars\)/, "dxbi-tv.js uses the plugin's t");
 const unused = Object.keys(table).filter((key) => !code.includes(JSON.stringify(key)));
 assert.deepEqual(unused, [], "translated but no longer in the code");
 console.log("PASS every translated string is still in the code");
@@ -109,12 +113,15 @@ function templateExpressions(text) {
   }
   return out;
 }
-// (the stream stats panel's row() escapes its label, value and note itself)
+// (the stream stats panel's row(), the library's btn() and withLink(), and Downloads' select() escape their text themselves)
 assert.ok(code.includes("const row = (label, value, note) => (value ? `<div class=\"dxs-row\"><span>${esc(t(label))}</span><b>${esc(value)}${note ? `<small>${esc(note)}</small>`"), "row() escapes");
+assert.ok(code.includes("const btn = (act, label, on = false, extra = \"\") => `<button class=\"dxl-opt${on ? \" is-on\" : \"\"}\" data-f=\"${act}\"${extra}>${esc(label)}</button>`;"), "btn() escapes");
+assert.ok(code.includes("const withLink = (text, html) => esc(text).replace(\"\\u0001\", html);"), "withLink() escapes");
+assert.ok(code.includes("`<option value=\"${esc(v)}\"${String(p[key]) === String(v) ? \" selected\" : \"\"}>${esc(l)}</option>`"), "select() escapes");
 const stripEsc = (expr) => {
   let out = "";
   for (let i = 0; i < expr.length; i++) {
-    const helper = ["esc(", "row("].find((h) => expr.startsWith(h, i) && !/[\w.$]/.test(expr[i - 1] || ""));
+    const helper = ["esc(", "row(", "btn(", "withLink(", "select("].find((h) => expr.startsWith(h, i) && !/[\w.$]/.test(expr[i - 1] || ""));
     if (helper) { i = callEnd(expr, i + helper.length); continue; }
     if (expr[i] === "`") { for (i++; expr[i] !== "`"; i++) if (expr[i] === "\\") i++; continue; }
     out += expr[i];

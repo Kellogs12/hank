@@ -68,6 +68,7 @@ console.log("PASS each viewer on the device has their own remembered languages")
     location: { hash: "#/player/x" }, history: { back() {} },
     tv: {}, handoff: null,
     silenceWebPlayer() {}, dispatch() {}, note() {}, toast() {}, markFinished: async () => {},
+    t: (text) => text, // dx.bi TV's t() without the plugin: English
     nextLinkFor: async () => null, playerState: async () => null,
     tracksMemory: { keep: (...a) => kept.push(a) },
     scrobbleEmit: (action, media, progress) => sent.push(`${action} ${media.videoId} ${Math.round(progress)}`),

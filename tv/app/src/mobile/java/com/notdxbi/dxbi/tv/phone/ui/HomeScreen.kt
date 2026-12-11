@@ -398,7 +398,7 @@ private fun CloudRow(name: String, files: List<CloudFile>, onPlay: (CloudFile) -
                 Column(Modifier.width(200.dp).clickable { onPlay(f) }) {
                     Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(6.dp)).background(Dx.Surface), contentAlignment = Alignment.Center) {
                         Box(Modifier.size(40.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)).border(1.5.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Filled.PlayArrow, contentDescription = "Play", tint = Color.White, modifier = Modifier.size(26.dp))
+                            Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.play), tint = Color.White, modifier = Modifier.size(26.dp))
                         }
                     }
                     Spacer(Modifier.height(6.dp))

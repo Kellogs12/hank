@@ -10,6 +10,8 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const source = readFileSync(join(root, "dxbi.plugin.js"), "utf8").replace(/\r\n/g, "\n")
   .replace(/const TRAKT_CLIENT_ID = "[^"]*";/, 'const TRAKT_CLIENT_ID = "tid";')
   .replace(/const SIMKL_CLIENT_ID = "[^"]*";/, 'const SIMKL_CLIENT_ID = "sid";');
+// Hank's t(), which the sliced code calls (English: no interface language here)
+const i18n = source.slice(source.indexOf("  const UI_LANGS ="), source.indexOf("  // Stremio Web can drop window.core"));
 const from = source.indexOf("  const TRAKT_CLIENT_ID = ");
 const to = source.indexOf("\n  };\n", source.indexOf("  const tracking = {", from));
 assert.ok(from > 0 && to > from, "tracking found");
@@ -45,7 +47,7 @@ const ctx = {
     return answer(reply, status);
   },
 };
-vm.runInNewContext(source.slice(from, to + 5) + "\nthis.tracking = tracking; this.trackedItem = trackedItem;", ctx);
+vm.runInNewContext(i18n + "\n" + source.slice(from, to + 5) + "\nthis.tracking = tracking; this.trackedItem = trackedItem;", ctx);
 const { tracking, trackedItem } = ctx;
 const settle = async () => { for (let i = 0; i < 50; i++) await new Promise((r) => setImmediate(r)); };
 const json = (x) => JSON.parse(JSON.stringify(x));

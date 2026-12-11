@@ -122,7 +122,7 @@ These come from the same research but don't fit in 17 weeks:
 | ~~AirPlay on iPhone~~ (unreleased: AirPlay button in the player) | `Page.swift:55` |
 | ~~Chromecast from desktop~~ (unreleased: Cast button in the player, through the streaming server) | Android phone only today |
 | ~~Live TV guide~~ (unreleased: profile menu → Live TV) | R-Stremio26 |
-| ~~Translations~~ (unreleased: Hank's settings and main screens in Spanish, French, German, Portuguese (Brazil) and Italian, following Stremio's language) | No locale files today |
+| ~~Translations~~ (unreleased: all of Hank's own text in Spanish, French, German, Portuguese (Brazil) and Italian: the plugin and dx.bi TV's screens follow Stremio's language, the Android and iPhone apps' screens the phone's) | No locale files today |
 | ~~X-Ray-style pause info~~ (unreleased: Settings → Player → Info when paused) | Prime Video X-Ray |
 | ~~Shared lists~~ (unreleased: Share on a library folder, and Open a shared list) | R-Plex |
 | ~~Self-hostable sync~~ (unreleased: *your own server* setting) | R-Nuvio |

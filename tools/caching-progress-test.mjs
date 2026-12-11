@@ -8,6 +8,8 @@ import vm from "node:vm";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const source = readFileSync(join(root, "dxbi.plugin.js"), "utf8").replace(/\r\n/g, "\n");
+// Hank's t(), which the sliced code calls (English: no interface language here)
+const i18n = source.slice(source.indexOf("  const UI_LANGS ="), source.indexOf("  // Stremio Web can drop window.core"));
 const pFrom = source.indexOf("  const FLAG_LANG = {");
 const pTo = source.indexOf("  const streamChoice = {");
 const from = source.indexOf("  const DEBRID_ACCOUNTS = {");
@@ -55,7 +57,7 @@ const ctx = {
     return { ok: status < 400, status, json: async () => (body === undefined ? Promise.reject(new Error("no body")) : body) };
   },
 };
-vm.runInNewContext(`${source.slice(pFrom, pTo)}\n${source.slice(from, to + 5)}\nObject.assign(dpage, { streamItems: () => rows, ITEM: "a" }); this.debridCache = debridCache; this.DEBRID_CACHE = DEBRID_CACHE;`, ctx);
+vm.runInNewContext(`${i18n}\n${source.slice(pFrom, pTo)}\n${source.slice(from, to + 5)}\nObject.assign(dpage, { streamItems: () => rows, ITEM: "a" }); this.debridCache = debridCache; this.DEBRID_CACHE = DEBRID_CACHE;`, ctx);
 const { debridCache: c, DEBRID_CACHE } = ctx;
 const label = (i) => rows[i].top.attrs["data-dx-cache-label"] ?? "";
 const json = (x) => JSON.parse(JSON.stringify(x));
