@@ -7,6 +7,8 @@
 - A new app icon on every device, and a new TV banner. They said DX.BI; now it's an H standing on the same red thread.
 - The README's banner and intro preview show HANK too.
 - Two new Home rows. **Your debrid cloud** shows the videos already in your Real-Debrid or TorBox account (once its key is in Debrid accounts); press one to play it. Turn it off in Settings → Home. **From your Letterboxd** shows the films from a Letterboxd profile's public feed: type the username in Settings → Home. The Letterboxd row is desktop only, and neither row is on the phone apps' Home yet.
+- Pause a video for a few seconds and what you're watching fades in: the title, the episode, the year, runtime and rating, a short synopsis and the cast, with photos when Hank can find them. Play or any key hides it. It stays away during a watch party. Turn it off in Settings → Player → Info when paused.
+- Live TV, in the profile menu: every channel from your addons' TV catalogs in one grid, with what's on now and next when the addon says. Pick a channel to open it as usual. With no TV addon installed, it says so.
 
 - **Changes.**
   - **Desktop:** one setting for the external player. Hank's own External Player menu is gone: pick VLC or mpv in Settings → Player → Play in external player, which now offers both on Windows, Mac and Linux. Stremio keeps this choice in your account. A player picked in the old menu is moved there once, and the VLC and mpv path boxes stay in Hank's settings. Before, the two menus could disagree, and turning Stremio's off still opened VLC.

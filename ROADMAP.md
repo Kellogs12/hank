@@ -121,9 +121,9 @@ These come from the same research but don't fit in 17 weeks:
 | Progress back from external players (IINA, VLC, MX, Infuse) | R-Stremio26 |
 | ~~AirPlay on iPhone~~ (unreleased: AirPlay button in the player) | `Page.swift:55` |
 | Chromecast from desktop | Android phone only today |
-| Live TV guide | R-Stremio26 |
+| ~~Live TV guide~~ (unreleased: profile menu → Live TV) | R-Stremio26 |
 | Translations | No locale files today |
-| X-Ray-style pause info | Prime Video X-Ray |
+| ~~X-Ray-style pause info~~ (unreleased: Settings → Player → Info when paused) | Prime Video X-Ray |
 | Shared lists | R-Plex |
 | ~~Self-hostable sync~~ (unreleased: *your own server* setting) | R-Nuvio |
 | Splitting `dxbi.plugin.js` (18k lines) | Codebase |
