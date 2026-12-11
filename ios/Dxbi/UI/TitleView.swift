@@ -145,12 +145,12 @@ struct TitleView: View {
     }
 
     private var playLabel: String {
-        guard let d = details else { return "Play" }
+        guard let d = details else { return String(localized: "Play") }
         if ref.type == "series", let v = nextVideo(d), let s = v.season, let e = v.episode {
             let resuming = v.id == d.resumeVideoId && d.resumeMs > 0
-            return "\(resuming ? "Resume" : "Play") S\(s), E\(e)"
+            return resuming ? String(localized: "Resume S\(s), E\(e)") : String(localized: "Play S\(s), E\(e)")
         }
-        return d.resumeMs > 0 && d.resumeVideoId == ref.id ? "Resume" : "Play"
+        return d.resumeMs > 0 && d.resumeVideoId == ref.id ? String(localized: "Resume") : String(localized: "Play")
     }
 
     private var episodeLine: String? {
@@ -229,9 +229,9 @@ struct TitleView: View {
         return HStack(spacing: 12) {
             PrimaryPill(label: playLabel) { start(details.flatMap(nextVideo)?.id) }
                 .disabled(details?.state != .ready)
-            GlassCircle(icon: inList ? "checkmark" : "plus", label: inList ? "Remove from Library" : "Add to Library") {
+            GlassCircle(icon: inList ? "checkmark" : "plus", label: inList ? String(localized: "Remove from Library") : String(localized: "Add to Library")) {
                 stremio.setInLibrary(!inList)
-                stremio.show(inList ? "Removed from your Library" : "Added to your Library")
+                stremio.show(inList ? String(localized: "Removed from your Library") : String(localized: "Added to your Library"))
             }
             Menu {
                 Button { stremio.setWatched(!title.watched) } label: {
@@ -362,13 +362,13 @@ struct TitleView: View {
     private var extras: some View {
         if let d = details, !(d.cast.isEmpty && d.directors.isEmpty) || cast?.isEmpty == false {
             VStack(alignment: .leading, spacing: 12) {
-                SectionHeader(title: "Cast & Crew")
+                SectionHeader(title: String(localized: "Cast & Crew"))
                 ScrollView(.horizontal) {
                     HStack(alignment: .top, spacing: 10) {
                         if let cast, !cast.isEmpty {
                             ForEach(Array(cast.enumerated()), id: \.offset) { _, p in person(name: p.string("name"), role: p.text("role"), photo: p.text("photo")) }
                         } else if let d = details {
-                            ForEach(d.directors.prefix(3), id: \.self) { person(name: $0, role: "Director", photo: nil) }
+                            ForEach(d.directors.prefix(3), id: \.self) { person(name: $0, role: String(localized: "Director"), photo: nil) }
                             ForEach(d.cast.prefix(15), id: \.self) { person(name: $0, role: nil, photo: nil) }
                         }
                     }

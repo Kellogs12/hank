@@ -24,7 +24,7 @@ struct HomeView: View {
                     }
                     kinds
                     if !stremio.continueWatching.isEmpty && kind == nil {
-                        Shelf(title: "Continue Watching") {
+                        Shelf(title: String(localized: "Continue Watching")) {
                             ForEach(stremio.continueWatching) { item in
                                 ContinueTile(item: item, width: min(max(width * 0.68, 260), 360))
                             }
@@ -48,7 +48,7 @@ struct HomeView: View {
                         }
                     }
                     if kind == nil, !stremio.airing.isEmpty {
-                        Shelf(title: "New Episodes This Week") {
+                        Shelf(title: String(localized: "New Episodes This Week")) {
                             ForEach(stremio.airing) { item in
                                 NavigationLink(value: Route.title(TitleRef(type: "series", id: item.id, name: item.name))) {
                                     AiringCard(item: item, width: min(max(width * 0.7, 260), 380))
@@ -102,7 +102,7 @@ struct HomeView: View {
                         withAnimation(.snappy) { kind = on ? nil : t }
                     } label: {
                         HStack(spacing: 6) {
-                            Text(t == "movie" ? "Movies" : t == "series" ? "TV Shows" : typeName(t))
+                            Text(t == "movie" ? String(localized: "Movies") : t == "series" ? String(localized: "TV Shows") : typeName(t))
                             if on { Image(systemName: "xmark").font(.caption.weight(.bold)) }
                         }
                         .font(.subheadline.weight(.semibold))
@@ -311,9 +311,9 @@ private struct Billboard: View {
                 .dxGlassProminentButton()
                 .tint(.white)
                 .foregroundStyle(.black)
-                GlassCircle(icon: title.inLibrary ? "checkmark" : "plus", label: title.inLibrary ? "In your Library" : "Add to Library") {
+                GlassCircle(icon: title.inLibrary ? "checkmark" : "plus", label: title.inLibrary ? String(localized: "In your Library") : String(localized: "Add to Library")) {
                     stremio.setInLibrary(title, !title.inLibrary)
-                    stremio.show(title.inLibrary ? "Removed from your Library" : "Added to your Library")
+                    stremio.show(title.inLibrary ? String(localized: "Removed from your Library") : String(localized: "Added to your Library"))
                 }
             }
             .padding(.top, 4)

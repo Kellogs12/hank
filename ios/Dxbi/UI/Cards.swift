@@ -54,7 +54,7 @@ struct ContinueCard: View {
                 .padding(.bottom, 40)
             HStack(spacing: 10) {
                 if item.progress > 0 { ProgressLine(value: item.progress).frame(width: 44) }
-                Text([episodeLabel(item.videoId), item.newEpisodes > 0 ? "\(item.newEpisodes) new" : nil].compactMap { $0 }.joined(separator: " · ").ifEmpty(typeName(title.type)))
+                Text([episodeLabel(item.videoId), item.newEpisodes > 0 ? String(localized: "\(item.newEpisodes) new") : nil].compactMap { $0 }.joined(separator: " · ").ifEmpty(typeName(title.type)))
                     .font(.subheadline.weight(.medium))
                     .lineLimit(1)
                 Spacer(minLength: 0)
@@ -79,7 +79,7 @@ struct AiringCard: View {
             Art(url: URL(string: item.still ?? item.background ?? "")).frame(width: width, height: width * 0.56)
             LinearGradient(colors: [.clear, .black.opacity(0.85)], startPoint: .center, endPoint: .bottom)
             VStack(alignment: .leading, spacing: 2) {
-                Text(item.out ? "NEW EPISODE" : item.countdown.uppercased())
+                Text(item.out ? String(localized: "NEW EPISODE") : item.countdown.uppercased())
                     .font(.caption2.weight(.bold))
                     .foregroundStyle(item.out ? Dx.accent : Dx.muted)
                 Text(item.name).font(.headline).lineLimit(1)
@@ -108,10 +108,10 @@ struct EpisodeCard: View {
             BlurFade(url: URL(string: video.thumbnail ?? "") ?? fallbackArt, from: 0.36)
                 .frame(width: width, height: width * 0.92)
             VStack(alignment: .leading, spacing: 4) {
-                Text(video.episode.map { "EPISODE \($0)" } ?? "SPECIAL")
+                Text(video.episode.map { String(localized: "EPISODE \($0)") } ?? String(localized: "SPECIAL"))
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(Dx.muted)
-                Text(video.title.ifEmpty("Episode \(video.episode ?? 0)"))
+                Text(video.title.ifEmpty(String(localized: "Episode \(video.episode ?? 0)")))
                     .font(.headline)
                     .lineLimit(1)
                 if let overview = video.overview {

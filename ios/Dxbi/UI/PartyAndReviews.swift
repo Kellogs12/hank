@@ -57,7 +57,7 @@ struct PartyView: View {
             VStack(spacing: 6) {
                 Text(s.string("code")).font(.system(size: 34, weight: .bold, design: .monospaced))
                 Text(s.bool("connected") ? "Connected" : "Connecting…").font(.footnote).foregroundStyle(Dx.muted)
-                if let code = s.text("code") { ShareLink(item: "Join my Hank watch party: \(code)") { Label("Invite", systemImage: "square.and.arrow.up") }.padding(.top, 4) }
+                if let code = s.text("code") { ShareLink(item: String(localized: "Join my Hank watch party: \(code)")) { Label("Invite", systemImage: "square.and.arrow.up") }.padding(.top, 4) }
             }
             .frame(maxWidth: .infinity)
         }
@@ -67,7 +67,7 @@ struct PartyView: View {
         Section("People") {
             ForEach(Array(s.objects("members").enumerated()), id: \.offset) { _, m in
                 VStack(alignment: .leading) {
-                    Text(m.string("name") + (m.bool("self") ? " (you)" : "") + (m.bool("host") ? " · Host" : "")).font(.headline)
+                    Text(m.string("name") + (m.bool("self") ? String(localized: " (you)") : "") + (m.bool("host") ? String(localized: " · Host") : "")).font(.headline)
                     Text(m.string("line")).font(.footnote).foregroundStyle(Dx.muted)
                 }
             }
@@ -131,7 +131,7 @@ struct ReviewsView: View {
                     }
                     Section(r.audienceTotal > 0 ? "Audience · \(r.audienceTotal)" : "Audience") {
                         if r.audience.isEmpty {
-                            Text(r.audienceProblem ?? "No audience reviews for this one.").foregroundStyle(Dx.muted)
+                            Text(r.audienceProblem ?? String(localized: "No audience reviews for this one.")).foregroundStyle(Dx.muted)
                         }
                         ForEach(r.audience) { review in
                             VStack(alignment: .leading, spacing: 6) {

@@ -38,7 +38,7 @@ struct TrackingView: View {
         HStack {
             VStack(alignment: .leading) {
                 Text(a.string("name")).font(.headline)
-                Text(!a.bool("ready") ? "Not set up in this version of Hank yet" : a.bool("waiting") ? "Waiting for the sign-in…" : a.bool("connected") ? "Connected\(a.string("account").isEmpty ? "" : " as \(a.string("account"))")" : a.bool("signedOut") ? "Signed out: connect again" : "Not connected")
+                Text(!a.bool("ready") ? "Not set up in this version of Hank yet" : a.bool("waiting") ? "Waiting for the sign-in…" : a.bool("connected") ? (a.string("account").isEmpty ? "Connected" : "Connected as \(a.string("account"))") : a.bool("signedOut") ? "Signed out: connect again" : "Not connected")
                     .font(.footnote).foregroundStyle(Dx.muted)
                 if a.bool("waiting") && !a.string("code").isEmpty {
                     // Trakt and Simkl: a code to type on the page that opened

@@ -254,7 +254,7 @@ final class Stremio {
             for _ in 0..<40 where !(details?.metaId == title.id && details?.state == .ready) {
                 try? await Task.sleep(for: .milliseconds(150))
             }
-            guard details?.metaId == title.id else { return show("Couldn't reach Stremio. Try again.") }
+            guard details?.metaId == title.id else { return show(String(localized: "Couldn't reach Stremio. Try again.")) }
             await ask("library", ["add": add])
             if let i = billboard.firstIndex(where: { $0.id == title.id }) { billboard[i].inLibrary = add }
             refreshExtras()
@@ -378,9 +378,9 @@ final class Stremio {
                 finish(nil)
             }
         }
-        guard let answer else { return "Stremio didn't answer. Check your connection and try again." }
+        guard let answer else { return String(localized: "Stremio didn't answer. Check your connection and try again.") }
         if answer.0 == "UserAuthenticated" { return nil }
-        return answer.1?.object("error")?.text("message") ?? "That email and password didn't work."
+        return answer.1?.object("error")?.text("message") ?? String(localized: "That email and password didn't work.")
     }
 
     func signOut() {
@@ -489,7 +489,7 @@ final class Stremio {
                 closed(position: 0, duration: 0, ended: false, error: nil)
                 return
             }
-            show("No external player found: install Infuse, VLC, Outplayer or SenPlayer. Playing it here.")
+            show(String(localized: "No external player found: install Infuse, VLC, Outplayer or SenPlayer. Playing it here."))
         }
         let playback = Playback(payload: payload, stremio: self)
         self.playback = playback
@@ -500,9 +500,9 @@ final class Stremio {
 
     /** The player's external player button: carries on in another app */
     func playExternally(_ playback: Playback) {
-        if playback.payload.text("offline") != nil { return playback.show("Downloads play here only") }
+        if playback.payload.text("offline") != nil { return playback.show(String(localized: "Downloads play here only")) }
         guard let app = OtherApp.find(otherApp), let url = app.link(playback.payload) else {
-            show("No external player found: install Infuse, VLC, Outplayer or SenPlayer.")
+            show(String(localized: "No external player found: install Infuse, VLC, Outplayer or SenPlayer."))
             return
         }
         if app.id == "infuse" {

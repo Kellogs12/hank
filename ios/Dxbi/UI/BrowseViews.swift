@@ -110,7 +110,7 @@ struct SearchView: View {
         VStack(spacing: 30) {
             Text("You can search anything…").font(.title3).foregroundStyle(Dx.muted)
             HStack(alignment: .top, spacing: 12) {
-                ForEach([("film.stack", "Movies, series & anime"), ("person.fill", "Actors, directors & writers"), ("tv", "Channels & TV from your addons")], id: \.0) { icon, label in
+                ForEach([("film.stack", String(localized: "Movies, series & anime")), ("person.fill", String(localized: "Actors, directors & writers")), ("tv", String(localized: "Channels & TV from your addons"))], id: \.0) { icon, label in
                     VStack(spacing: 12) {
                         Image(systemName: icon).font(.system(size: 34)).frame(height: 40)
                         Text(label).font(.footnote).multilineTextAlignment(.center)
@@ -162,7 +162,7 @@ struct DiscoverView: View {
         VStack(alignment: .leading, spacing: 12) {
             if d.types.count > 1 {
                 Picker("Type", selection: Binding(get: { d.types.first(where: \.selected)?.link ?? "" }, set: { stremio.discover(link: $0) })) {
-                    ForEach(d.types) { t in Text(t.name == "movie" ? "Movies" : t.name == "series" ? "TV Shows" : typeName(t.name)).tag(t.link ?? "") }
+                    ForEach(d.types) { t in Text(t.name == "movie" ? String(localized: "Movies") : t.name == "series" ? String(localized: "TV Shows") : typeName(t.name)).tag(t.link ?? "") }
                 }
                 .pickerStyle(.segmented)
                 .padding(.horizontal, 16)
@@ -177,7 +177,7 @@ struct DiscoverView: View {
                         }
                     } label: {
                         HStack(spacing: 4) {
-                            Text(d.catalogs.first(where: \.selected)?.name ?? "Catalog")
+                            Text(d.catalogs.first(where: \.selected)?.name ?? String(localized: "Catalog"))
                             Image(systemName: "chevron.down").font(.caption.weight(.bold))
                         }
                         .font(.subheadline.weight(.semibold))
@@ -198,7 +198,7 @@ struct DiscoverView: View {
 
     private func genre(_ g: String?, on: Bool) -> some View {
         Button { stremio.discoverGenre(g) } label: {
-            Text(g ?? "All")
+            Text(g ?? String(localized: "All"))
                 .font(.subheadline.weight(.semibold))
                 .padding(.horizontal, 14).padding(.vertical, 8)
                 .foregroundStyle(on ? .black : .white)
