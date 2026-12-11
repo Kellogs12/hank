@@ -10,6 +10,10 @@
 - Pause a video for a few seconds and what you're watching fades in: the title, the episode, the year, runtime and rating, a short synopsis and the cast, with photos when Hank can find them. Play or any key hides it. It stays away during a watch party. Turn it off in Settings → Player → Info when paused.
 - Live TV, in the profile menu: every channel from your addons' TV catalogs in one grid, with what's on now and next when the addon says. Pick a channel to open it as usual. With no TV addon installed, it says so.
 
+### Desktop
+- Cast to a Chromecast from the player. The new Cast button lists the Chromecasts on your network and plays the stream on the one you pick, from where you are, torrents included (Stremio's streaming server converts it for the TV). Stop casting from the same button. It shows only when your streaming server can cast.
+- On a Mac, a stream opened in IINA keeps its progress, as VLC and mpv already do: Continue Watching, the resume point, and watched at 70%.
+
 - **Changes.**
   - **Desktop:** one setting for the external player. Hank's own External Player menu is gone: pick VLC or mpv in Settings → Player → Play in external player, which now offers both on Windows, Mac and Linux. Stremio keeps this choice in your account. A player picked in the old menu is moved there once, and the VLC and mpv path boxes stay in Hank's settings. Before, the two menus could disagree, and turning Stremio's off still opened VLC.
 
