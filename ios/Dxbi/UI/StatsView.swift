@@ -37,9 +37,9 @@ struct StatsView: View {
                     tile(t.string("label"), hours(t.double("sec")))
                 }
                 let streak = s.object("streak")
-                tile("Streak", "\(streak?.int("current") ?? 0) days", note: "best \(streak?.int("best") ?? 0)")
+                tile(String(localized: "Streak"), String(localized: "\(streak?.int("current") ?? 0) days"), note: String(localized: "best \(streak?.int("best") ?? 0)"))
             }
-            section("Last 30 Days") {
+            section(String(localized: "Last 30 Days")) {
                 Chart(Array(s.objects("days").enumerated()), id: \.offset) { _, d in
                     BarMark(x: .value("Day", day(d.string("day")), unit: .day), y: .value("Minutes", d.double("sec") / 60))
                         .foregroundStyle(Dx.accent.gradient)
@@ -49,7 +49,7 @@ struct StatsView: View {
                 .chartXAxis { AxisMarks(values: .stride(by: .day, count: 7)) { _ in AxisValueLabel(format: .dateTime.day().month(.abbreviated)) } }
                 .frame(height: 170)
             }
-            section("Most Watched in \(year)") {
+            section(String(localized: "Most Watched in \(year)")) {
                 let top = s.objects("top")
                 if top.isEmpty {
                     Text("Nothing yet this year. Start watching and it shows up here.").foregroundStyle(Dx.muted)
@@ -60,12 +60,12 @@ struct StatsView: View {
                         Art(url: URL(string: t.string("poster"))).frame(width: 46, height: 68).clipShape(.rect(cornerRadius: 8))
                         VStack(alignment: .leading, spacing: 2) {
                             Text(t.string("name")).font(.headline).lineLimit(2)
-                            Text("\(t.string("type") == "series" ? "Series" : "Film") · \(hours(t.double("sec")))").font(.subheadline).foregroundStyle(Dx.muted)
+                            Text("\(t.string("type") == "series" ? String(localized: "Series") : String(localized: "Film")) · \(hours(t.double("sec")))").font(.subheadline).foregroundStyle(Dx.muted)
                         }
                     }
                 }
             }
-            section("Top Genres in \(year)") {
+            section(String(localized: "Top Genres in \(year)")) {
                 let genres = s.objects("genres")
                 let total = max(genres.reduce(0) { $0 + $1.double("sec") }, 1)
                 if genres.isEmpty {
@@ -80,10 +80,10 @@ struct StatsView: View {
                     }
                 }
             }
-            section("Habits") {
-                fact("Favourite time", s.isNull("hour") ? "–" : String(format: "%02d:00–%02d:00", s.int("hour"), (s.int("hour") + 1) % 24))
-                fact("Busiest day", s.text("day") ?? "–")
-                fact("In your Stremio library", "\(s.int("movies")) films · \(s.int("series")) series")
+            section(String(localized: "Habits")) {
+                fact(String(localized: "Favourite time"), s.isNull("hour") ? "–" : String(format: "%02d:00–%02d:00", s.int("hour"), (s.int("hour") + 1) % 24))
+                fact(String(localized: "Busiest day"), s.text("day") ?? "–")
+                fact(String(localized: "In your Stremio library"), String(localized: "\(s.int("movies")) films · \(s.int("series")) series"))
             }
             Text("Stats stay on this phone (saved with Hank's data). Only time spent actually playing counts.")
                 .font(.footnote).foregroundStyle(Dx.faint)

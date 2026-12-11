@@ -16,7 +16,7 @@ final class Playback: Identifiable {
         var type: String
         var start: Double
         var end: Double
-        var label: String { type == "intro" ? "Skip Intro" : type == "recap" ? "Skip Recap" : "Skip Credits" }
+        var label: String { type == "intro" ? String(localized: "Skip Intro") : type == "recap" ? String(localized: "Skip Recap") : String(localized: "Skip Credits") }
     }
 
     struct Subtitle {

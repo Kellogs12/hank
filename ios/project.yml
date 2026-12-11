@@ -42,6 +42,14 @@ targets:
       path: Dxbi/Info.plist
       properties:
         CFBundleDisplayName: Hank
+        # The languages Hank's own screens are in (Dxbi/*.lproj); iOS picks one from the phone's language list
+        CFBundleLocalizations:
+          - en
+          - es
+          - fr
+          - de
+          - pt-BR
+          - it
         DxbiUpdateRepo: $(DXBI_UPDATE_REPO)
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)

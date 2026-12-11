@@ -61,6 +61,9 @@ jobs:
       - name: Hank's own text in Stremio's interface language
         run: node tools/translations-test.mjs
 
+      - name: The iPhone app's own text in every language
+        run: node tools/ios-strings-test.mjs
+
       - name: Check viewer sync
         # bash stops at the first failing test; Windows' default PowerShell only checks the last one
         shell: bash

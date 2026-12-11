@@ -176,7 +176,7 @@ final class Page: NSObject {
             send(op, args, id: id)
             Task { @MainActor [weak self] in
                 try? await Task.sleep(for: .seconds(timeout))
-                self?.pending.removeValue(forKey: id)?.resume(throwing: Failure(message: "The page didn't answer"))
+                self?.pending.removeValue(forKey: id)?.resume(throwing: Failure(message: String(localized: "The page didn't answer")))
             }
         }
     }
@@ -285,7 +285,7 @@ extension Page: WKNavigationDelegate {
 
     // The page's engine crashed, or iOS took its memory back: start it again
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-        for (_, answer) in pending { answer.resume(throwing: Failure(message: "The page restarted")) }
+        for (_, answer) in pending { answer.resume(throwing: Failure(message: String(localized: "The page restarted"))) }
         pending.removeAll()
         onGone?()
         installStartScript()

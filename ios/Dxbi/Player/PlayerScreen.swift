@@ -98,7 +98,7 @@ struct PlayerScreen: View {
             guard !locked else { return }
             let forward = x > width / 2
             playback.mpv.seek(by: forward ? 10 : -10)
-            playback.show(forward ? "+10 seconds" : "−10 seconds")
+            playback.show(forward ? String(localized: "+10 seconds") : String(localized: "−10 seconds"))
         }
         h.seek = { phase, dx, width in
             guard !locked, playback.duration > 0 else { return }
@@ -138,7 +138,7 @@ struct PlayerScreen: View {
             let fit: Playback.Fit = scale > 1 ? .fill : .fit
             guard fit != playback.fit else { return }
             playback.fit = fit
-            playback.show(fit == .fill ? "Fill screen" : "Fit to screen")
+            playback.show(fit == .fill ? String(localized: "Fill screen") : String(localized: "Fit to screen"))
         }
         h.hold = { phase, dx in
             guard !locked else { return }
@@ -179,7 +179,7 @@ struct PlayerScreen: View {
 
     private var topBar: some View {
         HStack(alignment: .top, spacing: 14) {
-            GlassCircle(icon: "xmark", label: "Close", size: 46) { playback.finish(ended: false) }
+            GlassCircle(icon: "xmark", label: String(localized: "Close"), size: 46) { playback.finish(ended: false) }
             VStack(alignment: .leading, spacing: 2) {
                 Text(playback.title).font(.headline).lineLimit(1)
                 if !playback.subtitle.isEmpty { Text(playback.subtitle).font(.subheadline).foregroundStyle(Dx.muted).lineLimit(1) }
@@ -196,17 +196,17 @@ struct PlayerScreen: View {
                 Text("Ends at \(now.addingTimeInterval((playback.duration - playback.position) / max(playback.speed, 0.1)), format: .dateTime.hour().minute())")
                     .font(.footnote).foregroundStyle(Dx.muted).padding(.top, 12)
             }
-            GlassCircle(icon: "lock.open.fill", label: "Lock", size: 46) {
+            GlassCircle(icon: "lock.open.fill", label: String(localized: "Lock"), size: 46) {
                 locked = true
                 visible = false
-                playback.show("Locked: tap the screen to unlock")
+                playback.show(String(localized: "Locked: tap the screen to unlock"))
             }
         }
     }
 
     private var centre: some View {
         HStack(spacing: 56) {
-            GlassCircle(icon: "gobackward.10", label: "Back 10 seconds", size: 62) { playback.mpv.seek(by: -10); poke() }
+            GlassCircle(icon: "gobackward.10", label: String(localized: "Back 10 seconds"), size: 62) { playback.mpv.seek(by: -10); poke() }
             Button {
                 playback.mpv.toggle()
                 poke()
@@ -219,7 +219,7 @@ struct PlayerScreen: View {
             .dxGlassButton()
             .buttonBorderShape(.circle)
             .accessibilityLabel(playback.paused ? "Play" : "Pause")
-            GlassCircle(icon: "goforward.10", label: "Forward 10 seconds", size: 62) { playback.mpv.seek(by: 10); poke() }
+            GlassCircle(icon: "goforward.10", label: String(localized: "Forward 10 seconds"), size: 62) { playback.mpv.seek(by: 10); poke() }
         }
     }
 
@@ -255,7 +255,7 @@ struct PlayerScreen: View {
                         .frame(height: 24)
                     }
                     .dxGlassButton()
-                    .accessibilityLabel(sleep.label(now).map { "Sleep timer: \($0)" } ?? "Sleep timer")
+                    .accessibilityLabel(sleep.label(now).map { String(localized: "Sleep timer: \($0)") } ?? String(localized: "Sleep timer"))
                 }
                 SpeedMenu(playback: playback, onOpen: hold)
                 TracksMenu(playback: playback, onOpen: hold)
@@ -333,7 +333,7 @@ struct PlayerScreen: View {
                 VStack {
                     HStack {
                         Spacer()
-                        GlassCircle(icon: "lock.fill", label: "Unlock", size: 46) {
+                        GlassCircle(icon: "lock.fill", label: String(localized: "Unlock"), size: 46) {
                             locked = false
                             unlockShown = false
                             poke()
@@ -356,12 +356,12 @@ struct PlayerScreen: View {
         guard asking == nil, playback.position > 0 else { return }
         if sleep.due(on: playback.id, now: now) {
             sleep.cancel()
-            ask("Sleep timer", "Paused. Sleep well.", "Keep watching")
+            ask(String(localized: "Sleep timer"), String(localized: "Paused. Sleep well."), String(localized: "Keep watching"))
         } else if !checked {
             checked = true
             // (not in a watch party: the pause would stop everyone's)
             if playback.stillWatching && playback.party == nil && now.timeIntervalSince(sleep.lastInput) > SleepTimer.stillAfter {
-                ask("Are you still watching?", "", "Continue watching")
+                ask(String(localized: "Are you still watching?"), "", String(localized: "Continue watching"))
             }
         }
     }
@@ -647,9 +647,9 @@ private struct TracksMenu: View {
         Menu {
             let subs = playback.subtitleTracks
             Section("Subtitles") {
-                Button { playback.choose("sub", nil) } label: { check("Off", on: !subs.contains(where: \.selected)) }
+                Button { playback.choose("sub", nil) } label: { check(String(localized: "Off"), on: !subs.contains(where: \.selected)) }
             }
-            ForEach([("video", "In the Video"), ("stream", "With This Stream"), ("addon", "From Subtitle Addons · may not match")], id: \.0) { source, heading in
+            ForEach([("video", String(localized: "In the Video")), ("stream", String(localized: "With This Stream")), ("addon", String(localized: "From Subtitle Addons · may not match"))], id: \.0) { source, heading in
                 let group = subs.filter { playback.source(of: $0) == source }
                 if !group.isEmpty {
                     Section(heading) {
@@ -681,8 +681,8 @@ private func check(_ text: String, on: Bool) -> some View {
 
 private func trackName(_ t: MPV.Track) -> String {
     let lang = Locale.current.localizedString(forLanguageCode: t.lang) ?? t.lang.uppercased()
-    if t.external { return t.title.ifEmpty(lang.ifEmpty("Subtitles")) }
-    return [lang, t.title].filter { !$0.isEmpty }.joined(separator: " · ").ifEmpty("Track \(t.id)")
+    if t.external { return t.title.ifEmpty(lang.ifEmpty(String(localized: "Subtitles"))) }
+    return [lang, t.title].filter { !$0.isEmpty }.joined(separator: " · ").ifEmpty(String(localized: "Track \(t.id)"))
 }
 
 /** Brightness (left) and volume (right): a tall bar on its own side */

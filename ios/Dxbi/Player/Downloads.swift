@@ -106,20 +106,20 @@ final class Downloads: NSObject {
     /** A stream the page handed over (its play payload) */
     func add(_ payload: JSON) {
         guard let url = URL(string: payload.string("url")), url.scheme?.hasPrefix("http") == true else {
-            return say("Only debrid and direct streams can be downloaded")
+            return say(String(localized: "Only debrid and direct streams can be downloaded"))
         }
         // (the same stream always gets the same folder)
         let key = payload.string("hash") + "|" + payload.string("videoId")
         let id = String(key.utf8.reduce(UInt64(5381)) { ($0 &* 33) &+ UInt64($1) }, radix: 36)
         if let existing = items.first(where: { $0.id == id }), existing.state != .failed {
-            return say(existing.state == .done ? "Already downloaded" : "Already downloading")
+            return say(existing.state == .done ? String(localized: "Already downloaded") : String(localized: "Already downloading"))
         }
         try? FileManager.default.createDirectory(at: Self.folder(id), withIntermediateDirectories: true)
         let item = Item(id: id, payload: payload, state: .downloading)
         items.removeAll { $0.id == id }
         items.insert(item, at: 0)
         save(item)
-        say("Downloading \(item.title)")
+        say(String(localized: "Downloading \(item.title)"))
         Task {
             // subtitles are small: saved first (up to three, already ordered by language)
             var saved: [JSON] = []
@@ -208,7 +208,7 @@ extension Downloads: URLSessionDownloadDelegate {
                 $0.file = ok ? name : nil
                 if ok { $0.written = max($0.written, $0.expected) }
             }
-            if let item = items.first(where: { $0.id == id }) { say(ok ? "Downloaded \(item.title)" : "\(item.title) couldn't be downloaded") }
+            if let item = items.first(where: { $0.id == id }) { say(ok ? String(localized: "Downloaded \(item.title)") : String(localized: "\(item.title) couldn't be downloaded")) }
         }
     }
 
