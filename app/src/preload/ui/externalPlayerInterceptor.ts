@@ -43,11 +43,10 @@ async function launchExternal(player: ExternalPlayer): Promise<void> {
         discordTracker.lastPlayerState = playerState;  
         discordTracker._externalPlayerActive = true;  
         
-        // Navigate back before launching to prevent the built-in player from loading
-        history.back();
+        // Goes back from the built-in player once the stream is found, so it doesn't load
         const customPath = localStorage.getItem(PLAYER_PATH_STORAGE_KEY[player]);
-        
-        const result = await externalPlayerAPI.launchExternalPlayer(player, streamUrl, customPath || undefined);
+
+        const result = await externalPlayerAPI.launchExternalPlayer(player, streamUrl, customPath || undefined, true);
         
         if (result.success) {
             Helpers.createToast("extPlayerLaunch", "External Player", `Opening stream in ${player.toUpperCase()}...`, "success");
