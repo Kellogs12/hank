@@ -4,6 +4,7 @@
 
 - **Fixes.**
   - **Desktop:**
+    - On a Mac, streams open in VLC again. VLC had quit straight away because of two Windows and Linux-only options.
     - If mpv crashes mid-film, the player says so and a new mpv starts, instead of nothing playing until a restart.
     - Theme and marketplace names and descriptions show as text, never as page code.
     - A mod whose file name has an apostrophe loads.

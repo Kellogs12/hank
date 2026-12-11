@@ -222,7 +222,8 @@ export const externalPlayerController = {
                     streamUrl,
                 ]
                 : [
-                    '--no-one-instance', '--no-playlist-enqueue',
+                    // macOS VLC has no such options and quits on them; running its binary already starts a new copy
+                    ...(process.platform === 'darwin' ? [] : ['--no-one-instance', '--no-playlist-enqueue']),
                     '--extraintf=http', `--http-host=${VLC_HTTP_HOST}`, `--http-password=${VLC_HTTP_PASSWORD}`, `--http-port=${vlcHttpPort}`,
                     // closes at the end like mpv, so the end of the video is the end of watching
                     '--play-and-exit',
