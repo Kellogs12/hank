@@ -86,8 +86,8 @@ class PhonePlayer(private val host: PlayerHost, private val stream: JSONObject) 
 
     private fun playElsewhere() {
         val exo = exo ?: return
-        if (offlineId != null) return host.flash("Downloads play here only", 1500)
-        val chooser = ExternalPlayer.chooser(stream, exo.currentPosition) ?: return
+        if (offlineId != null) return host.flash(activity.getString(R.string.downloads_play_here_only), 1500)
+        val chooser = ExternalPlayer.chooser(activity, stream, exo.currentPosition) ?: return
         exo.pause()
         try {
             elsewhere.launch(chooser)
@@ -100,11 +100,11 @@ class PhonePlayer(private val host: PlayerHost, private val stream: JSONObject) 
     // Opened with [elsewhere], so the position they report when they close is kept, as from the menu
     override fun offerElsewhere(reason: String, declined: () -> Unit): Boolean {
         if (offlineId != null || activity.isFinishing) return false
-        val chooser = ExternalPlayer.chooser(stream) ?: return false
+        val chooser = ExternalPlayer.chooser(activity, stream) ?: return false
         android.app.AlertDialog.Builder(activity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle("This stream didn't play here")
-            .setMessage("Hank's player stopped: $reason.\n\nAnother video app (VLC, mpv or MX Player) may play it.")
-            .setPositiveButton("Open in another app") { _, _ ->
+            .setTitle(R.string.elsewhere_title)
+            .setMessage(activity.getString(R.string.elsewhere_message, reason))
+            .setPositiveButton(R.string.elsewhere_open) { _, _ ->
                 try {
                     elsewhere.launch(chooser)
                 } catch (_: Exception) {
@@ -112,7 +112,7 @@ class PhonePlayer(private val host: PlayerHost, private val stream: JSONObject) 
                     declined()
                 }
             }
-            .setNegativeButton("Pick another stream") { _, _ -> declined() }
+            .setNegativeButton(R.string.elsewhere_pick) { _, _ -> declined() }
             .setOnCancelListener { declined() }
             .show()
         return true
@@ -159,9 +159,9 @@ class PhonePlayer(private val host: PlayerHost, private val stream: JSONObject) 
         val builder = PictureInPictureParams.Builder()
             .setAspectRatio(shape)
             .setActions(listOf(
-                pipAction(R.drawable.ic_rewind, "Back 10 seconds", "back", 1),
-                if (playing) pipAction(R.drawable.ic_pause, "Pause", "pause", 2) else pipAction(R.drawable.ic_play, "Play", "play", 2),
-                pipAction(R.drawable.ic_forward, "Forward 10 seconds", "forward", 3),
+                pipAction(R.drawable.ic_rewind, activity.getString(R.string.player_back_10), "back", 1),
+                if (playing) pipAction(R.drawable.ic_pause, activity.getString(R.string.pause), "pause", 2) else pipAction(R.drawable.ic_play, activity.getString(R.string.play), "play", 2),
+                pipAction(R.drawable.ic_forward, activity.getString(R.string.player_forward_10), "forward", 3),
             ))
         // Android 12 and later go into the small window by themselves, smoothly
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) builder.setAutoEnterEnabled(playing).setSeamlessResizeEnabled(true)

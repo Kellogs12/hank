@@ -62,10 +62,12 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.notdxbi.dxbi.tv.R
 import com.notdxbi.dxbi.tv.phone.Load
 import com.notdxbi.dxbi.tv.phone.Stremio
 import com.notdxbi.dxbi.tv.phone.Title
@@ -93,7 +95,7 @@ fun SearchScreen(stremio: Stremio, initial: String, focus: Boolean, onOpen: (Tit
             Icon(Icons.Filled.Search, contentDescription = null, tint = Dx.Muted)
             Spacer(Modifier.width(10.dp))
             Box(Modifier.weight(1f)) {
-                if (query.isEmpty()) Text("Search films, series, people", color = Dx.Faint, style = MaterialTheme.typography.bodyLarge)
+                if (query.isEmpty()) Text(stringResource(R.string.search_hint), color = Dx.Faint, style = MaterialTheme.typography.bodyLarge)
                 BasicTextField(
                     value = query,
                     onValueChange = { query = it },
@@ -105,7 +107,7 @@ fun SearchScreen(stremio: Stremio, initial: String, focus: Boolean, onOpen: (Tit
                     modifier = Modifier.fillMaxWidth().focusRequester(focuser),
                 )
             }
-            if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Close, contentDescription = "Clear", tint = Dx.Muted) }
+            if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.clear), tint = Dx.Muted) }
         }
 
         if (query.trim().length < 2) {
@@ -117,9 +119,9 @@ fun SearchScreen(stremio: Stremio, initial: String, focus: Boolean, onOpen: (Tit
                 .distinctBy { "${it.type}:${it.id}" }
             val searching = results.isEmpty() || results.any { it.state == Load.Loading || it.state == Load.None }
             if (found.isEmpty() && !searching) {
-                Text("Nothing found for \"$query\".", color = Dx.Muted, modifier = Modifier.padding(Gutter))
+                Text(stringResource(R.string.nothing_found, query), color = Dx.Muted, modifier = Modifier.padding(Gutter))
             } else {
-                PosterGrid(found, loading = searching, header = "Films & Series", onOpen = onOpen)
+                PosterGrid(found, loading = searching, header = stringResource(R.string.films_series), onOpen = onOpen)
             }
         }
     }
@@ -129,13 +131,13 @@ fun SearchScreen(stremio: Stremio, initial: String, focus: Boolean, onOpen: (Tit
 @Composable
 private fun SearchHints() {
     Column(Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("You can search anything…", color = Dx.Muted, style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.search_anything), color = Dx.Muted, style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(32.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
             listOf(
-                Icons.Filled.Movie to "Movies, series & anime",
-                Icons.Filled.Person to "Actors, directors & writers",
-                Icons.Filled.LiveTv to "Channels & TV from your addons",
+                Icons.Filled.Movie to stringResource(R.string.search_examples_titles),
+                Icons.Filled.Person to stringResource(R.string.search_examples_people),
+                Icons.Filled.LiveTv to stringResource(R.string.search_examples_channels),
             ).forEach { (icon, label) ->
                 Column(Modifier.width(104.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(icon, contentDescription = null, tint = Dx.Muted, modifier = Modifier.size(40.dp))
@@ -183,14 +185,14 @@ fun DiscoverScreen(stremio: Stremio, title: String, onBack: (() -> Unit)?, onOpe
         if (d != null) LazyRow(contentPadding = PaddingValues(horizontal = Gutter, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val types = d.types.filter { it.link != null }
             if (types.size > 1) item {
-                PickMenu(types.firstOrNull { it.selected }?.name?.let(::typeLabel) ?: "Type", types.map { typeLabel(it.name) to it.link!! }) { stremio.discover(it) }
+                PickMenu(types.firstOrNull { it.selected }?.name?.let { typeLabel(it) } ?: stringResource(R.string.type), types.map { typeLabel(it.name) to it.link!! }) { stremio.discover(it) }
             }
             val catalogs = d.catalogs.filter { it.link != null }
             if (catalogs.size > 1) item {
-                PickMenu(catalogs.firstOrNull { it.selected }?.name ?: "Catalog", catalogs.map { it.name to it.link!! }) { stremio.discover(it) }
+                PickMenu(catalogs.firstOrNull { it.selected }?.name ?: stringResource(R.string.catalog), catalogs.map { it.name to it.link!! }) { stremio.discover(it) }
             }
             if (d.genres.isNotEmpty()) item {
-                PickMenu(d.genre ?: "All genres", listOf("All genres" to "") + d.genres.map { it to it }) { stremio.discoverGenre(it.ifEmpty { null }) }
+                PickMenu(d.genre ?: stringResource(R.string.all_genres), listOf(stringResource(R.string.all_genres) to "") + d.genres.map { it to it }) { stremio.discoverGenre(it.ifEmpty { null }) }
             }
         }
         Spacer(Modifier.height(6.dp))
@@ -203,11 +205,12 @@ fun DiscoverScreen(stremio: Stremio, title: String, onBack: (() -> Unit)?, onOpe
     }
 }
 
+@Composable
 private fun typeLabel(type: String) = when (type) {
-    "movie" -> "Films"
-    "series" -> "Series"
+    "movie" -> stringResource(R.string.films)
+    "series" -> stringResource(R.string.series)
     "tv" -> "TV"
-    "channel" -> "Channels"
+    "channel" -> stringResource(R.string.channels)
     else -> type.replaceFirstChar { it.uppercase() }
 }
 

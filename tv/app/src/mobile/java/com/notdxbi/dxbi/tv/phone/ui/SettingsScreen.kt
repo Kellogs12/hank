@@ -30,6 +30,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -57,6 +58,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.notdxbi.dxbi.tv.R
 import com.notdxbi.dxbi.tv.phone.Setting
 import com.notdxbi.dxbi.tv.phone.Stremio
 import kotlinx.coroutines.launch
@@ -103,29 +105,33 @@ fun SettingsScreen(stremio: Stremio, onBack: () -> Unit) {
     }
 
     // the phone's own option (where videos play) leads the Player section
+    // (the page names its sections in Stremio's language: these match its names, so the phone's own options land in them)
+    val playerGroup = stringResource(R.string.settings_group_player)
+    val browsingGroup = stringResource(R.string.settings_group_browsing)
+    val moreGroup = stringResource(R.string.more)
     val other by stremio.playInOtherApp.collectAsState()
-    val playIn = Setting("playIn", "select", "Play videos in", "Hank's player, or another app on this phone (VLC, mpv, MX Player…).",
-        "Player", listOf(false to "Hank's player", true to "External player (ask which)"), other)
+    val playIn = Setting("playIn", "select", stringResource(R.string.play_videos_in), stringResource(R.string.play_videos_in_note),
+        playerGroup, listOf(false to stringResource(R.string.hanks_player), true to stringResource(R.string.external_player_ask)), other)
     val turnsOn by stremio.playerTurns.collectAsState()
-    val playerTurns = Setting("playerTurns", "toggle", "Turn with my phone", "Off: videos always play full screen, sideways. On: the player turns when you turn your phone, so you can watch upright.",
-        "Player", emptyList(), turnsOn)
+    val playerTurns = Setting("playerTurns", "toggle", stringResource(R.string.turn_with_phone), stringResource(R.string.turn_with_phone_note),
+        playerGroup, emptyList(), turnsOn)
     // and the tab bar's Library tab leads Browsing & library
     val libraryTabOn by stremio.libraryTab.collectAsState()
-    val libraryTab = Setting("libraryTab", "toggle", "Library in the tab bar", "A Library tab beside Home and Discover. Off, Library is under Profile.",
-        "Browsing & library", emptyList(), libraryTabOn)
+    val libraryTab = Setting("libraryTab", "toggle", stringResource(R.string.library_tab), stringResource(R.string.library_tab_note),
+        browsingGroup, emptyList(), libraryTabOn)
 
     Column(Modifier.fillMaxSize().background(Dx.Background).windowInsetsPadding(WindowInsets.safeDrawing)) {
         Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { if (section != null) section = null else onBack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Dx.Text) }
-            Text(section ?: "Hank settings", style = MaterialTheme.typography.titleLarge, color = Dx.Text)
+            IconButton(onClick = { if (section != null) section = null else onBack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.player_back), tint = Dx.Text) }
+            Text(section ?: stringResource(R.string.hank_settings), style = MaterialTheme.typography.titleLarge, color = Dx.Text)
         }
         val items = list
         if (items == null) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Dx.Accent) }
             return@Column
         }
-        val groups = (listOf("Player") + items.map { it.group.ifEmpty { "More" } } + "Browsing & library").distinct()
-        fun inGroup(g: String) = (if (g == "Player") listOf(playIn, playerTurns) else if (g == "Browsing & library") listOf(libraryTab) else emptyList()) + items.filter { it.group.ifEmpty { "More" } == g }
+        val groups = (listOf(playerGroup) + items.map { it.group.ifEmpty { moreGroup } } + browsingGroup).distinct()
+        fun inGroup(g: String) = (if (g == playerGroup) listOf(playIn, playerTurns) else if (g == browsingGroup) listOf(libraryTab) else emptyList()) + items.filter { it.group.ifEmpty { moreGroup } == g }
         val open = section
         if (open == null) {
             LazyColumn(contentPadding = PaddingValues(top = 4.dp, bottom = 32.dp)) {
@@ -169,8 +175,8 @@ fun SettingsScreen(stremio: Stremio, onBack: () -> Unit) {
                     OutlinedTextField(text, { text = it }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 }
             },
-            confirmButton = { TextButton(onClick = { save(s, text.trim()); editing = null }) { Text("Save") } },
-            dismissButton = { TextButton(onClick = { editing = null }) { Text("Cancel") } },
+            confirmButton = { TextButton(onClick = { save(s, text.trim()); editing = null }) { Text(stringResource(R.string.save)) } },
+            dismissButton = { TextButton(onClick = { editing = null }) { Text(stringResource(R.string.cancel)) } },
             containerColor = Dx.Surface,
         )
     }
@@ -216,7 +222,7 @@ private fun SettingRow(s: Setting, onToggle: (Boolean) -> Unit, onPick: (Any?) -
                     s.options.forEach { (value, label) -> DropdownMenuItem(text = { Text(label) }, onClick = { menu = false; onPick(value) }) }
                 }
             }
-            else -> Text(if ((s.value as? String).isNullOrEmpty()) "Not set" else "Set", color = Dx.Muted, style = MaterialTheme.typography.bodyMedium)
+            else -> Text(stringResource(if ((s.value as? String).isNullOrEmpty()) R.string.not_set else R.string.set), color = Dx.Muted, style = MaterialTheme.typography.bodyMedium)
         }
     }
 }

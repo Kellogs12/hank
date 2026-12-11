@@ -67,12 +67,12 @@ class PlayerGestures(
     fun lock() {
         locked = true
         controls.hide()
-        flash("Locked · tap the screen, then the lock, to unlock", 1800)
+        flash(activity.getString(R.string.gesture_locked), 1800)
     }
 
     fun unlock() {
         locked = false
-        flash("Unlocked", 900)
+        flash(activity.getString(R.string.gesture_unlocked), 900)
     }
 
     private val taps = GestureDetector(activity, object : GestureDetector.SimpleOnGestureListener() {
@@ -84,7 +84,7 @@ class PlayerGestures(
             val y = e.y / playerView.height
             if (x in 0.35f..0.65f && y in 0.3f..0.7f) {
                 exo.playWhenReady = !exo.playWhenReady
-                if (!controls.visible) flash(if (exo.playWhenReady) "▶  Playing" else "❚❚  Paused", 800)
+                if (!controls.visible) flash(if (exo.playWhenReady) "▶  " + activity.getString(R.string.gesture_playing) else "❚❚  " + activity.getString(R.string.gesture_paused), 800)
                 else controls.poke()
             } else if (controls.visible) controls.hide() else controls.show()
             return true
@@ -139,13 +139,13 @@ class PlayerGestures(
                 Drag.Brightness -> {
                     val level = (startBrightness - moveY / (playerView.height * 0.8f)).coerceIn(0.01f, 1f)
                     activity.window.attributes = activity.window.attributes.apply { screenBrightness = level }
-                    flash("Brightness ${(level * 100).roundToInt()}%", 60_000)
+                    flash(activity.getString(R.string.gesture_brightness, (level * 100).roundToInt()), 60_000)
                 }
                 Drag.Volume -> {
                     val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
                     val level = (startVolume - moveY / (playerView.height * 0.8f) * max).roundToInt().coerceIn(0, max)
                     if (level != audio.getStreamVolume(AudioManager.STREAM_MUSIC)) audio.setStreamVolume(AudioManager.STREAM_MUSIC, level, 0)
-                    flash("Volume ${level * 100 / max.coerceAtLeast(1)}%", 60_000)
+                    flash(activity.getString(R.string.gesture_volume, level * 100 / max.coerceAtLeast(1)), 60_000)
                 }
                 Drag.None -> {}
             }
@@ -171,7 +171,7 @@ class PlayerGestures(
                 else -> return
             }
             playerView.resizeMode = if (fill) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT
-            flash(if (fill) "Zoomed to fill" else "Whole picture", 900)
+            flash(activity.getString(if (fill) R.string.gesture_zoomed else R.string.gesture_whole), 900)
         }
     })
 

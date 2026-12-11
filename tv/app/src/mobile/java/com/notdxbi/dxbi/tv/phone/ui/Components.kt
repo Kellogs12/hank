@@ -43,6 +43,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -50,6 +51,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.notdxbi.dxbi.tv.R
 import com.notdxbi.dxbi.tv.phone.Title
 
 val Gutter = 16.dp
@@ -138,8 +140,8 @@ fun RowHeader(title: String, onMore: (() -> Unit)? = null) {
     ) {
         Text(title, style = MaterialTheme.typography.titleLarge, color = Dx.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         if (onMore != null) {
-            Text("SEE ALL", style = MaterialTheme.typography.labelLarge, color = Dx.Muted, modifier = Modifier.padding(start = 12.dp))
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "See all", tint = Dx.Muted)
+            Text(stringResource(R.string.see_all).uppercase(), style = MaterialTheme.typography.labelLarge, color = Dx.Muted, modifier = Modifier.padding(start = 12.dp))
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(R.string.see_all), tint = Dx.Muted)
         }
     }
 }

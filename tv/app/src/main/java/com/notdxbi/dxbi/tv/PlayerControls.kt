@@ -94,8 +94,8 @@ class PlayerControls(
         click(R.id.ctl_stats) { showStats(it) }
         click(R.id.ctl_picture) { showPicture(it) }
         click(R.id.ctl_speed) { showSpeed(it) }
-        click(R.id.ctl_subtitles) { showTracks(it, C.TRACK_TYPE_TEXT, "Subtitles") }
-        click(R.id.ctl_audio) { showTracks(it, C.TRACK_TYPE_AUDIO, "Audio") }
+        click(R.id.ctl_subtitles) { showTracks(it, C.TRACK_TYPE_TEXT, activity.getString(R.string.player_subtitles)) }
+        click(R.id.ctl_audio) { showTracks(it, C.TRACK_TYPE_AUDIO, activity.getString(R.string.player_audio)) }
         click(R.id.ctl_party) { showParty(it) }
         // Phones: a tap shows or hides them, and the bar can be touched
         playerView.setOnClickListener { if (visible) hide() else show() }
@@ -270,39 +270,39 @@ class PlayerControls(
     }
 
     private fun showParty(from: View) {
-        openPanel(from, "Watch party · $partyCode")
-        heading(if (partyPeople.isEmpty()) "Waiting for friends" else "Watching with")
+        openPanel(from, activity.getString(R.string.party_title, partyCode))
+        heading(activity.getString(if (partyPeople.isEmpty()) R.string.party_waiting else R.string.party_watching_with))
         for (name in partyPeople) row(name, false, keepOpen = true) {}
-        row("Leave the party", false) { leaveParty() }
+        row(activity.getString(R.string.party_leave), false) { leaveParty() }
         focusFirst()
     }
 
     private fun showSpeed(from: View) {
-        openPanel(from, "Playback speed")
+        openPanel(from, activity.getString(R.string.player_speed))
         for (speed in listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)) {
-            row(if (speed == 1f) "Normal" else "${speed}x", exo.playbackParameters.speed == speed) { exo.setPlaybackSpeed(speed) }
+            row(if (speed == 1f) activity.getString(R.string.normal) else "${speed}x", exo.playbackParameters.speed == speed) { exo.setPlaybackSpeed(speed) }
         }
         if (SleepTimer.enabled) {
-            heading("Sleep timer: pauses when it runs out")
-            for (m in SleepTimer.STEPS) row(SleepTimer.label(m), SleepTimer.mode == m) { SleepTimer.set(m, exo) }
+            heading(activity.getString(R.string.sleep_heading))
+            for (m in SleepTimer.STEPS) row(SleepTimer.label(activity, m), SleepTimer.mode == m) { SleepTimer.set(m, exo) }
         }
         focusFirst()
     }
 
     private fun showPicture(from: View) {
-        openPanel(from, "Picture & sound")
-        heading("Picture")
+        openPanel(from, activity.getString(R.string.picture_sound))
+        heading(activity.getString(R.string.player_picture))
         val modes = listOf(
-            "Fit" to AspectRatioFrameLayout.RESIZE_MODE_FIT,
-            "Crop" to AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
-            "Stretch" to AspectRatioFrameLayout.RESIZE_MODE_FILL,
+            activity.getString(R.string.picture_fit) to AspectRatioFrameLayout.RESIZE_MODE_FIT,
+            activity.getString(R.string.picture_crop) to AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
+            activity.getString(R.string.picture_stretch) to AspectRatioFrameLayout.RESIZE_MODE_FILL,
         )
         for ((name, mode) in modes) row(name, playerView.resizeMode == mode) { playerView.resizeMode = mode }
-        heading("Zoom")
-        val zooms = listOfNotNull("off" to "Off", ("auto" to "Remove black bars").takeIf { zoom.canMeasure }, "1.1" to "110%", "1.25" to "125%", "1.33" to "133%")
+        heading(activity.getString(R.string.picture_zoom))
+        val zooms = listOfNotNull("off" to activity.getString(R.string.off), ("auto" to activity.getString(R.string.zoom_auto)).takeIf { zoom.canMeasure }, "1.1" to "110%", "1.25" to "125%", "1.33" to "133%")
         for ((value, name) in zooms) row(name, zoom.mode == value) { zoom.set(value) }
-        heading("Sound")
-        for (mode in SoundMode.MODES) row(mode.label, sound.mode === mode) { sound.mode = mode }
+        heading(activity.getString(R.string.sound))
+        for (mode in SoundMode.MODES) row(activity.getString(mode.label), sound.mode === mode) { sound.mode = mode }
         focusFirst()
     }
 
@@ -311,15 +311,15 @@ class PlayerControls(
         val groups = exo.currentTracks.groups.filter { it.type == type }
         val anySelected = groups.any { it.isSelected }
         if (type == C.TRACK_TYPE_TEXT && anySelected) {
-            heading("Timing")
-            val shown = { ms: Long -> panelTitle.text = if (ms == 0L) "Subtitles" else "Subtitles · %+.2f s".format(ms / 1000f) }
+            heading(activity.getString(R.string.subtitle_timing))
+            val shown = { ms: Long -> panelTitle.text = title + if (ms == 0L) "" else " · %+.2f s".format(ms / 1000f) }
             shown(subtitleDelay(0))
-            row("Show 0.25 s earlier", false, keepOpen = true) { shown(subtitleDelay(-250)) }
-            row("Show 0.25 s later", false, keepOpen = true) { shown(subtitleDelay(+250)) }
+            row(activity.getString(R.string.subtitle_earlier), false, keepOpen = true) { shown(subtitleDelay(-250)) }
+            row(activity.getString(R.string.subtitle_later), false, keepOpen = true) { shown(subtitleDelay(+250)) }
         }
         if (type == C.TRACK_TYPE_TEXT) {
-            if (anySelected) heading("Track")
-            row("Off", !anySelected) {
+            if (anySelected) heading(activity.getString(R.string.track))
+            row(activity.getString(R.string.off), !anySelected) {
                 exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
                     .clearOverridesOfType(type).setTrackTypeDisabled(type, true).build()
             }
@@ -331,11 +331,11 @@ class PlayerControls(
             if (!supported && type != C.TRACK_TYPE_AUDIO) continue
             number++
             val format = group.getTrackFormat(i)
-            val name = format.label ?: format.language?.let { java.util.Locale.forLanguageTag(it).displayLanguage }?.takeIf { it.isNotEmpty() } ?: "Track $number"
+            val name = format.label ?: format.language?.let { java.util.Locale.forLanguageTag(it).displayLanguage }?.takeIf { it.isNotEmpty() } ?: activity.getString(R.string.track_number, number)
             val channels = if (type == C.TRACK_TYPE_AUDIO && format.channelCount > 0) " · ${channelName(format.channelCount)}" else ""
             val kind = if (type == C.TRACK_TYPE_AUDIO) audioKind(format.sampleMimeType) else ""
             if (!supported) {
-                row("$name$channels$kind · can't play here", false) {}
+                row(activity.getString(R.string.track_cant_play, "$name$channels$kind"), false) {}
                 continue
             }
             row(name + channels + kind, group.isTrackSelected(i)) {
@@ -345,7 +345,7 @@ class PlayerControls(
                     .build()
             }
         }
-        if (number == 0 && type == C.TRACK_TYPE_AUDIO) row("No other audio", false) {}
+        if (number == 0 && type == C.TRACK_TYPE_AUDIO) row(activity.getString(R.string.no_other_audio), false) {}
         focusFirst()
     }
 
@@ -358,15 +358,15 @@ class PlayerControls(
     }
 
     private fun channelName(count: Int) = when (count) {
-        1 -> "Mono"
-        2 -> "Stereo"
+        1 -> activity.getString(R.string.audio_mono)
+        2 -> activity.getString(R.string.audio_stereo)
         6 -> "5.1"
         8 -> "7.1"
-        else -> "$count channels"
+        else -> activity.getString(R.string.audio_channels, count)
     }
 
     private fun showStats(from: View) {
-        openPanel(from, "Stream stats")
+        openPanel(from, activity.getString(R.string.player_stream_stats))
         val text = TextView(activity).apply {
             setTextColor(Color.WHITE)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
@@ -385,11 +385,11 @@ class PlayerControls(
         val audio = exo.audioFormat
         fun codec(mime: String?) = mime?.substringAfter('/')?.removePrefix("x-")?.uppercase() ?: "—"
         val lines = mutableListOf<String>()
-        lines += "Picture  " + (if (video != null) "${video.width} × ${video.height}" else "—")
-        lines += "Video  " + codec(video?.sampleMimeType) + (video?.frameRate?.takeIf { it > 0 }?.let { " · %.0f fps".format(it) } ?: "")
-        lines += "Audio  " + codec(audio?.sampleMimeType) + (audio?.channelCount?.takeIf { it > 0 }?.let { " · " + channelName(it) } ?: "")
-        (video?.bitrate?.takeIf { it > 0 })?.let { lines += "Bitrate  %.1f Mbps".format(it / 1_000_000f) }
-        lines += "Buffered  %.0f s".format(exo.totalBufferedDuration / 1000f)
+        lines += activity.getString(R.string.player_picture) + "  " + (if (video != null) "${video.width} × ${video.height}" else "—")
+        lines += activity.getString(R.string.stats_video) + "  " + codec(video?.sampleMimeType) + (video?.frameRate?.takeIf { it > 0 }?.let { " · %.0f fps".format(it) } ?: "")
+        lines += activity.getString(R.string.player_audio) + "  " + codec(audio?.sampleMimeType) + (audio?.channelCount?.takeIf { it > 0 }?.let { " · " + channelName(it) } ?: "")
+        (video?.bitrate?.takeIf { it > 0 })?.let { lines += activity.getString(R.string.stats_bitrate) + "  %.1f Mbps".format(it / 1_000_000f) }
+        lines += activity.getString(R.string.stats_buffered) + "  %.0f s".format(exo.totalBufferedDuration / 1000f)
         return lines.joinToString("\n")
     }
 

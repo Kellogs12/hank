@@ -1,6 +1,7 @@
 package com.notdxbi.dxbi.tv.phone
 
 import android.net.Uri
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -62,6 +63,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -73,6 +75,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.notdxbi.dxbi.tv.R
 import com.notdxbi.dxbi.tv.phone.ui.AddonsScreen
 import com.notdxbi.dxbi.tv.phone.ui.CustomiseHomeScreen
 import com.notdxbi.dxbi.tv.phone.ui.DetailScreen
@@ -94,14 +97,14 @@ import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.haze
 import dev.chrisbanes.haze.hazeChild
 
-private enum class Tab(val route: String, val label: String, val on: ImageVector, val off: ImageVector) {
-    Home("home", "Home", Icons.Filled.Home, Icons.Outlined.Home),
-    Discover("discover", "Discover", Icons.Filled.Explore, Icons.Outlined.Explore),
-    Search("search", "Search", Icons.Filled.Search, Icons.Outlined.Search),
+private enum class Tab(val route: String, @StringRes val label: Int, val on: ImageVector, val off: ImageVector) {
+    Home("home", R.string.tab_home, Icons.Filled.Home, Icons.Outlined.Home),
+    Discover("discover", R.string.tab_discover, Icons.Filled.Explore, Icons.Outlined.Explore),
+    Search("search", R.string.tab_search, Icons.Filled.Search, Icons.Outlined.Search),
     // (only with dx.bi settings → Library in the tab bar: Profile → Library otherwise)
-    Library("library", "Library", Icons.Filled.VideoLibrary, Icons.Outlined.VideoLibrary),
-    Addons("addons", "Addons", Icons.Filled.Extension, Icons.Outlined.Extension),
-    Profile("profile", "Profile", Icons.Filled.Person, Icons.Outlined.Person),
+    Library("library", R.string.tab_library, Icons.Filled.VideoLibrary, Icons.Outlined.VideoLibrary),
+    Addons("addons", R.string.tab_addons, Icons.Filled.Extension, Icons.Outlined.Extension),
+    Profile("profile", R.string.tab_profile, Icons.Filled.Person, Icons.Outlined.Person),
 }
 
 /** How much of the screen's bottom the tab bar covers, above [barBottom] (screens leave this much room) */
@@ -182,12 +185,12 @@ private fun Starting(onDownloads: () -> Unit) {
             CircularProgressIndicator(color = Dx.Accent, modifier = Modifier.size(28.dp), strokeWidth = 2.dp)
             if (slow) {
                 Spacer(Modifier.height(28.dp))
-                Text("Can't connect? Your downloads play without internet.", color = Dx.Muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 32.dp))
+                Text(stringResource(R.string.offline_hint), color = Dx.Muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 32.dp))
                 Spacer(Modifier.height(12.dp))
                 androidx.compose.material3.Button(
                     onClick = onDownloads,
                     colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
-                ) { Text("Watch your downloads") }
+                ) { Text(stringResource(R.string.offline_watch_downloads)) }
             }
         }
     }
@@ -257,7 +260,7 @@ private fun Screens(stremio: Stremio) {
                 composable(Tab.Discover.route) {
                     // Popular films to start with (the model is there, empty, before anything is chosen)
                     LaunchedEffect(Unit) { if (stremio.discover.value?.request == null) stremio.discover(CINEMETA, "movie", "top") }
-                    DiscoverScreen(stremio, "Discover", onBack = null, onOpen = { nav.openTitle(it) })
+                    DiscoverScreen(stremio, stringResource(R.string.tab_discover), onBack = null, onOpen = { nav.openTitle(it) })
                 }
                 composable(
                     "search?q={q}&focus={focus}",
@@ -312,7 +315,7 @@ private fun Screens(stremio: Stremio) {
                         else stremio.discover(CINEMETA, type.ifEmpty { "movie" }, "top")
                     }
                     val title = rows.firstOrNull { it.discover == link }?.name
-                        ?: if (type == "series") "Series" else if (type.isNotEmpty()) "Films" else "Browse"
+                        ?: stringResource(if (type == "series") R.string.series else if (type.isNotEmpty()) R.string.films else R.string.browse)
                     DiscoverScreen(stremio, title, onBack = { nav.popBackStack() }, onOpen = { nav.openTitle(it) })
                 }
                 composable("downloads") { com.notdxbi.dxbi.tv.phone.ui.DownloadsScreen(onBack = { nav.popBackStack() }) }
@@ -355,10 +358,10 @@ private fun TabBar(tabs: List<Tab>, current: Tab, haze: HazeState, bottom: andro
                 Modifier.weight(1f).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onSelect(t) }.padding(vertical = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Icon(if (on) t.on else t.off, contentDescription = t.label, tint = if (on) Dx.Accent else Dx.Muted, modifier = Modifier.size(26.dp))
+                Icon(if (on) t.on else t.off, contentDescription = stringResource(t.label), tint = if (on) Dx.Accent else Dx.Muted, modifier = Modifier.size(26.dp))
                 Spacer(Modifier.height(3.dp))
                 Text(
-                    t.label,
+                    stringResource(t.label),
                     color = if (on) Dx.Text else Dx.Muted,
                     // (six tabs: smaller, so "Discover" still fits on a narrow phone)
                     style = if (tabs.size > 5) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium,
@@ -384,9 +387,9 @@ private fun TabRail(tabs: List<Tab>, current: Tab, onSelect: (Tab) -> Unit) {
                 Modifier.fillMaxWidth().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onSelect(t) }.padding(vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Icon(if (on) t.on else t.off, contentDescription = t.label, tint = if (on) Dx.Accent else Dx.Muted, modifier = Modifier.size(26.dp))
+                Icon(if (on) t.on else t.off, contentDescription = stringResource(t.label), tint = if (on) Dx.Accent else Dx.Muted, modifier = Modifier.size(26.dp))
                 Spacer(Modifier.height(3.dp))
-                Text(t.label, color = if (on) Dx.Text else Dx.Muted, style = MaterialTheme.typography.labelSmall, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+                Text(stringResource(t.label), color = if (on) Dx.Text else Dx.Muted, style = MaterialTheme.typography.labelSmall, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
             }
         }
     }

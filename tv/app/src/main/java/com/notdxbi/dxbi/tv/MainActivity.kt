@@ -221,7 +221,7 @@ class MainActivity : AppCompatActivity() {
             if (now - lastBack < 2500) finish()
             else {
                 lastBack = now
-                Toast.makeText(this, "Press Back again to leave Hank", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, R.string.back_again, Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -247,11 +247,11 @@ class MainActivity : AppCompatActivity() {
         if (again) {
             setContentView(View(this))
             AlertDialog.Builder(this)
-                .setTitle("Hank keeps stopping")
-                .setMessage("Hank's screen stopped twice in a row on this TV, usually because the TV is short of memory. Closing other apps (or restarting the TV) helps. Try again?")
+                .setTitle(R.string.crash_title)
+                .setMessage(R.string.crash_message)
                 .setCancelable(false)
-                .setPositiveButton("Try again") { _, _ -> recreate() }
-                .setNegativeButton("Close") { _, _ -> finish() }
+                .setPositiveButton(R.string.try_again) { _, _ -> recreate() }
+                .setNegativeButton(R.string.close) { _, _ -> finish() }
                 .show()
         } else {
             recreate()
@@ -285,7 +285,7 @@ class MainActivity : AppCompatActivity() {
         try {
             startActivity(Intent(Intent.ACTION_VIEW, uri))
         } catch (_: Exception) {
-            Toast.makeText(this, "No app on this TV can open that link", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, R.string.no_app_for_link, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -351,18 +351,18 @@ class MainActivity : AppCompatActivity() {
         val fireTv = Build.MANUFACTURER.equals("Amazon", ignoreCase = true)
         setContentView(View(this))
         val builder = AlertDialog.Builder(this)
-            .setTitle(if (fireTv) "Update your Fire TV" else "Update Android System WebView")
+            .setTitle(if (fireTv) R.string.update_fire_tv_title else R.string.update_webview_title)
             .setCancelable(false)
         if (fireTv) {
-            builder.setMessage("Hank needs a newer web engine than this Fire TV has ($major). Update it under Settings → My Fire TV → About → Check for Updates, then open Hank again.")
-                .setPositiveButton("Close") { _, _ -> finish() }
+            builder.setMessage(getString(R.string.update_fire_tv_message, major))
+                .setPositiveButton(R.string.close) { _, _ -> finish() }
         } else {
-            builder.setMessage("Hank needs Android System WebView $MIN_WEBVIEW or newer (this TV has $major). Update it from the Play Store (search \"Android System WebView\"), then open Hank again.")
-                .setPositiveButton("Open Play Store") { _, _ ->
+            builder.setMessage(getString(R.string.update_webview_message, MIN_WEBVIEW, major))
+                .setPositiveButton(R.string.open_play_store) { _, _ ->
                     openExternal("market://details?id=com.google.android.webview")
                     finish()
                 }
-                .setNegativeButton("Close") { _, _ -> finish() }
+                .setNegativeButton(R.string.close) { _, _ -> finish() }
         }
         builder.show()
         return false

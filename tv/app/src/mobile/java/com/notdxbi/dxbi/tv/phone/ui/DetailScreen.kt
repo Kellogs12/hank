@@ -1,6 +1,9 @@
 package com.notdxbi.dxbi.tv.phone.ui
 
+import android.content.Context
 import android.content.Intent
+import androidx.compose.ui.res.stringResource
+import com.notdxbi.dxbi.tv.R
 import com.notdxbi.dxbi.tv.phone.openLink
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -232,7 +235,7 @@ fun DetailScreen(stremio: Stremio, type: String, id: String, preview: Title?, pl
         }
         item {
             Header(title, details, onSearch, onPlay = { start(details?.let { nextVideo(it)?.id }) }) {
-                if (!episodic) FilmDownload(savedOf(id), downloader.busy) { downloadVideos(listOf(id), "Film") }
+                if (!episodic) FilmDownload(savedOf(id), downloader.busy) { downloadVideos(listOf(id), context.getString(R.string.film)) }
             }
         }
         reviews?.scores?.takeIf { it.isNotEmpty() }?.let { scores -> item { ScoreBadges(scores) } }
@@ -241,15 +244,15 @@ fun DetailScreen(stremio: Stremio, type: String, id: String, preview: Title?, pl
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                 val inList = details?.title?.inLibrary == true
                 val ready = details?.state == Load.Ready
-                Action(if (inList) Icons.Filled.Check else Icons.Filled.Add, if (inList) "In Library" else "Library", enabled = ready) { stremio.setInList(!inList) }
+                Action(if (inList) Icons.Filled.Check else Icons.Filled.Add, stringResource(if (inList) R.string.in_library else R.string.tab_library), enabled = ready) { stremio.setInList(!inList) }
                 val watched = details?.title?.watched == true
-                Action(if (watched) Icons.Filled.Visibility else Icons.Outlined.VisibilityOff, if (watched) "Watched" else "Mark watched", enabled = ready) { stremio.setWatched(!watched) }
-                Action(if (reviewsOpen) Icons.Filled.Star else Icons.Outlined.StarBorder, "Reviews") { reviewsOpen = !reviewsOpen }
+                Action(if (watched) Icons.Filled.Visibility else Icons.Outlined.VisibilityOff, stringResource(if (watched) R.string.watched else R.string.mark_watched), enabled = ready) { stremio.setWatched(!watched) }
+                Action(if (reviewsOpen) Icons.Filled.Star else Icons.Outlined.StarBorder, stringResource(R.string.reviews)) { reviewsOpen = !reviewsOpen }
                 // Remind me: a library show's new episodes, said by the phone when they're out, Hank open or not
                 if (episodic && inList) {
                     var reminding by remember(id) { mutableStateOf<Boolean?>(null) }
                     LaunchedEffect(id) { reminding = stremio.reminded(id) }
-                    Action(if (reminding == true) Icons.Filled.NotificationsActive else Icons.Outlined.NotificationsNone, if (reminding == true) "Reminding" else "Remind me", enabled = reminding != null) {
+                    Action(if (reminding == true) Icons.Filled.NotificationsActive else Icons.Outlined.NotificationsNone, stringResource(if (reminding == true) R.string.reminding else R.string.remind_me), enabled = reminding != null) {
                         if (reminding != true && android.os.Build.VERSION.SDK_INT >= 33 &&
                             androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
                         ) notifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
@@ -257,11 +260,11 @@ fun DetailScreen(stremio: Stremio, type: String, id: String, preview: Title?, pl
                     }
                 }
                 title.trailer?.let { yt ->
-                    Action(Icons.Filled.Theaters, "Trailer") {
+                    Action(Icons.Filled.Theaters, stringResource(R.string.trailer)) {
                         openLink(context, "https://www.youtube.com/watch?v=$yt")
                     }
                 }
-                Action(Icons.Filled.Share, "Share") {
+                Action(Icons.Filled.Share, stringResource(R.string.share)) {
                     val link = if (id.startsWith("tt")) "https://www.imdb.com/title/$id" else title.name
                     context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "${title.name} $link"), null))
                 }
@@ -271,9 +274,9 @@ fun DetailScreen(stremio: Stremio, type: String, id: String, preview: Title?, pl
         if (reviewsOpen) item {
             val r = reviews
             when {
-                r == null -> Text("Gathering reviews…", color = Dx.Muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(Gutter, 14.dp))
+                r == null -> Text(stringResource(R.string.gathering_reviews), color = Dx.Muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(Gutter, 14.dp))
                 r.critics.isEmpty() && r.audience.isEmpty() && r.audienceProblem == null && r.problem == null ->
-                    Text("No reviews found for this one yet." + if ("tmdb" in r.missing) " A TMDB key in Hank settings adds audience reviews." else "",
+                    Text(stringResource(if ("tmdb" in r.missing) R.string.no_reviews_tmdb else R.string.no_reviews),
                         color = Dx.Muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(Gutter, 14.dp))
                 else -> ReviewsSection(r)
             }
@@ -284,7 +287,7 @@ fun DetailScreen(stremio: Stremio, type: String, id: String, preview: Title?, pl
         if (withEpisodes && details != null && episodic && details.videos.isNotEmpty()) {
             val seasons = details.seasons
             val shown = season ?: nextVideo(details)?.season ?: seasons.firstOrNull()
-            item { SeasonBar(seasons, shown, details.videos, ::savedOf, downloader.busy, { season = it }) { ids -> downloadVideos(ids, "${seasonName(shown)} · ${ids.size} episode${if (ids.size == 1) "" else "s"}") } }
+            item { SeasonBar(seasons, shown, details.videos, ::savedOf, downloader.busy, { season = it }) { ids -> downloadVideos(ids, context.resources.getQuantityString(R.plurals.download_episodes, ids.size, seasonName(context, shown), ids.size)) } }
             items(details.videos.filter { it.season == shown }, key = { it.id }) { v ->
                 Episode(v, resumeHere = v.id == nextVideo(details)?.id, inProgress = v.id == details.resumeVideoId && details.resumeMs > 0, onWatched = { watched, upTo -> stremio.setWatched(v.id, watched, upTo) },
                     download = { if (!v.upcoming) DownloadIcon(savedOf(v.id)) { downloadVideos(listOf(v.id), episodeLabel(v)) } }) { start(v.id) }
@@ -309,7 +312,7 @@ fun DetailScreen(stremio: Stremio, type: String, id: String, preview: Title?, pl
                         val seasons = details?.seasons.orEmpty()
                         val shown = season ?: details?.let { nextVideo(it)?.season } ?: seasons.firstOrNull()
                         if (details != null && details.videos.isNotEmpty()) {
-                            SeasonBar(seasons, shown, details.videos, ::savedOf, downloader.busy, { season = it }) { ids -> downloadVideos(ids, "${seasonName(shown)} · ${ids.size} episode${if (ids.size == 1) "" else "s"}") }
+                            SeasonBar(seasons, shown, details.videos, ::savedOf, downloader.busy, { season = it }) { ids -> downloadVideos(ids, context.resources.getQuantityString(R.plurals.download_episodes, ids.size, seasonName(context, shown), ids.size)) }
                             LazyColumn(contentPadding = PaddingValues(bottom = 32.dp)) {
                                 items(details.videos.filter { it.season == shown }, key = { it.id }) { v ->
                                     Episode(v, resumeHere = v.id == nextVideo(details)?.id, inProgress = v.id == details.resumeVideoId && details.resumeMs > 0, onWatched = { watched, upTo -> stremio.setWatched(v.id, watched, upTo) },
@@ -324,9 +327,9 @@ fun DetailScreen(stremio: Stremio, type: String, id: String, preview: Title?, pl
                         ) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = Dx.Text)
                             Spacer(Modifier.width(8.dp))
-                            Text("Episodes", color = Dx.Text, style = MaterialTheme.typography.labelLarge)
+                            Text(stringResource(R.string.episodes), color = Dx.Text, style = MaterialTheme.typography.labelLarge)
                         }
-                        StreamPicker(current, if (episodic) episodeLine else "Streams", if (downloadMode) "Tap a stream to download it" else null, onPlay = { play(it) }, modifier = Modifier.fillMaxSize(), onPlayIn = ::play, downloading = downloadMode, stremio = stremio)
+                        StreamPicker(current, if (episodic) episodeLine else stringResource(R.string.streams), if (downloadMode) stringResource(R.string.tap_to_download) else null, onPlay = { play(it) }, modifier = Modifier.fillMaxSize(), onPlayIn = ::play, downloading = downloadMode, stremio = stremio)
                     }
                 }
             }
@@ -339,7 +342,7 @@ fun DetailScreen(stremio: Stremio, type: String, id: String, preview: Title?, pl
             IconButton(
                 onClick = onBack,
                 modifier = Modifier.clip(CircleShape).background(Color.Black.copy(alpha = 0.5f * (1f - barAlpha))),
-            ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White) }
+            ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.player_back), tint = Color.White) }
             Text(
                 title.name, color = Dx.Text.copy(alpha = barAlpha), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
@@ -353,7 +356,7 @@ fun DetailScreen(stremio: Stremio, type: String, id: String, preview: Title?, pl
         ModalBottomSheet(onDismissRequest = { sheet = false; waitingFor = null; downloadMode = false }, sheetState = state, containerColor = Dx.Background) {
             StreamPicker(
                 current,
-                if (downloadMode) "Download: tap a stream" else title.name,
+                if (downloadMode) stringResource(R.string.download_tap_stream) else title.name,
                 if (downloadMode) listOfNotNull(title.name, episodeLine).joinToString(" · ") else episodeLine,
                 onPlay = { play(it) },
                 onPlayIn = ::play,
@@ -395,9 +398,9 @@ private fun Header(t: Title, d: Details?, onSearch: (String) -> Unit, onPlay: ()
             Spacer(Modifier.width(6.dp))
             Text(
                 when {
-                    resume?.season != null -> "Resume S${resume.season}:E${resume.episode}"
-                    resumeMovie -> "Resume"
-                    else -> "Play"
+                    resume?.season != null -> stringResource(R.string.resume_episode, resume.season.toString(), resume.episode.toString())
+                    resumeMovie -> stringResource(R.string.resume)
+                    else -> stringResource(R.string.play)
                 },
                 style = MaterialTheme.typography.labelLarge,
             )
@@ -408,7 +411,7 @@ private fun Header(t: Title, d: Details?, onSearch: (String) -> Unit, onPlay: ()
             Row(verticalAlignment = Alignment.CenterVertically) {
                 ProgressLine(d.resumeMs.toFloat() / d.durationMs, Modifier.weight(1f))
                 Spacer(Modifier.width(10.dp))
-                Text("${((d.durationMs - d.resumeMs) / 60000).coerceAtLeast(1)}m left", color = Dx.Muted, style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.minutes_left, ((d.durationMs - d.resumeMs) / 60000).coerceAtLeast(1)), color = Dx.Muted, style = MaterialTheme.typography.bodySmall)
             }
         }
         // Three lines of the story (tap for the rest), then who's in it, as on Netflix: the page used
@@ -426,7 +429,7 @@ private fun Header(t: Title, d: Details?, onSearch: (String) -> Unit, onPlay: ()
             var everyone by rememberSaveable(t.id) { mutableStateOf(false) }
             Spacer(Modifier.height(8.dp))
             Text(
-                "Starring: ${d.cast.take(3).joinToString(", ")}${if (d.cast.size > 3 && !everyone) "… more" else ""}",
+                stringResource(if (d.cast.size > 3 && !everyone) R.string.starring_more else R.string.starring, d.cast.take(3).joinToString(", ")),
                 color = Dx.Muted, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.clickable { everyone = !everyone },
             )
@@ -444,7 +447,7 @@ private fun Header(t: Title, d: Details?, onSearch: (String) -> Unit, onPlay: ()
         }
         if (d != null && d.directors.isNotEmpty()) {
             Spacer(Modifier.height(4.dp))
-            Text("Director: ${d.directors.joinToString(", ")}", color = Dx.Muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(stringResource(R.string.director, d.directors.joinToString(", ")), color = Dx.Muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -486,19 +489,19 @@ private fun SeasonPicker(seasons: List<Int>, current: Int?, onPick: (Int) -> Uni
             Modifier.clip(RoundedCornerShape(6.dp)).background(Dx.Raised).clickable(enabled = seasons.size > 1) { open = true }.padding(horizontal = 14.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(seasonName(current), color = Dx.Text, style = MaterialTheme.typography.labelLarge)
+            Text(seasonName(LocalContext.current, current), color = Dx.Text, style = MaterialTheme.typography.labelLarge)
             if (seasons.size > 1) Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, tint = Dx.Text)
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            seasons.forEach { s -> DropdownMenuItem(text = { Text(seasonName(s)) }, onClick = { open = false; onPick(s) }) }
+            seasons.forEach { s -> DropdownMenuItem(text = { Text(seasonName(LocalContext.current, s)) }, onClick = { open = false; onPick(s) }) }
         }
     }
 }
 
-private fun seasonName(s: Int?) = when (s) {
-    null -> "Episodes"
-    0 -> "Specials"
-    else -> "Season $s"
+private fun seasonName(context: Context, s: Int?): String = when {
+    s == null -> context.getString(R.string.episodes)
+    s == 0 -> context.getString(R.string.specials)
+    else -> context.getString(R.string.season_number, s)
 }
 
 /** The season picker, with Download season beside it (the episodes out so far that aren't saved yet) */
@@ -522,9 +525,9 @@ private fun SeasonBar(
             Text(
                 when {
                     busy != null -> busy
-                    missing.isEmpty() -> "Season downloaded"
-                    missing.size < out.size -> "Download the other ${missing.size}"
-                    else -> "Download season"
+                    missing.isEmpty() -> stringResource(R.string.season_downloaded)
+                    missing.size < out.size -> stringResource(R.string.download_the_other, missing.size)
+                    else -> stringResource(R.string.download_season)
                 },
                 color = Dx.Text, style = MaterialTheme.typography.labelMedium, maxLines = 1,
             )
@@ -550,23 +553,23 @@ private fun FilmDownload(item: com.notdxbi.dxbi.tv.Downloads.Item?, busy: String
             Text(
                 when {
                     busy != null -> busy
-                    item == null -> "Download"
-                    item.done -> "Downloaded"
-                    item.failed -> "Download failed: tap for options"
-                    item.paused -> "Paused · ${item.percent.toInt()}%"
-                    else -> "Downloading ${item.percent.toInt()}%"
+                    item == null -> stringResource(R.string.download)
+                    item.done -> stringResource(R.string.downloaded)
+                    item.failed -> stringResource(R.string.download_failed_tap)
+                    item.paused -> stringResource(R.string.paused_percent, item.percent.toInt())
+                    else -> stringResource(R.string.downloading_percent, item.percent.toInt())
                 },
                 color = Dx.Text, style = MaterialTheme.typography.labelLarge,
             )
         }
         if (item != null) DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            if (item.done) DropdownMenuItem(text = { Text("Play downloaded") }, onClick = { menu = false; com.notdxbi.dxbi.tv.Downloads.play(context, item) })
-            if (item.failed) DropdownMenuItem(text = { Text("Try again") }, onClick = { menu = false; com.notdxbi.dxbi.tv.Downloads.retry(context, item) })
-            if (!item.done && !item.failed) DropdownMenuItem(text = { Text(if (item.paused) "Resume" else "Pause") }, onClick = {
+            if (item.done) DropdownMenuItem(text = { Text(stringResource(R.string.play_downloaded)) }, onClick = { menu = false; com.notdxbi.dxbi.tv.Downloads.play(context, item) })
+            if (item.failed) DropdownMenuItem(text = { Text(stringResource(R.string.try_again)) }, onClick = { menu = false; com.notdxbi.dxbi.tv.Downloads.retry(context, item) })
+            if (!item.done && !item.failed) DropdownMenuItem(text = { Text(stringResource(if (item.paused) R.string.resume else R.string.pause)) }, onClick = {
                 menu = false
                 if (item.paused) com.notdxbi.dxbi.tv.Downloads.resume(context, item) else com.notdxbi.dxbi.tv.Downloads.pause(context, item)
             })
-            DropdownMenuItem(text = { Text(if (item.done) "Delete download" else "Cancel download") }, onClick = { menu = false; com.notdxbi.dxbi.tv.Downloads.remove(context, item) })
+            DropdownMenuItem(text = { Text(stringResource(if (item.done) R.string.delete_download else R.string.cancel_download)) }, onClick = { menu = false; com.notdxbi.dxbi.tv.Downloads.remove(context, item) })
         }
     }
 }
@@ -578,25 +581,25 @@ private fun Episode(v: Video, resumeHere: Boolean, inProgress: Boolean, onWatche
     var menu by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().combinedClickable(enabled = !v.upcoming, onLongClick = { menu = true }, onClick = onPlay).padding(horizontal = Gutter, vertical = 8.dp)) {
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            DropdownMenuItem(text = { Text(if (v.watched) "Mark as unwatched" else "Mark as watched") }, onClick = { menu = false; onWatched(!v.watched, false) })
-            if ((v.episode ?: 0) > 1) DropdownMenuItem(text = { Text("Mark up to here as watched") }, onClick = { menu = false; onWatched(true, true) })
+            DropdownMenuItem(text = { Text(stringResource(if (v.watched) R.string.mark_as_unwatched else R.string.mark_as_watched)) }, onClick = { menu = false; onWatched(!v.watched, false) })
+            if ((v.episode ?: 0) > 1) DropdownMenuItem(text = { Text(stringResource(R.string.mark_up_to_here)) }, onClick = { menu = false; onWatched(true, true) })
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.width(132.dp).aspectRatio(16f / 9f)) {
                 Art(v.thumbnail, "", Modifier.fillMaxSize(), RoundedCornerShape(4.dp))
                 if (!v.upcoming) Box(Modifier.align(Alignment.Center).size(34.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.5f)).border(1.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Filled.PlayArrow, contentDescription = "Play", tint = Color.White, modifier = Modifier.size(22.dp))
+                    Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.play), tint = Color.White, modifier = Modifier.size(22.dp))
                 }
                 val progress = v.progress ?: if (v.watched) 1f else null
                 if (progress != null && progress > 0f) ProgressLine(progress, Modifier.align(Alignment.BottomStart).fillMaxWidth())
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(if (v.episode == null) v.title.ifEmpty { "Episode" } else "${v.episode}. ${v.title.ifEmpty { "Episode ${v.episode}" }}", color = Dx.Text, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(if (v.episode == null) v.title.ifEmpty { stringResource(R.string.episode) } else "${v.episode}. ${v.title.ifEmpty { stringResource(R.string.episode_number, v.episode.toString()) }}", color = Dx.Text, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 val note = when {
-                    v.upcoming -> v.released?.take(10)?.let { "Coming $it" } ?: "Coming soon"
-                    resumeHere -> if (inProgress) "Continue watching" else "Up next"
-                    v.watched -> "Watched"
+                    v.upcoming -> v.released?.take(10)?.let { stringResource(R.string.coming_on, it) } ?: stringResource(R.string.coming_soon)
+                    resumeHere -> stringResource(if (inProgress) R.string.continue_watching else R.string.up_next)
+                    v.watched -> stringResource(R.string.watched)
                     else -> airDate(v.released)
                 }
                 note?.let { Text(it, color = if (resumeHere) Dx.Accent else Dx.Muted, style = MaterialTheme.typography.bodySmall) }
@@ -656,14 +659,14 @@ private fun ReviewsSection(r: Reviews) {
     var reading by remember { mutableStateOf<Review?>(null) }
     var criticsOpen by remember { mutableStateOf(false) }
     Column(Modifier.padding(top = 18.dp)) {
-        Text("Reviews", style = MaterialTheme.typography.titleMedium, color = Dx.Text, modifier = Modifier.padding(horizontal = Gutter))
+        Text(stringResource(R.string.reviews), style = MaterialTheme.typography.titleMedium, color = Dx.Text, modifier = Modifier.padding(horizontal = Gutter))
         if (r.critics.isNotEmpty()) {
             Column(Modifier.padding(horizontal = Gutter, vertical = 10.dp).clip(RoundedCornerShape(10.dp)).background(Dx.Surface).clickable { criticsOpen = !criticsOpen }.padding(14.dp)) {
-                Text("What critics said", color = Dx.Muted, style = MaterialTheme.typography.labelMedium)
+                Text(stringResource(R.string.what_critics_said), color = Dx.Muted, style = MaterialTheme.typography.labelMedium)
                 Spacer(Modifier.height(6.dp))
                 Text(r.critics.joinToString("\n\n"), color = Dx.Text, style = MaterialTheme.typography.bodyMedium, maxLines = if (criticsOpen) Int.MAX_VALUE else 5, overflow = TextOverflow.Ellipsis)
                 if (criticsOpen && r.criticsUrl != null) Text(
-                    "Read more on Wikipedia",
+                    stringResource(R.string.read_more_wikipedia),
                     color = Dx.Accent,
                     style = MaterialTheme.typography.labelMedium,
                     modifier = Modifier.padding(top = 8.dp).clickable { openLink(context, r.criticsUrl) },
@@ -671,7 +674,7 @@ private fun ReviewsSection(r: Reviews) {
             }
         }
         if (r.audience.isNotEmpty()) {
-            Text("Audience reviews · TMDB", color = Dx.Muted, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = Gutter, top = 6.dp, bottom = 8.dp))
+            Text(stringResource(R.string.audience_reviews_tmdb), color = Dx.Muted, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = Gutter, top = 6.dp, bottom = 8.dp))
             LazyRow(contentPadding = PaddingValues(horizontal = Gutter), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(r.audience) { review ->
                     Column(Modifier.width(270.dp).heightIn(min = 150.dp).clip(RoundedCornerShape(10.dp)).background(Dx.Surface).clickable { reading = review }.padding(14.dp)) {
@@ -686,14 +689,14 @@ private fun ReviewsSection(r: Reviews) {
             }
         }
         val notes = listOfNotNull(
-            r.audienceProblem?.let { "$it. Check the TMDB key in Hank settings." },
-            r.problem?.let { "$it, so these scores come from Wikidata." },
+            r.audienceProblem?.let { stringResource(R.string.tmdb_problem, it) },
+            r.problem?.let { stringResource(R.string.wikidata_problem, it) },
         )
         notes.forEach { Text(it, color = Dx.Faint, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = Gutter, vertical = 4.dp)) }
         val credits = listOfNotNull(
-            r.scoresFrom?.let { "Scores from $it" },
-            if (r.critics.isNotEmpty()) "Summary from Wikipedia (CC BY-SA)" else null,
-            if (r.audience.isNotEmpty()) "This product uses the TMDB API but is not endorsed or certified by TMDB" else null,
+            r.scoresFrom?.let { stringResource(R.string.scores_from, it) },
+            if (r.critics.isNotEmpty()) stringResource(R.string.wikipedia_credit) else null,
+            if (r.audience.isNotEmpty()) stringResource(R.string.tmdb_credit) else null,
         )
         if (credits.isNotEmpty()) Text(credits.joinToString(" · "), color = Dx.Faint, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = Gutter, vertical = 10.dp))
     }
@@ -704,7 +707,7 @@ private fun ReviewsSection(r: Reviews) {
             containerColor = Dx.Surface,
             title = { Text(review.author + (review.rating?.let { " · ${"%.0f".format(it)}/10" } ?: "")) },
             text = { LazyColumn(Modifier.heightIn(max = 460.dp)) { item { Text(review.text, color = Dx.Text, style = MaterialTheme.typography.bodyMedium) } } },
-            confirmButton = { androidx.compose.material3.TextButton(onClick = { reading = null }) { Text("Close") } },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { reading = null }) { Text(stringResource(R.string.close)) } },
         )
     }
 }

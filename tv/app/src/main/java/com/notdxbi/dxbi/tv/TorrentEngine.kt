@@ -94,11 +94,14 @@ object TorrentEngine {
     @Volatile private var active: Active? = null
     @Volatile private var opening: String? = null
     @Volatile private var failure: String? = null
+    // (for the status line's words, in the phone's or TV's language)
+    private lateinit var app: Context
 
     /** Set up once: the download folder (emptied) and the session */
     @Synchronized
     private fun ensure(context: Context) {
         if (session != null) return
+        app = context.applicationContext
         dir = File(context.cacheDir, "torrents")
         dir.deleteRecursively()
         dir.mkdirs()
@@ -149,7 +152,7 @@ object TorrentEngine {
             val bytes = s.fetchMagnet(magnet, METADATA_TIMEOUT_S, dir)
             if (opening != hash) return
             if (bytes == null) {
-                failure = "No peers answered for this torrent. Try another stream."
+                failure = app.getString(R.string.torrent_no_peers)
                 return
             }
             val info = TorrentInfo.bdecode(bytes)
@@ -160,11 +163,11 @@ object TorrentEngine {
             // a stick fills up quietly otherwise, and the player just sits at 0 MB/s
             val needed = files.fileSize(pick) - File(dir, files.filePath(pick)).length()
             if (needed > dir.usableSpace) {
-                failure = "Not enough space for this stream: it needs %.1f GB. Try a smaller one.".format(needed / 1e9)
+                failure = app.getString(R.string.torrent_no_space, "%.1f".format(needed / 1e9))
                 return
             }
             s.download(info, dir, null, priorities, null, TorrentFlags.SEQUENTIAL_DOWNLOAD)
-            val handle = s.find(Sha1Hash.parseHex(hash)) ?: run { failure = "Couldn't start the torrent."; return }
+            val handle = s.find(Sha1Hash.parseHex(hash)) ?: run { failure = app.getString(R.string.torrent_cant_start); return }
             handle.setFlags(TorrentFlags.SEQUENTIAL_DOWNLOAD)
             // the torrent's details don't carry the trackers: give them back, and ask them for peers now
             for (t in allTrackers) handle.addTracker(AnnounceEntry(t))
@@ -182,7 +185,7 @@ object TorrentEngine {
             Log.i(TAG, "playing ${files.filePath(pick)} (${a.size / 1048576} MB)")
         } catch (e: Exception) {
             Log.w(TAG, "couldn't open $hash", e)
-            failure = "Couldn't open this torrent."
+            failure = app.getString(R.string.torrent_cant_open)
         }
     }
 
@@ -320,11 +323,11 @@ object TorrentEngine {
     /** For the player's status line: "Finding peers…", "12 peers · 2.4 MB/s", or why it failed */
     fun status(): String? {
         failure?.let { return it }
-        val a = active ?: return if (opening != null) "Finding peers…" else null
+        val a = active ?: return if (opening != null) app.getString(R.string.torrent_finding_peers) else null
         return try {
             val st = a.handle.status()
             val rate = st.downloadPayloadRate() / 1048576.0
-            "${st.numPeers()} peer${if (st.numPeers() == 1) "" else "s"} · ${"%.1f".format(rate)} MB/s"
+            app.resources.getQuantityString(R.plurals.torrent_peers, st.numPeers(), st.numPeers(), "%.1f".format(rate))
         } catch (_: Exception) { null }
     }
 
