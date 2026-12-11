@@ -3,7 +3,7 @@ import { mkdirSync, existsSync } from "fs";
 import Updater from "./core/Updater";
 import Properties from "./core/Properties";
 import logger from "./utils/logger";
-import { IPC_CHANNELS, URLS, SERVER_JS_URL } from "./constants";
+import { IPC_CHANNELS, URLS, SERVER_JS_URL, SERVER_JS_VERSION } from "./constants";
 
 // Fix GTK 2/3 and GTK 4 conflict on Linux
 import { app } from 'electron';
@@ -355,7 +355,7 @@ async function useServerJS() {
                     const warnResult = await Helpers.showAlert(
                         "warning",
                         "File Not Found",
-                        `server.js was not found in:\n${serverDir}\n(or it isn't the exact file from the link above: it has to be that version, unchanged)\n\nPlease download the file and place it in the correct location. Do you want to try again or fallback to Stremio Service?`,
+                        `server.js was not found in:\n${serverDir}\n(or it isn't Stremio's server.js ${SERVER_JS_VERSION}, unchanged: only that exact file runs)\n\nPlease download the file and place it in the correct location. Do you want to try again or fallback to Stremio Service?`,
                         ["Try Again", "Use Stremio Service"]
                     );
                     
