@@ -126,7 +126,7 @@ These come from the same research but don't fit in 17 weeks:
 | ~~X-Ray-style pause info~~ (unreleased: Settings → Player → Info when paused) | Prime Video X-Ray |
 | ~~Shared lists~~ (unreleased: Share on a library folder, and Open a shared list) | R-Plex |
 | ~~Self-hostable sync~~ (unreleased: *your own server* setting) | R-Nuvio |
-| Splitting `dxbi.plugin.js` (18k lines) | Codebase |
+| ~~Splitting `dxbi.plugin.js` (18k lines)~~ (unreleased: 76 parts in `plugin/`, built into the one file by `tools/build-plugin.mjs`) | Codebase |
 | ~~Letterboxd rows~~ (unreleased: *From your Letterboxd* Home row, desktop) | Stremboxd |
 | ~~Low-end TV pass~~ (unreleased: lighter Home passes, Lite mode from Android's memory) | #56 |
 | ~~Guided setup~~ (unreleased: first-run steps, again from Settings) | `tools/starter-addons-test.mjs` |

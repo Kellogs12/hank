@@ -102,6 +102,8 @@ jobs:
           node tools/anime-relay/test.mjs
       - name: Sleep timer and still watching
         run: node tools/sleep-timer-test.mjs
+      - name: dxbi.plugin.js is built from plugin/
+        run: node tools/build-plugin.mjs --check
       - name: Just press Play picks the right stream
         run: node tools/quick-play-test.mjs
       - name: Pause info and the Live TV guide read metadata right

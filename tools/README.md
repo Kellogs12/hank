@@ -1,5 +1,15 @@
 # Tools
 
+## The plugin's source
+
+`dxbi.plugin.js` is built from the parts in `plugin/`, one per feature, joined in file-name order. Edit the parts, never the built file, then:
+
+```bash
+node tools/build-plugin.mjs
+```
+
+Commit both. CI fails if they differ (`node tools/build-plugin.mjs --check`). The plugin still ships as one file, because Stremio Enhanced installs a single `.plugin.js` and the apps check one signature. A new feature goes in a new part, numbered between its neighbours (for example `215-…js`).
+
 ## Built-in theme
 
 The plugin carries a copy of `dxbi.theme.css` (so the plugin alone gives the whole look). After
@@ -35,7 +45,7 @@ ffmpeg -framerate 60 -i frames/f%04d.png -i score.wav \
   -c:v libsvtav1 -preset 4 -crf 34 -pix_fmt yuv420p10le -g 300 \
   -c:a libopus -b:a 96k -ac 2 -shortest intro.webm
 
-base64 -w0 intro.webm   # paste into introVideoData() at the bottom of dxbi.plugin.js
+base64 -w0 intro.webm   # paste into introVideoData() in plugin/750-intro-film-1920x1080-60.js, then build
 
 # dx.bi TV plays an H.264 copy natively (every TV decodes it in hardware)
 ffmpeg -i intro.webm -vf format=yuv420p -c:v libx264 -profile:v high -level 4.2 -preset veryslow \
