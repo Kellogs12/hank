@@ -12,8 +12,10 @@ const start = source.indexOf("  const deviceClock = {");
 const end = source.indexOf("  function countdownText(");
 assert.ok(start > 0 && end > start, "deviceClock found");
 const body = source.slice(start, end);
+// Hank's t() (English here: no saved Stremio profile), which the sliced code calls
+const i18n = source.slice(source.indexOf("  const UI_LANGS ="), source.indexOf("  // Stremio Web can drop window.core"));
 
-const make = (api) => vm.runInNewContext(`${body}; ({ deviceClock, whenText })`, {
+const make = (api) => vm.runInNewContext(`${i18n}\n${body}; ({ deviceClock, whenText })`, {
   IN_APP: true, window: { StremioEnhancedAPI: api }, Date, Math, Number, document: { hidden: false, addEventListener() {} },
 });
 const at = Date.parse("2026-11-02T22:47:00Z");

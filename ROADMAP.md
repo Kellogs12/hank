@@ -122,7 +122,7 @@ These come from the same research but don't fit in 17 weeks:
 | ~~AirPlay on iPhone~~ (unreleased: AirPlay button in the player) | `Page.swift:55` |
 | Chromecast from desktop | Android phone only today |
 | Live TV guide | R-Stremio26 |
-| Translations | No locale files today |
+| ~~Translations~~ (unreleased: Hank's settings and main screens in Spanish, French, German, Portuguese (Brazil) and Italian, following Stremio's language) | No locale files today |
 | X-Ray-style pause info | Prime Video X-Ray |
 | Shared lists | R-Plex |
 | ~~Self-hostable sync~~ (unreleased: *your own server* setting) | R-Nuvio |

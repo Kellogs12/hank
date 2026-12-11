@@ -58,6 +58,9 @@ jobs:
       - name: Check configured metadata and banner language
         run: node tools/metadata-language-test.mjs
 
+      - name: Hank's own text in Stremio's interface language
+        run: node tools/translations-test.mjs
+
       - name: Check viewer sync
         # bash stops at the first failing test; Windows' default PowerShell only checks the last one
         shell: bash

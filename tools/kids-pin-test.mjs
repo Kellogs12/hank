@@ -7,6 +7,8 @@ import vm from "node:vm";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const source = readFileSync(join(root, "dxbi.plugin.js"), "utf8");
+// Hank's t() (English here: no saved Stremio profile), which the sliced code calls
+const i18n = source.slice(source.indexOf("  const UI_LANGS ="), source.indexOf("  // Stremio Web can drop window.core"));
 const section = (name) => {
   const start = source.indexOf(`  const ${name} = {`);
   const end = source.indexOf("\n  };\n", start);
@@ -30,7 +32,7 @@ const ctx = {
   currentRoute: () => location.hash.replace(/^#\/?/, "").split(/[/?]/)[0] || "board",
 };
 const { viewers, parentPin, restrict } = vm.runInNewContext(
-  `${section("viewers")}\n${section("parentPin")}\n${section("restrict")}\n({ viewers, parentPin, restrict })`, ctx);
+  `${i18n}\n${section("viewers")}\n${section("parentPin")}\n${section("restrict")}\n({ viewers, parentPin, restrict })`, ctx);
 
 store.set("viewers", { list: [{ id: "mum" }, { id: "kid", name: "Kid", kids: 7 }], current: "kid" });
 store.set("parentPin", await parentPin.hash("1234"));

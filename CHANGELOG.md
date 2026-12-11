@@ -6,6 +6,7 @@
 - A new intro for Hank. It used to show the old dx.bi name. Now a red thread is drawn across the screen and plucked, and HANK rises out of it.
 - A new app icon on every device, and a new TV banner. They said DX.BI; now it's an H standing on the same red thread.
 - The README's banner and intro preview show HANK too.
+- Hank speaks your language: with Stremio set to Spanish, French, German, Portuguese or Italian (Settings → Interface), Hank's settings, Home rows, player buttons and panels, watch party, Who's watching?, messages and alerts are in it too. Portuguese is Brazilian Portuguese. A few screens (Tracking, Debrid accounts, Downloads, Report a problem, title pages) are still in English.
 
 - **Changes.**
   - **Desktop:** one setting for the external player. Hank's own External Player menu is gone: pick VLC or mpv in Settings → Player → Play in external player, which now offers both on Windows, Mac and Linux. Stremio keeps this choice in your account. A player picked in the old menu is moved there once, and the VLC and mpv path boxes stay in Hank's settings. Before, the two menus could disagree, and turning Stremio's off still opened VLC.
