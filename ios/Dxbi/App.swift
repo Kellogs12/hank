@@ -83,9 +83,12 @@ struct RootView: View {
             }
         }
         .animation(.spring(duration: 0.35), value: stremio.message)
+        // Infuse closing: its x-success link says where it got to
+        .onOpenURL { url in if url.scheme == "hank" { stremio.backFromInfuse(url) } }
         // A new release: offered once when the app opens or comes back (every few hours at most)
         .onChange(of: scenePhase, initial: true) { _, phase in
             guard phase == .active else { return }
+            stremio.cameBack()
             Task { if let found = await Updates.check() { update = found } }
         }
         .alert("Hank \(update?.version ?? "") is out", isPresented: Binding(get: { update != nil }, set: { if !$0 { update = nil } }), presenting: update) { release in

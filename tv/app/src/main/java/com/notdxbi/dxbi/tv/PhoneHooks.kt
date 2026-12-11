@@ -38,5 +38,10 @@ interface PlayerHooks {
     fun leaving()
     /** Where the video got to; true when it keeps that itself (a download), rather than the page */
     fun keep(positionMs: Long, durationMs: Long, ended: Boolean): Boolean
+    /**
+     * This player couldn't open or decode the stream: offers another app. Taken, the player stays
+     * open until that app closes and says where it got to; [declined] otherwise. False: not offered
+     */
+    fun offerElsewhere(reason: String, declined: () -> Unit): Boolean
     fun release()
 }

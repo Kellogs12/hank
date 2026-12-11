@@ -118,7 +118,7 @@ These come from the same research but don't fit in 17 weeks:
 | Item | Basis |
 |---|---|
 | Debrid cloud row | R-Kodi, unverified |
-| Progress back from external players (IINA, VLC, MX, Infuse): Android phone done (VLC `extra_position`/`extra_duration`, MX, Just Player and mpv `position`/`duration`/`end_by`, through Stremio like Hank's own player; unreleased: checked times, and MX and Just Player's played-to-the-end result). iPhone not done: VLC for iOS's `x-success` sends nothing back. Infuse's sends `position` in seconds but no duration, and Stremio needs both, so for now a video opened in either counts as watched when it opens. Outplayer and SenPlayer aren't checked | R-Stremio26 |
+| Progress back from external players (IINA, VLC, MX, Infuse): done on Android phones (unreleased: MX and Just Player's played-to-the-end result, checked times, and the "didn't play here, open in another app" offer) and for Infuse on iPhone (unreleased: its x-success `position`, with the length from Stremio). Not done: VLC for iOS's `x-success` sends nothing back, so VLC gets no progress (it no longer marks a video watched as it opens); Outplayer and SenPlayer aren't checked (still marked watched on open); desktop IINA is on its own branch | R-Stremio26 |
 | ~~AirPlay on iPhone~~ (unreleased: AirPlay button in the player) | `Page.swift:55` |
 | Chromecast from desktop | Android phone only today |
 | Live TV guide | R-Stremio26 |
