@@ -6,6 +6,8 @@
 - A new intro for Hank. It used to show the old dx.bi name. Now a red thread is drawn across the screen and plucked, and HANK rises out of it.
 - A new app icon on every device, and a new TV banner. They said DX.BI; now it's an H standing on the same red thread.
 - The README's banner and intro preview show HANK too.
+- **Shared lists.** Share a library folder with someone: Library → pick a folder → Share gives a link that holds the list itself (no account or server needed). Opening the link in Hank, or pasting it into Library → Open a shared list, shows the titles to add to My List one by one or all at once. Only titles with IMDb ids travel, up to 100 a list.
+- **Guided setup.** On a new device, Hank walks through a few steps you can skip: who's watching (with more than one viewer), Home's free catalog addons, a link to Debrid accounts, and the accent colour and Home layout. It shows once, never on a profile that's already set up, and again from Settings → Hank → Guided setup or the profile menu.
 
 - **Changes.**
   - **Desktop:** one setting for the external player. Hank's own External Player menu is gone: pick VLC or mpv in Settings → Player → Play in external player, which now offers both on Windows, Mac and Linux. Stremio keeps this choice in your account. A player picked in the old menu is moved there once, and the VLC and mpv path boxes stay in Hank's settings. Before, the two menus could disagree, and turning Stremio's off still opened VLC.

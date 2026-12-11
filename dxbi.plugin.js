@@ -7970,6 +7970,7 @@
       el.className = "dxw-settings";
       let group = "";
       let html = '<div class="dxw-head"><h2>HANK</h2><span>Saved in this browser</span></div>';
+      html += '<div class="dxw-row"><div class="dxw-text"><div class="dxw-label">Guided setup</div><div class="dxw-desc">The first-run steps again: who\'s watching, Home rows, debrid and the look.</div></div><button type="button" class="dxw-select dxw-setup">Start</button></div>';
       for (const o of SCHEMA) {
         // (Stremio Enhanced can do what a browser can't: there every option is shown)
         if (o.tvOnly || (!API && this.HIDDEN.has(o.key)) || (o.key === "profileSync" && !SYNC_ENDPOINT)) continue;
@@ -7984,6 +7985,7 @@
       }
       el.innerHTML = html;
       el.addEventListener("click", (e) => {
+        if (e.target.closest(".dxw-setup")) return guidedSetup.open();
         const sw = e.target.closest(".dxw-switch");
         if (!sw) return;
         const next = sw.getAttribute("aria-checked") !== "true";
@@ -8119,6 +8121,12 @@
         // the TV app fills this (dxbi-tv.js ensureSettingsEntry)
         const list = document.createElement("div");
         list.className = "dxs-sections-container";
+        // (the TV app's entries go in front of this one)
+        const setup = document.createElement("button");
+        setup.className = "dxtv-row dxe-setup-entry";
+        setup.innerHTML = "<span>Guided setup<small>The first-run steps again: who's watching, Home rows, debrid and the look</small></span><b>Start</b>";
+        setup.addEventListener("click", () => guidedSetup.open());
+        list.append(setup);
         page.append(list);
       } else {
         webSettings.style();
@@ -8223,7 +8231,7 @@
     preview.onOver(e);
   };
   const onOut = (e) => preview.onOut(e);
-  const onHash = () => { document.body.classList.remove("dx-discover-picked"); updateRoute(); scheduleSync(); };
+  const onHash = () => { document.body.classList.remove("dx-discover-picked"); sharedLists.fromHash(); updateRoute(); scheduleSync(); };
 
   // Discover selects its first title by itself (for its side panel): it only shows as selected once
   // you've picked one
@@ -8330,6 +8338,15 @@
   .dxe-msg { width: 100%; color: rgba(255,255,255,.55); font: 500 .8rem/1.45 Inter, system-ui, sans-serif !important; }
   .dxe-msg.is-bad { color: #ff6b6b; }
   .dxe-msg.is-good { color: #4ade80; }
+  .dxe-share-body, .dxe-setup-body { display: flex; flex-direction: column; gap: .7rem; min-height: 0; padding: 0 1.4rem; overflow-y: auto; }
+  .dxe-share-body .dxe-list { padding: 0; max-height: 50vh; }
+  .dxe-share-body .dxe-row { cursor: default; }
+  .dxe-share-link { width: 100%; max-width: none; font: 500 .75rem ui-monospace, monospace; }
+  .dxe-share-in { width: auto; flex: none; }
+  .dxe-setup-body { padding-bottom: .4rem; }
+  .dxe-setup-accents { display: flex; flex-wrap: wrap; gap: .4rem; }
+  .dxe-setup-accents i { width: .8rem; height: .8rem; border-radius: 50%; }
+  .dxe-setup-accents .is-on { box-shadow: inset 0 0 0 2px #fff; }
   .dxe-sheet.is-wide { width: 62rem; }
   .dxe-sheet.is-keys { width: 44rem; }
   /* one group with the IMDb rating: Stremio spaces that row wider than these chips need */
@@ -10162,6 +10179,166 @@
         if (ok === 0) await this.apply(addons, `Restored ${addons.length} addons from the backup.`);
       });
       input.click();
+    },
+  };
+
+  // ---- Guided setup: on a new device, a few skippable steps instead of finding everything in
+  // Settings (who's watching, Home's catalog addons, debrid, the look). Shown once per device, never
+  // on a profile that was already in use, and again from Settings or the profile menu. It's the
+  // usual sheet (dxe-modal), so the remote moves through its buttons like any other.
+  const guidedSetup = {
+    KEY: "dxbi.setupDone",
+    el: null,
+    list: [],
+    at: 0,
+    note: "",
+    // (read as the plugin loads, before the starter addons mark this device as set up)
+    wasUsed: (() => { try { return !!(localStorage.getItem("dxbi.packOffered") || localStorage.getItem("dxbi.starterSetup")); } catch (_) { return true; } })(),
+
+    // Pure: the steps a first run gets, in order (the look always: it's where setup ends)
+    steps({ viewers, whoOn, signedIn, packMissing, addonTools, debrid }) {
+      return [
+        whoOn && viewers > 1 && "who",
+        // signed out, the starter addons are already in; signed in, the Home pack offer
+        signedIn && addonTools && packMissing && "addons",
+        !debrid && "debrid",
+        "look",
+      ].filter(Boolean);
+    },
+
+    // Pure: a profile in use before (titles in the library, or its own addons on the account)
+    setUp({ library, signedIn, ownAddons }) {
+      return library > 0 || (signedIn && ownAddons > 0);
+    },
+
+    remember() {
+      try { localStorage.setItem(this.KEY, "1"); } catch (_) { /* shown again next start */ }
+    },
+
+    // A while after start (in place of the Home pack offer, which it includes)
+    async maybeShow() {
+      let done = true;
+      try { done = !!localStorage.getItem(this.KEY); } catch (_) { /* no storage: never nag */ }
+      const offer = () => (currentRoute() === "board" && !document.querySelector(".dxe-who") ? addonTools.offerPack() : null);
+      if (done || this.wasUsed) {
+        if (!done) this.remember();
+        return offer();
+      }
+      // after the intro, the viewer picker and anything else that's open
+      for (let i = 0; i < 240 && (currentRoute() !== "board" || document.querySelector(".dx-splash, .dxe-who, .dxe-modal")); i++) await new Promise((r) => setTimeout(r, 500));
+      if (currentRoute() !== "board" || document.querySelector(".dxe-who, .dxe-modal") || restrict.kidsAge()) return; // next start
+      const profile = await addonTools.profile().catch(() => null);
+      if (!profile || !Array.isArray(profile.addons)) return;
+      const signedIn = !!profile.auth;
+      this.remember();
+      if (this.setUp({ library: stremioLibrary().length, signedIn, ownAddons: profile.addons.filter((a) => !(a.flags && a.flags.official)).length })) return offer();
+      try { localStorage.setItem("dxbi.packOffered", "1"); } catch (_) { /* ignore */ }
+      this.open(profile);
+    },
+
+    async open(profile) {
+      profile = profile || (await addonTools.profile().catch(() => null));
+      const addons = (profile && profile.addons) || [];
+      this.list = this.steps({
+        viewers: viewers.list().list.length,
+        whoOn: settings.whoIsWatching,
+        signedIn: !!(profile && profile.auth),
+        packMissing: addonTools.missingPack(addons).length === HOME_PACK.length,
+        addonTools: settings.addonTools,
+        debrid: debridAccounts.keys().length > 0,
+      });
+      this.at = 0;
+      this.note = "";
+      ensureExtrasStyle();
+      this.close();
+      const el = document.createElement("div");
+      el.className = "dxe-modal";
+      for (const type of ["keydown", "keyup", "keypress"]) el.addEventListener(type, (e) => {
+        e.stopPropagation();
+        if (e.type === "keydown" && e.key === "Escape") this.close();
+      });
+      el.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-act]");
+        if (e.target === el) return this.close();
+        if (b) this.action(b.dataset.act, b).catch((err) => log("setup", err));
+      });
+      document.body.append(el);
+      this.el = el;
+      this.render();
+    },
+
+    render() {
+      if (!this.el) return;
+      const step = this.list[this.at];
+      const last = this.at === this.list.length - 1;
+      const body = {
+        who: () => `<p class="dxe-msg">More than one person uses Hank here. Each viewer has their own library, Continue Watching and stats.</p>
+          <div><button class="dxe-btn is-primary" data-act="who">Choose who's watching</button></div>`,
+        addons: () => `<p class="dxe-msg">Home's rows come from catalog addons. Add these free ones (no accounts or keys needed)? You can remove them any time in Addons.</p>
+          <div class="dxe-msg">${addonTools.missingPack([]).map((p) => `• ${esc(p.name)}: ${esc(p.what)}`).join("<br>")}</div>
+          <div><button class="dxe-btn is-primary" data-act="pack">Add them</button></div>`,
+        // (never a key field here: debrid keys go in Debrid accounts only)
+        debrid: () => `<p class="dxe-msg">Have Real-Debrid, TorBox, AllDebrid or Premiumize? Add it in Debrid accounts for faster, cached streams. It's also in your profile menu any time.</p>
+          <div><button class="dxe-btn is-primary" data-act="debrid">Open Debrid accounts</button></div>`,
+        look: () => {
+          const accent = SCHEMA.find((o) => o.key === "accent");
+          return `<p class="dxe-msg">Pick an accent colour, and arrange Home's rows if you like. Both are in Settings later too.</p>
+          <div class="dxe-setup-accents">${(accent ? accent.options : []).map((o) => `<button class="dxe-btn${o.value === settings.accent ? " is-on" : ""}" data-act="accent" data-value="${esc(o.value)}" aria-pressed="${o.value === settings.accent}"><i style="background:${esc(ACCENTS[o.value] || "#fff")}"></i>${esc(o.label)}</button>`).join("")}</div>
+          <div><button class="dxe-btn" data-act="layout">Customise Home</button></div>`;
+        },
+      }[step]();
+      const title = { who: "Who's watching", addons: "Home rows", debrid: "Debrid (optional)", look: "Look and feel" }[step];
+      const was = this.el.contains(document.activeElement) ? document.activeElement : null;
+      const place = was && was.dataset.act ? `[data-act="${was.dataset.act}"]${was.dataset.value ? `[data-value="${CSS.escape(was.dataset.value)}"]` : ""}` : null;
+      this.el.innerHTML = `<div class="dxe-sheet" role="dialog" aria-label="Set up Hank">
+        <div class="dxe-head"><b>Set up Hank: ${esc(title)}<small>Step ${this.at + 1} of ${this.list.length}. Skip anything: it's all in Settings later.</small></b></div>
+        <div class="dxe-setup-body">${body}</div>
+        <div class="dxe-foot">
+          <button class="dxe-btn" data-act="end">${last ? "Close" : "Skip setup"}</button>
+          <span class="dxe-spacer"></span>
+          ${this.at ? '<button class="dxe-btn" data-act="back">Back</button>' : ""}
+          <button class="dxe-btn${last ? " is-primary" : ""}" data-act="next">${last ? "Done" : "Next"}</button>
+          <div class="dxe-msg" role="status">${esc(this.note)}</div>
+        </div>
+      </div>`;
+      ((place && this.el.querySelector(place)) || this.el.querySelector(".dxe-setup-body .is-primary") || this.el.querySelector('[data-act="next"]'))?.focus({ preventScroll: true });
+    },
+
+    // Another panel opened from a step goes on top; the remote comes back here when it closes
+    over(panel) {
+      let seen = false, tries = 0;
+      const wait = setInterval(() => {
+        if (panel.el && panel.el.isConnected) { seen = true; return; }
+        if (!seen && ++tries < 25) return; // (still opening)
+        clearInterval(wait);
+        this.render();
+      }, 400);
+    },
+
+    async action(act, b) {
+      this.note = "";
+      if (act === "end" || (act === "next" && this.at === this.list.length - 1)) return this.close();
+      if (act === "next") this.at++;
+      else if (act === "back") this.at = Math.max(0, this.at - 1);
+      else if (act === "who") { whoIsWatching.open(); this.over(whoIsWatching); }
+      else if (act === "debrid") { debridAccounts.open(); this.over(debridAccounts); }
+      else if (act === "layout") { homeLayout.open(); this.over(homeLayout); }
+      else if (act === "pack") {
+        b.disabled = true;
+        const added = await addonTools.installPack();
+        this.note = added ? `Added ${added} catalog addon${added === 1 ? "" : "s"}.` : "Couldn't reach those addons right now. They're in Addons → Order & backup later.";
+        if (added) this.at++;
+      } else if (act === "accent") {
+        settingsSaved({ ...settings, accent: b.dataset.value });
+        // (the apps keep the settings themselves; a browser keeps them in localStorage)
+        if (API) API.saveSetting("accent", b.dataset.value).catch(() => { /* saved on this device */ });
+      }
+      this.render();
+    },
+
+    close() {
+      this.el?.remove();
+      this.el = null;
     },
   };
 
@@ -13799,6 +13976,8 @@
       if (settings.whoIsWatching) items.push(make("Who's watching?", ICONS.people, () => whoIsWatching.open()));
       if (downloads.api) items.push(make("Downloads", DL_ICONS.down, () => downloads.open()));
       items.push(make("Customise Home", ICONS.sliders, () => homeLayout.open()));
+      // (the desktop app's Settings are its own, so the setup is here too)
+      items.push(make("Guided setup", ICONS.check, () => guidedSetup.open()));
       items.push(make("Report a problem", ICONS.bug, () => report.open()));
       template.before(...items);
     },
@@ -18180,7 +18359,8 @@
       this.note = "";
       if (act === "all") { this.pick = ""; this.editing = false; this.asking = ""; }
       else if (act === "pick") { this.pick = b.dataset.id; this.editing = false; this.asking = ""; }
-      else if (act === "new" || act === "rename") this.asking = act;
+      else if (act === "new" || act === "rename" || act === "open") this.asking = act;
+      else if (act === "share") { const f = this.current(); if (f) sharedLists.share(f).catch((err) => log("share list", err)); }
       else if (act === "cancel") this.asking = "";
       else if (act === "save") this.saveName(b.closest(".dxl-folders").querySelector(".dxl-name"));
       else if (act === "edit") this.editing = !this.editing;
@@ -18191,6 +18371,12 @@
     },
 
     saveName(input) {
+      if (this.asking === "open") {
+        const text = String((input && input.value) || "").trim();
+        this.asking = "";
+        if (text) sharedLists.open(text).catch((err) => log("shared list", err));
+        return;
+      }
       const name = String((input && input.value) || "").trim().slice(0, 40);
       if (!name) return;
       if (this.asking === "new") this.create(name);
@@ -18221,7 +18407,9 @@
       const btn = (act, label, on = false, extra = "") => `<button class="dxl-opt${on ? " is-on" : ""}" data-f="${act}"${extra}>${esc(label)}</button>`;
       if (this.asking) {
         const value = this.asking === "rename" && f ? f.name : "";
-        bar.innerHTML = `<input class="dxe-input dxl-name" maxlength="40" aria-label="Folder name" placeholder="Folder name" value="${esc(value)}">${btn("save", "Save")}${btn("cancel", "Cancel")}`;
+        bar.innerHTML = this.asking === "open"
+          ? `<input class="dxe-input dxl-name" maxlength="${SHARED_CODE_MAX + 200}" aria-label="Shared list link or code" placeholder="Paste a shared list link or code">${btn("save", "Open")}${btn("cancel", "Cancel")}`
+          : `<input class="dxe-input dxl-name" maxlength="40" aria-label="Folder name" placeholder="Folder name" value="${esc(value)}">${btn("save", "Save")}${btn("cancel", "Cancel")}`;
         const input = bar.querySelector(".dxl-name");
         input.focus();
         input.select(); // (a rename starts with the old name selected, so typing replaces it)
@@ -18232,11 +18420,13 @@
         btn("all", "All", !this.pick),
         ...list.map((x) => btn("pick", `${x.name} (${x.items.length})`, x.id === this.pick, ` data-id="${esc(x.id)}"`)),
         btn("new", "+ New folder"),
+        btn("open", "Open a shared list"),
         ...(f ? [
           '<span class="dxl-sep" aria-hidden="true"></span>',
           btn("edit", this.editing ? "Done" : "Add or remove titles", this.editing),
           this.busy ? '<span class="dxl-note">Marking…</span>' : `${btn("watched", sure("watched", "Mark all watched"))}${btn("unwatched", sure("unwatched", "Mark all unwatched"))}`,
           btn("rename", "Rename"),
+          btn("share", "Share"),
           btn("delete", sure("delete", "Delete folder")),
         ] : []),
         this.editing ? '<span class="dxl-note">Press a title to put it in this folder or take it out</span>' : "",
@@ -18280,6 +18470,199 @@
         c.classList.toggle("dxl-in-folder", !!f && this.editing && has);
       }
       lib.classList.toggle("dxl-picking", !!f && this.editing);
+    },
+  };
+
+
+  // ---------------------------------------------------------------------------
+  // Shared lists: a folder sent to someone else with no server in between. The link (or code) is the
+  // list itself: a name and IMDb ids, compressed and base64url-encoded. Opening one shows the titles
+  // to add to My List. Whatever is decoded is untrusted: only ids shaped like IMDb's get through, the
+  // name is only ever shown as text, and nothing in it becomes a link or an address to fetch.
+  // ---------------------------------------------------------------------------
+  const SHARED_ID = /^tt\d{1,10}$/;
+  const SHARED_MAX = 100; // titles in a list
+  const SHARED_CODE_MAX = 4000; // characters in a code (100 titles take about 900)
+  const SHARED_JSON_MAX = 16384; // bytes once unpacked: a small code can't unpack into megabytes
+  const SHARED_PARAM = "hank-list";
+
+  // { code, count } for a name and [{ id, type }]. "1" codes are deflated; "0" is plain, for a
+  // WebView too old for CompressionStream
+  async function encodeSharedList(name, items) {
+    const m = [], s = [];
+    for (const x of items) {
+      if (!x || !SHARED_ID.test(x.id) || m.includes(x.id) || s.includes(x.id) || m.length + s.length >= SHARED_MAX) continue;
+      (x.type === "series" ? s : m).push(x.id);
+    }
+    let bytes = new TextEncoder().encode(JSON.stringify({ v: 1, n: String(name || "").trim().slice(0, 60), m, s }));
+    let tag = "0";
+    if (typeof CompressionStream === "function") {
+      bytes = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream("deflate"))).arrayBuffer());
+      tag = "1";
+    }
+    let bin = "";
+    for (const b of bytes) bin += String.fromCharCode(b);
+    return { code: tag + btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""), count: m.length + s.length };
+  }
+
+  // A pasted link or code → { name, items: [{ id, type }], dropped }. Throws with a sentence to show.
+  async function decodeSharedList(text) {
+    const raw = String(text || "").trim();
+    const code = (raw.match(new RegExp(`[?&]${SHARED_PARAM}=([^&#\\s]*)`)) || [null, raw])[1];
+    if (code.length > SHARED_CODE_MAX) throw new Error("That list is too big.");
+    if (!/^[01][A-Za-z0-9_-]+$/.test(code)) throw new Error("That isn't a Hank list link or code.");
+    let bytes;
+    try {
+      const b64 = code.slice(1).replace(/-/g, "+").replace(/_/g, "/");
+      bytes = Uint8Array.from(atob(b64 + "=".repeat((4 - (b64.length % 4)) % 4)), (c) => c.charCodeAt(0));
+    } catch (_) { throw new Error("That code is damaged: copy it again."); }
+    if (code[0] === "1") {
+      if (typeof DecompressionStream !== "function") throw new Error("This app is too old to open shared lists: update it (or its WebView) first.");
+      const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate")).getReader();
+      const parts = [];
+      let size = 0;
+      try {
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          size += value.length;
+          if (size > SHARED_JSON_MAX) { reader.cancel().catch(() => {}); throw new Error("That list is too big."); }
+          parts.push(value);
+        }
+      } catch (err) {
+        throw err.message === "That list is too big." ? err : new Error("That code is damaged: copy it again.");
+      }
+      bytes = new Uint8Array(await new Blob(parts).arrayBuffer());
+    }
+    if (bytes.length > SHARED_JSON_MAX) throw new Error("That list is too big.");
+    let data;
+    try { data = JSON.parse(new TextDecoder().decode(bytes)); } catch (_) { data = null; }
+    if (!data || typeof data !== "object" || !Array.isArray(data.m) || !Array.isArray(data.s)) throw new Error("That code is damaged: copy it again.");
+    if (data.m.length + data.s.length > SHARED_MAX) throw new Error("That list is too big.");
+    const items = [];
+    for (const [list, type] of [[data.m, "movie"], [data.s, "series"]]) {
+      for (const id of list) if (typeof id === "string" && SHARED_ID.test(id) && !items.some((x) => x.id === id)) items.push({ id, type });
+    }
+    if (!items.length) throw new Error("That list has no titles Hank can open.");
+    // (control characters out: the name is shown as text, never as markup)
+    const name = (typeof data.n === "string" ? data.n.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 60) : "") || "Shared list";
+    return { name, items, dropped: data.m.length + data.s.length - items.length };
+  }
+
+  const sharedLists = {
+    el: null,
+
+    link: (code) => `https://web.stremio.com/#/?${SHARED_PARAM}=${code}`,
+
+    // A folder's titles, with their types from the library (only IMDb titles can travel)
+    async share(folder) {
+      const types = new Map(stremioLibrary().map((i) => [i._id, i.type]));
+      const items = folder.items.map((id) => ({ id, type: types.get(id) })).filter((x) => x.type === "movie" || x.type === "series");
+      const { code, count } = await encodeSharedList(folder.name, items);
+      if (!count) return this.sheet("Nothing to share", `<p class="dxe-msg">Only titles with IMDb ids can be shared, and this folder has none.</p>`, "");
+      const left = folder.items.length - count;
+      const link = this.link(code);
+      const copy = navigator.clipboard && typeof navigator.clipboard.writeText === "function";
+      const send = typeof navigator.share === "function";
+      this.sheet(`Share “${folder.name}”`,
+        `<p class="dxe-msg">${count} title${count === 1 ? "" : "s"}${left > 0 ? ` (${left} without IMDb ids left out)` : ""}. Send this link: in Hank (or Stremio with Hank's plugin) it opens the list. Or paste it into Library → Open a shared list.</p>
+        <input class="dxe-input dxe-share-link" readonly value="${esc(link)}" aria-label="Link to the list">`,
+        `${send ? '<button class="dxe-btn is-primary" data-act="send">Share…</button>' : ""}${copy ? `<button class="dxe-btn${send ? "" : " is-primary"}" data-act="copy">Copy link</button>` : ""}`,
+        async (act) => {
+          if (act === "send") navigator.share({ title: folder.name, url: link }).catch(() => { /* closed */ });
+          if (act === "copy") navigator.clipboard.writeText(link).then(() => this.say("Copied.", "good"), () => this.say("Couldn't copy: select the link and copy it.", "bad"));
+        });
+      this.el?.querySelector(".dxe-share-link")?.addEventListener("focus", (e) => e.target.select());
+    },
+
+    // A link or code someone sent → the list, each title to add to My List
+    async open(text) {
+      let list;
+      try { list = await decodeSharedList(text); } catch (err) {
+        return this.sheet("Shared list", `<p class="dxe-msg is-bad">${esc(err.message)}</p>`, "");
+      }
+      const have = () => new Set(stremioLibrary().filter((i) => !i.removed).map((i) => i._id));
+      const names = new Map();
+      const rows = () => {
+        const mine = have();
+        return list.items.map((x) => `<div class="dxe-row" data-id="${esc(x.id)}">
+          <img class="dxe-logo dxe-share-poster" src="https://images.metahub.space/poster/small/${esc(x.id)}/img" alt="" loading="lazy">
+          <div class="dxe-name">${esc(names.get(x.id) || x.id)}<span>${x.type === "series" ? "Series" : "Film"}</span></div>
+          ${mine.has(x.id) ? '<span class="dxe-msg dxe-share-in">In My List</span>' : `<button class="dxe-btn" data-act="add" data-id="${esc(x.id)}">Add to My List</button>`}
+        </div>`).join("");
+      };
+      const add = (x) => {
+        const { dispatch } = core();
+        if (!dispatch) return false;
+        const poster = `https://images.metahub.space/poster/small/${x.id}/img`;
+        dispatch({ action: "Ctx", args: { action: "AddToLibrary", args: { id: x.id, type: x.type, name: names.get(x.id) || x.id, poster, posterShape: "poster" } } });
+        return true;
+      };
+      const redraw = () => { const l = this.el && this.el.querySelector(".dxe-list"); if (l) l.innerHTML = rows(); };
+      this.sheet(list.name, `<div class="dxe-list">${rows()}</div>
+        <p class="dxe-msg">A list someone shared with you: ${list.items.length} title${list.items.length === 1 ? "" : "s"}${list.dropped ? ` (${list.dropped} Hank couldn't read left out)` : ""}.</p>`,
+        '<button class="dxe-btn is-primary" data-act="all">Add all to My List</button>',
+        (act, b) => {
+          const mine = have();
+          const todo = act === "all" ? list.items.filter((x) => !mine.has(x.id)) : list.items.filter((x) => x.id === b.dataset.id);
+          let n = 0;
+          for (const x of todo) if (add(x)) n++;
+          sfx.play("confirm");
+          this.say(n ? `Added ${n} title${n === 1 ? "" : "s"} to My List.` : "They're all in My List already.", "good");
+          // (Stremio writes the library a moment later)
+          setTimeout(redraw, 600);
+        });
+      this.el?.querySelectorAll("img.dxe-share-poster").forEach((img) => img.addEventListener("error", () => img.replaceWith(Object.assign(document.createElement("div"), { className: "dxe-logo" })), { once: true }));
+      // The names come from Cinemeta, by id (the list carries no names but its own)
+      const el = this.el;
+      await Promise.all(list.items.map((x) => fetch(`https://v3-cinemeta.strem.io/meta/${x.type}/${x.id}.json`, { signal: AbortSignal.timeout(10000) })
+        .then((r) => (r.ok ? r.json() : null)).then((j) => { if (j && j.meta && typeof j.meta.name === "string") names.set(x.id, j.meta.name.slice(0, 200)); }).catch(() => { /* the id shows instead */ })));
+      if (this.el === el) redraw();
+    },
+
+    // A link that opened Hank: #/?hank-list=… shows the list over Home
+    fromHash() {
+      const m = location.hash.match(new RegExp(`^#/?\\?(?:.*&)?${SHARED_PARAM}=([^&]*)`));
+      if (!m) return;
+      history.replaceState(history.state, "", "#/");
+      this.open(m[1]).catch((err) => log("shared list", err));
+    },
+
+    // The plugin's usual sheet: title, body, buttons; act(name, button) for [data-act] presses
+    sheet(title, body, buttons, act) {
+      ensureExtrasStyle();
+      this.close();
+      const el = document.createElement("div");
+      el.className = "dxe-modal";
+      el.innerHTML = `<div class="dxe-sheet" role="dialog" aria-label="${esc(title)}">
+        <div class="dxe-head"><b>${esc(title)}</b></div>
+        <div class="dxe-share-body">${body}</div>
+        <div class="dxe-foot">${buttons}<span class="dxe-spacer"></span><button class="dxe-btn" data-act="close">Close</button><div class="dxe-msg dxe-share-say" role="status"></div></div>
+      </div>`;
+      for (const type of ["keydown", "keyup", "keypress"]) el.addEventListener(type, (e) => {
+        e.stopPropagation();
+        if (e.type === "keydown" && e.key === "Escape") this.close();
+      });
+      el.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-act]");
+        if (e.target === el || b?.dataset.act === "close") return this.close();
+        if (b && act) act(b.dataset.act, b);
+      });
+      document.body.append(el);
+      this.el = el;
+      el.querySelector(".dxe-btn")?.focus({ preventScroll: true });
+    },
+
+    say(text, kind) {
+      const msg = this.el && this.el.querySelector(".dxe-share-say");
+      if (!msg) return;
+      msg.textContent = text;
+      msg.className = `dxe-msg dxe-share-say is-${kind}`;
+    },
+
+    close() {
+      this.el?.remove();
+      this.el = null;
     },
   };
 
@@ -18678,6 +19061,8 @@
       stats.load();
       setTimeout(() => subtitlesStart.apply().catch(() => { /* core not ready */ }), 3000);
       if (!miniPlayer.info) whoIsWatching.maybeShow().catch(() => { /* nothing to show */ });
+      // a shared list's link that opened Hank: shown once the intro is out of the way
+      setTimeout(() => sharedLists.fromHash(), 2500);
       store.ready.then(() => restrict.apply()).catch(() => { /* next sync */ });
       scheduleSync();
     });
@@ -18693,8 +19078,8 @@
     builtInTheme.ensure();
     hwConvert.start();
     starterAddons.start();
-    // Offer the Home pack after the intro (and the viewer picker), never on top of them
-    setTimeout(() => { if (currentRoute() === "board" && !document.querySelector(".dxe-who")) addonTools.offerPack().catch(() => { /* core not ready */ }); }, 7000);
+    // Offer the Home pack after the intro (and the viewer picker), never on top of them; on a new device, the guided setup instead (the offer is one of its steps)
+    setTimeout(() => { guidedSetup.maybeShow().catch(() => { /* core not ready */ }); }, 7000);
     // Prepare the sounds after the intro so they never compete with it
     setTimeout(() => { if (settings.uiSounds) sfx.ensure(); }, 4500);
     sync();
@@ -19699,6 +20084,7 @@
     restrict,
     whoIsWatching,
     homeLayout,
+    guidedSetup,
     episodes,
     calendarFill,
     report,
