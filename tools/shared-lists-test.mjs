@@ -48,10 +48,10 @@ await refuses(packed({ v: 1, n: "x", m: Array.from({ length: 101 }, (_, i) => `t
 await refuses(packed({ v: 1, n: "x".repeat(200000), m: ["tt1"], s: [] }), /too big/);
 console.log("PASS too big: long codes, over 100 titles and unpacking bombs are refused");
 
-// Bad ids are left out (and counted); a list of nothing but bad ids doesn't open
+// Bad ids are left out (and counted, duplicates not); a list of nothing but bad ids doesn't open
 const mixed = await decodeSharedList(packed({ v: 1, n: "Mixed", m: ["tt123", "javascript:alert(1)", "tt12x", 42, "../../x", "tt123"], s: ["https://evil.example/", { id: "tt9" }] }));
 assert.equal(JSON.stringify(mixed.items.map((x) => x.id)), "[\"tt123\"]");
-assert.equal(mixed.dropped, 7);
+assert.equal(mixed.dropped, 6, "the 6 bad ids, not the title listed twice");
 await refuses(packed({ v: 1, n: "x", m: ["https://evil.example/manifest.json"], s: [] }), /no titles/);
 await refuses(packed({ v: 1, n: "x" }), /damaged/);
 await refuses(packed([1, 2]), /damaged/);

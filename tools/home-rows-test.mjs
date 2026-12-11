@@ -66,6 +66,7 @@ assert.deepEqual(films, [
   { tmdb: "55", name: "<script>x</script>", year: "", poster: "" }, // (escaped where it's shown, by myList.row)
 ]);
 assert.deepEqual(plain(letterboxdFeed.parse("")), []);
+assert.equal(letterboxdFeed.text("Am&#xE9;lie &#x26;amp; &#39;"), "Am\u00e9lie &amp; '", "hex and decimal entities, each decoded once");
 console.log("PASS Letterboxd feed: films once each, lists skipped, https posters only");
 
 const ids = letterboxdFeed.ids({ results: { bindings: [{ tmdb: { value: "194" }, imdb: { value: "tt0211915" } }, { tmdb: { value: "55" }, imdb: { value: "nope" } }] } });

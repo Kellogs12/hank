@@ -305,3 +305,5 @@
 "Disconnect" = "Disconnetti";
 "Connect" = "Collega";
 "Plays it" = "Lo riproduce";
+"Infuse can't open this stream. Playing it here." = "Infuse non riesce ad aprire questo stream. Lo riproduco qui.";
+"This stream's link can't be played here." = "Il link di questo stream non si può riprodurre qui.";

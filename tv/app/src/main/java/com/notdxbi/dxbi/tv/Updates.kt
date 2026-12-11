@@ -96,6 +96,9 @@ object Updates {
 
     @Volatile private var lastCheck = 0L
     @Volatile private var offering = false
+    // The offer on screen and its screen: one destroyed with it open (recreate() after a page crash)
+    // never calls the dismiss listener, and offering would stay set until the app is killed
+    private var offer: Pair<MainActivity, AlertDialog>? = null
     private var pendingInstall: ((MainActivity) -> Unit)? = null
 
     private class Latest(val version: String, val url: String, val size: Long)
@@ -119,6 +122,15 @@ object Updates {
         return if (found) Latest(version, url, -1) else null
     }
 
+    /** [activity] is being destroyed: its offer goes with it, and the next check may offer again */
+    fun activityGone(activity: MainActivity) {
+        val (owner, dialog) = offer ?: return
+        if (owner !== activity) return
+        offer = null
+        offering = false
+        dialog.dismiss()
+    }
+
     fun checkApp(activity: MainActivity) = thread(name = "dxbi-app-update") {
         if (offering || !ENABLED) return@thread
         lastCheck = System.currentTimeMillis()
@@ -140,8 +152,9 @@ object Updates {
                     .setPositiveButton(R.string.update) { _, _ -> download(activity, found.url, found.size, latest) }
                     .setNegativeButton(R.string.not_now, null)
                     .setNeutralButton(R.string.update_skip_version) { _, _ -> prefs.edit().putString("skipped", latest).apply() }
-                    .setOnDismissListener { offering = false }
+                    .setOnDismissListener { offering = false; offer = null }
                     .show()
+                offer = activity to dialog
                 // Android selects the first button on a remote: OK must never mean Skip
                 dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.requestFocus()
             }

@@ -386,14 +386,16 @@
       };
       const items = [];
       if (settings.watchStats) items.push(make("Your stats", ICONS.chart, () => statsPanel.open()));
+      // On a kids profile, the grown-ups' tools (accounts, keys, addons, Home's rows) ask for the parental PIN
+      const grown = (fn) => async () => { if (!restrict.kidsAge() || await parentPin.check(t("This needs the parental PIN."))) fn(); };
       items.push(make("Live TV", ICONS.tv, () => liveTv.open()));
-      items.push(make("Tracking", ICONS.anime, () => animeSync.open()));
-      items.push(make("Debrid accounts", ICONS.key, () => debridAccounts.open()));
+      items.push(make("Tracking", ICONS.anime, grown(() => animeSync.open())));
+      items.push(make("Debrid accounts", ICONS.key, grown(() => debridAccounts.open())));
       if (settings.whoIsWatching) items.push(make("Who's watching?", ICONS.people, () => whoIsWatching.open()));
       if (downloads.api) items.push(make("Downloads", DL_ICONS.down, () => downloads.open()));
-      items.push(make("Customise Home", ICONS.sliders, () => homeLayout.open()));
+      items.push(make("Customise Home", ICONS.sliders, grown(() => homeLayout.open())));
       // (the desktop app's Settings are its own, so the setup is here too)
-      items.push(make("Guided setup", ICONS.check, () => guidedSetup.open()));
+      items.push(make("Guided setup", ICONS.check, grown(() => guidedSetup.open())));
       items.push(make("Report a problem", ICONS.bug, () => report.open()));
       template.before(...items);
     },

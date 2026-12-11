@@ -122,6 +122,14 @@
       if (d) await this.call(this.playerPath(d), { stop: 1 }).catch((err) => log("stop casting failed:", err));
     },
 
+    // Off the player page there's no video to cast from: the next one starts with no Chromecast picked
+    // (the TV goes on with what it was sent, and stops from its own remote)
+    leftPlayer() {
+      if (!this.device && !this.el) return;
+      this.device = null;
+      this.close();
+    },
+
     show(title, text, buttons) {
       this.close();
       const root = document.querySelector('#app [class*="player-container"]');

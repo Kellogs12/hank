@@ -126,3 +126,102 @@ console.log("PASS no two viewers share a name");
   assert.equal(logged.length, 1, "a save that still fails is noted, not lost silently");
   console.log("PASS a full storage makes room for the viewers and the PIN");
 }
+
+// Kids profiles beyond the title page: a watch party, Downloads and the profile menu's grown-up tools
+{
+  // A method of one of the plugin's objects, by its first line, run with stand-ins for what it calls
+  const method = (head, indent, scope) => {
+    const start = source.indexOf(`\n${indent}${head}`);
+    const end = source.indexOf(`\n${indent}},\n`, start);
+    assert.ok(start > 0 && end > start, `${head} found`);
+    return vm.runInNewContext(`({${source.slice(start, end)}\n${indent}}})`, { t: (s) => s, setTimeout() {}, ...scope });
+  };
+  store.set("viewers", { list: [{ id: "mum" }, { id: "kid", name: "Kid", kids: 7 }], current: "kid" });
+  store.set("kidsAllow", ["movie:tt1"]); // let through by a parent
+  store.set(viewers.key("hidden"), [{ key: "movie:tt2", type: "movie", id: "tt2" }]); // kept out
+  data.set("parentPinFails", null);
+
+  // A party: the host's pick is followed only into a title this profile may watch
+  const toasts = [];
+  let found = 0;
+  const ui = { showJoining() {}, hideJoining() {}, toast: (text) => toasts.push(text) };
+  const { follow } = method("async follow(media) {", "      ", { restrict, ui, log() {}, navigate() {}, local: { videoId: () => null }, findStream: async () => { found++; return null; } });
+  const party = { active: true, following: null };
+  await follow.call(party, { type: "movie", metaId: "tt2", videoId: "tt2" });
+  assert.equal(found, 0, "a kept-out title isn't looked for, let alone opened");
+  assert.deepEqual(toasts, ["The party is watching something this profile can't"]);
+  await follow.call(party, { type: "movie", metaId: "tt1", videoId: "tt1" });
+  assert.equal(found, 1, "an allowed one is followed");
+
+  // …and under the block, the party's play doesn't start the video
+  let paused = 0, played = 0;
+  const video = { paused: false, pause() { paused++; }, play() { played++; return Promise.resolve(); } };
+  const { steer } = method("steer(now) {", "      ", { local: { video }, document: { querySelector: (s) => (s === ".dxe-kids-block" ? {} : null) } });
+  steer.call({ inMedia: () => true, resetRate() {}, state: { playing: true } }, Date.now());
+  assert.equal(paused, 1, "the video is paused");
+  assert.equal(played, 0, "and not played");
+  console.log("PASS a party can't play a title a kids profile is kept from");
+
+  // Downloads: a kids profile sees and plays only what it may watch
+  const list = [{ id: "a", type: "movie", metaId: "tt1", play: { url: "x" } }, { id: "b", type: "movie", metaId: "tt2", play: { url: "y" } }];
+  let played2 = [];
+  const downloadsSrc = { restrict, t: (s) => s };
+  const { visible } = method("visible() {", "    ", downloadsSrc);
+  const dl = { list, refreshPage() {} };
+  assert.deepEqual(visible.call(dl).map((x) => x.id), ["a"], "the kept-out download isn't listed");
+  const { play } = method("async play(x) {\n      if (!x || !x.play) return;", "    ", { ...downloadsSrc, navigate: (h) => played2.push(h) });
+  const self = { encode: async () => "s", close() {}, watchPlaying() {} };
+  await play.call(self, list[1]);
+  assert.deepEqual(played2, [], "nor played");
+  await play.call(self, list[0]);
+  assert.equal(played2.length, 1, "an allowed one plays");
+  store.set("viewers", { list: [{ id: "mum" }, { id: "kid", name: "Kid", kids: 7 }], current: "mum" });
+  assert.equal(visible.call(dl).length, 2, "a grown-up sees them all");
+  console.log("PASS Downloads keep to a kids profile's rules");
+
+  // The profile menu: on a kids profile the grown-up tools ask for the PIN
+  store.set("viewers", { list: [{ id: "mum" }, { id: "kid", name: "Kid", kids: 7 }], current: "kid" });
+  const line = source.slice(source.indexOf("      const grown = "), source.indexOf("\n", source.indexOf("      const grown = ")));
+  const grown = vm.runInNewContext(`${line}; grown`, { restrict, parentPin, t: (s) => s });
+  let opened = 0;
+  prompts.length = 0;
+  answer = null;
+  await grown(() => opened++)();
+  assert.equal(opened, 0, "no PIN, no Debrid accounts or Guided setup");
+  assert.equal(prompts.length, 1, "the PIN was asked for");
+  answer = "2468"; // (the PIN the slow-hash test above left)
+  await grown(() => opened++)();
+  assert.equal(opened, 1, "the right PIN opens it");
+  store.set("viewers", { list: [{ id: "mum" }, { id: "kid", name: "Kid", kids: 7 }], current: "mum" });
+  prompts.length = 0;
+  await grown(() => opened++)();
+  assert.equal(opened, 2, "a grown-up opens it straight away");
+  assert.equal(prompts.length, 0);
+  for (const name of ["Tracking", "Debrid accounts", "Customise Home", "Guided setup"]) {
+    assert.match(source, new RegExp(`make\\("${name}", [\\w.]+, grown\\(`), `${name} is behind the PIN`);
+  }
+  console.log("PASS a kids profile needs the PIN for the grown-up tools");
+
+  // The TV's and iPhone's own player opens over the page, so the hand-off checks too
+  const tv = readFileSync(join(root, "tv/app/src/main/assets/dxbi-tv.js"), "utf8");
+  const kidsCheck = tv.indexOf("restrict.decide(kidsPath.type, kidsPath.id)");
+  assert.ok(kidsCheck > 0 && kidsCheck < tv.indexOf("native.play(JSON.stringify({\n      hash,"), "the app's player checks kids rules before it starts");
+  console.log("PASS the TV and phone players check kids rules before playing");
+}
+
+// The block keeps the page under it out of reach (Tab, the remote, the row keys): #app is inert while it shows
+{
+  const app = { inert: false, contains: (n) => n === "card" };
+  let block = null, focused = 0, listener = null;
+  ctx.document.querySelector = (s) => (s === "#app" ? app : s === ".dxe-kids-block" ? block : null);
+  ctx.document.addEventListener = (type, fn) => { if (type === "focusin") listener = fn; };
+  block = { remove() { block = null; }, querySelector: () => ({ focus() { focused++; } }) };
+  restrict.trap();
+  assert.equal(app.inert, true, "the page goes inert");
+  listener({ target: "card" });
+  assert.equal(focused, 1, "focus that lands behind the block comes back to it");
+  restrict.unblock(block);
+  assert.equal(app.inert, false, "and comes back when the block goes");
+  ctx.document.querySelector = () => null;
+  console.log("PASS the kids block traps focus");
+}

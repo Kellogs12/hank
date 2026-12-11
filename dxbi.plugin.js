@@ -458,7 +458,7 @@
     { key: "partySounds", type: "toggle", label: t("Watch party: sounds"), description: t("Soft chimes when people join, leave or send a message."), defaultValue: DEFAULTS.partySounds },
     { key: "splash", type: "toggle", label: t("Intro animation"), description: t("Plays once each time the app starts."), defaultValue: DEFAULTS.splash },
     { key: "introSound", type: "toggle", label: t("Intro sound"), description: t("Play the intro's score (a 'ta-dum', a chord and a whoosh)."), defaultValue: DEFAULTS.introSound },
-    { key: "profileSync", type: "toggle", label: t("Keep viewers the same on every device"), description: t("Off unless you turn it on. With two or more viewers, your viewers and each one's library, hidden titles and Home follow your Stremio account through Hank's sync server. To know which account is yours, this device sends the server your Stremio login key, and the server asks Stremio's own API whose it is. The key is never saved (the server keeps only your account id and a hash). The parental PIN goes too, as a one-way hash, so every device asks for the same one. The server's code: github.com/Kellogs12/hank/tree/main/tools/profile-sync"), defaultValue: DEFAULTS.profileSync },
+    { key: "profileSync", type: "toggle", label: t("Keep viewers the same on every device"), description: t("Off unless you turn it on. With two or more viewers, your viewers and each one's library, hidden titles and Home follow your Stremio account through Hank's sync server. To know which account is yours, this device sends the server your Stremio login key, and the server asks Stremio's own API whose it is. The key is never saved (the server keeps only your account id and a hash). The parental PIN goes too, as a one-way hash, so every device asks for the same one. The server's code: github.com/Kellogs12/hank/tree/main/tools/profile-sync") + " " + t("That login key is a full sign-in to your Stremio account: whoever runs the sync server could use it, so turn this on only if you trust Hank's server (or run your own)."), defaultValue: DEFAULTS.profileSync },
     { key: "syncServer", type: "input", label: t("Viewer sync: your own server (optional)"), description: t("Leave empty to use Hank's. To run your own, deploy tools/profile-sync to Cloudflare (its README has the steps) and paste its address here, ending in /sync. It must start with https://. Your Stremio login key goes to that server, so only use one you run or trust."), defaultValue: DEFAULTS.syncServer },
     { key: "uiSounds", type: "toggle", label: t("Interface sounds"), description: t("Soft sounds for tabs, opening titles, previews, My List, player controls and keyboard navigation."), defaultValue: DEFAULTS.uiSounds },
     {
@@ -605,6 +605,7 @@
       choice = await alert("question", t("Keep viewers the same on every device?"),
         t("Hank's sync server keeps your viewers, their libraries, hidden titles and Home layout under your Stremio account.") + "\n\n" +
         t("To know which account is yours, this device sends the server your Stremio login key, and the server asks Stremio's own API whose it is.") + " " +
+        t("That login key is a full sign-in to your Stremio account: whoever runs the sync server could use it, so turn this on only if you trust Hank's server (or run your own).") + " " +
         t("The key is never saved: the server keeps only your account id, a hash of the key and the viewer data. Your addons, links and debrid keys are never sent.") + "\n\n" +
         t("Turn it on on each device you want to share viewers. You can turn it off any time."),
         [t("Turn on"), t("Cancel")]);
@@ -2151,10 +2152,11 @@
         `<span class="dx-hd">HD</span>`,
       ].join("");
       const genres = (meta.genres || []).slice(0, 3);
-      return `<div class="dx-preview-aura" style="background-image:${media}"></div>
+      // (esc too: an addon's link can carry "&#39;", which the style attribute would read as a quote)
+      return `<div class="dx-preview-aura" style="background-image:${esc(media)}"></div>
       <div class="dx-preview-inner">
         <div class="dx-preview-ghost"></div>
-        <div class="dx-preview-media" data-href="${esc(href)}" style="background-image:${media}">
+        <div class="dx-preview-media" data-href="${esc(href)}" style="background-image:${esc(media)}">
           ${logoUrl ? `<img alt="" src="${esc(logoUrl)}">` : ""}
           <div class="dx-preview-name">${esc(name)}</div>
         </div>
@@ -7187,6 +7189,11 @@
           this.resetRate();
           return;
         }
+        // A title kept from this kids profile stays paused under its block, whatever the party does
+        if (document.querySelector(".dxe-kids-block")) {
+          if (!v.paused) v.pause();
+          return;
+        }
         if (v.readyState < 1 || !Number.isFinite(v.duration) || v.seeking) return;
         const s = this.state;
         let target = this.expected();
@@ -7326,6 +7333,12 @@
         this.synced = false;
         ui.showJoining(media);
         try {
+          // The host picks the title: a kids profile only follows into one it may watch
+          if (restrict.kidsAge() && !(await restrict.decide(media.type, media.metaId).catch(() => false))) {
+            ui.hideJoining();
+            if (this.following === token) ui.toast(t("The party is watching something this profile can't"), "leave");
+            return;
+          }
           const stream = await findStream(media, () => this.following === token && this.active);
           if (this.following !== token || !this.active) return;
           if (!stream) {
@@ -8227,7 +8240,7 @@
     steps.push(() => { quickPlay.note().catch(() => { /* next sync */ }); }, () => { streamHealth.ensure().catch(() => { /* next sync */ }); }, () => reminders.check());
     steps.push(() => reviews.ensure(), () => hideButton.ensure(), () => { endsAt.ensure().catch(() => { /* next sync */ }); }, () => { calendarFill.ensure().catch(() => { /* next sync */ }); }, () => { restrict.guard().catch(() => { /* next sync */ }); });
     if (currentRoute() !== "player") {
-      steps.push(() => cloudSync.watch(), () => hero.ensure(), filterRows, () => homeLayout.ensure(), () => myList.ensure(), () => forYou.ensure(), () => debridCloud.ensure(), () => letterboxd.ensure(), updateAllArrows, syncCards, () => librarySort.ensure(), () => surprise.ensure(), () => libraryWatched.ensure(), () => libraryFolders.ensure(), applyWatchedTitles);
+      steps.push(() => castTo.leftPlayer(), () => cloudSync.watch(), () => hero.ensure(), filterRows, () => homeLayout.ensure(), () => myList.ensure(), () => forYou.ensure(), () => debridCloud.ensure(), () => letterboxd.ensure(), updateAllArrows, syncCards, () => librarySort.ensure(), () => surprise.ensure(), () => libraryWatched.ensure(), () => libraryFolders.ensure(), applyWatchedTitles);
     }
     // One failing step must never stop the others
     for (const step of steps) {
@@ -11053,6 +11066,8 @@
   // ---------------------------------------------------------------------------
 
   const VIEWER_COLOURS = ["#e50914", "#2f80ff", "#1db954", "#f5a524", "#8b5cf6", "#ec4899", "#14b8a6", "#f97316"];
+  // A viewer's colour as a #rrggbb only: it comes in with synced data and goes into a style attribute
+  const viewerColour = (x) => (/^#[0-9a-f]{6}$/i.test((x && x.colour) || "") ? x.colour : VIEWER_COLOURS[0]);
 
   const viewers = {
     list() {
@@ -11537,7 +11552,7 @@
       const tiles = v.list.map((x) => `
         <div class="dxe-who-opts">
         <button class="dxe-who-tile${x.id === v.current ? " is-current" : ""}" data-viewer="${esc(x.id)}">
-          <span class="dxe-who-avatar" style="background:${esc(x.colour)}">${esc(initials(x.name))}${this.managing ? `<i data-edit="${esc(x.id)}" title="${esc(t("Rename"))}">${ICONS.pencil}</i>` : ""}${level(x) ? `<b class="dxe-who-kids">${esc(t("Kids"))}</b>` : ""}</span>
+          <span class="dxe-who-avatar" style="background:${viewerColour(x)}">${esc(initials(x.name))}${this.managing ? `<i data-edit="${esc(x.id)}" title="${esc(t("Rename"))}">${ICONS.pencil}</i>` : ""}${level(x) ? `<b class="dxe-who-kids">${esc(t("Kids"))}</b>` : ""}</span>
           <span class="dxe-who-name">${esc(x.name)}</span>
         </button>
         ${this.managing ? `<button class="dxe-who-opt" data-kids="${esc(x.id)}" title="${esc(t(level(x) ? level(x).note : "Everything shows"))}">${esc(t("Kids: {level}", { level: t(level(x) ? level(x).label : "Off") }))}</button>
@@ -11952,9 +11967,9 @@
       const route = currentRoute();
       const block = document.querySelector(".dxe-kids-block");
       const limit = this.kidsAge();
-      if (!limit) { if (block) block.remove(); return; }
+      if (!limit) { if (block) this.unblock(block); return; }
       if (route === "settings" || route === "addons") {
-        if (block) block.remove();
+        if (block) this.unblock(block);
         if (this.unlocked) return;
         navigate("/");
         if (await parentPin.check(t("Settings and Addons need the parental PIN."))) {
@@ -11966,13 +11981,13 @@
       // the PIN opened Settings and Addons only: anywhere else, kids rules apply and the next visit asks again
       this.unlocked = false;
       const title = this.titleOnScreen();
-      if (!title) { if (block) block.remove(); return; }
+      if (!title) { if (block) this.unblock(block); return; }
       const ok = await this.decide(title.type, title.id);
       const still = this.titleOnScreen();
       if (!still || still.key !== title.key) return;
-      if (ok) { if (block) block.remove(); return; }
+      if (ok) { if (block) this.unblock(block); return; }
       if (block && block.dataset.key === title.key) return;
-      if (block) block.remove();
+      if (block) this.unblock(block);
       this.showBlock(title);
     },
 
@@ -11994,15 +12009,40 @@
       el.innerHTML = `<div><h2>${esc(t("Not for {name}", { name: viewers.current().name }))}</h2><p>${esc(t("This title isn't rated for this profile."))}</p>
         <div><button class="dxe-who-btn" data-back>${esc(t("Go back"))}</button><button class="dxe-who-btn" data-allow>${esc(t("Allow with PIN"))}</button></div></div>`;
       el.addEventListener("click", async (e) => {
-        if (e.target.closest("[data-back]")) { el.remove(); history.back(); }
+        if (e.target.closest("[data-back]")) { this.unblock(el); history.back(); }
         if (e.target.closest("[data-allow]") && await parentPin.check(t("Let {name} watch this?", { name: viewers.current().name }))) {
           this.toggleAllowed(title.type, title.id);
-          el.remove();
+          this.unblock(el);
           this.apply();
         }
       });
+      // (keys stop here: Stremio's player would take Space and play the video underneath)
+      for (const type of ["keydown", "keyup", "keypress"]) el.addEventListener(type, (e) => e.stopPropagation());
       document.body.append(el);
+      this.trap();
       el.querySelector("[data-back]").focus({ preventScroll: true });
+    },
+
+    // The page under the block stays out of reach: Tab, the remote's arrows and Hank's own row keys
+    // could otherwise focus a stream behind it and play it. #app goes inert, and (for WebViews too old
+    // for inert) focus that lands in it goes back to the block. The PIN prompt is outside #app.
+    trap() {
+      const app = document.querySelector("#app");
+      if (app) app.inert = true;
+      if (!this.onFocus) {
+        this.onFocus = (e) => {
+          const block = document.querySelector(".dxe-kids-block");
+          const page = document.querySelector("#app");
+          if (block && page && page.contains(e.target)) block.querySelector("[data-back]")?.focus({ preventScroll: true });
+        };
+        document.addEventListener("focusin", this.onFocus, true);
+      }
+    },
+
+    unblock(el) {
+      el.remove();
+      const app = document.querySelector("#app");
+      if (app && !document.querySelector(".dxe-kids-block")) app.inert = false;
     },
   };
 
@@ -14078,14 +14118,16 @@
       };
       const items = [];
       if (settings.watchStats) items.push(make("Your stats", ICONS.chart, () => statsPanel.open()));
+      // On a kids profile, the grown-ups' tools (accounts, keys, addons, Home's rows) ask for the parental PIN
+      const grown = (fn) => async () => { if (!restrict.kidsAge() || await parentPin.check(t("This needs the parental PIN."))) fn(); };
       items.push(make("Live TV", ICONS.tv, () => liveTv.open()));
-      items.push(make("Tracking", ICONS.anime, () => animeSync.open()));
-      items.push(make("Debrid accounts", ICONS.key, () => debridAccounts.open()));
+      items.push(make("Tracking", ICONS.anime, grown(() => animeSync.open())));
+      items.push(make("Debrid accounts", ICONS.key, grown(() => debridAccounts.open())));
       if (settings.whoIsWatching) items.push(make("Who's watching?", ICONS.people, () => whoIsWatching.open()));
       if (downloads.api) items.push(make("Downloads", DL_ICONS.down, () => downloads.open()));
-      items.push(make("Customise Home", ICONS.sliders, () => homeLayout.open()));
+      items.push(make("Customise Home", ICONS.sliders, grown(() => homeLayout.open())));
       // (the desktop app's Settings are its own, so the setup is here too)
-      items.push(make("Guided setup", ICONS.check, () => guidedSetup.open()));
+      items.push(make("Guided setup", ICONS.check, grown(() => guidedSetup.open())));
       items.push(make("Report a problem", ICONS.bug, () => report.open()));
       template.before(...items);
     },
@@ -14616,6 +14658,14 @@
       this.device = null;
       this.close();
       if (d) await this.call(this.playerPath(d), { stop: 1 }).catch((err) => log("stop casting failed:", err));
+    },
+
+    // Off the player page there's no video to cast from: the next one starts with no Chromecast picked
+    // (the TV goes on with what it was sent, and stops from its own remote)
+    leftPlayer() {
+      if (!this.device && !this.el) return;
+      this.device = null;
+      this.close();
     },
 
     show(title, text, buttons) {
@@ -15272,7 +15322,9 @@
           const out = ep.t <= Date.now();
           const backdrop = e.background || (/^tt/.test(id) ? art.backgroundMedium(id) : e.poster || "");
           // episode stills only exist once an episode is out; the backdrop sits underneath either way
-          const layers = [out && ep.th, backdrop].filter(Boolean).map((u) => `url('${esc(u)}')`).join(", ");
+          // (artworkUrl: http(s) only, with its quotes encoded. An escaped quote alone is a quote again
+          // once the style attribute is read, and would end the url)
+          const layers = [out && artworkUrl(ep.th), artworkUrl(backdrop)].filter(Boolean).map((u) => `url('${esc(u)}')`).join(", ");
           const title = ep.n && !/^episode\s*\d+$/i.test(ep.n) ? ep.n : "";
           return `
           <button class="dxe-air${out ? " is-out" : ""}" data-href="/detail/series/${encodeURIComponent(id)}">
@@ -15676,8 +15728,10 @@
   // feed have no film id and are skipped, and a film logged twice is shown once.
   const letterboxdFeed = {
     text: (s) => String(s || "").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
-      .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Math.min(Number(n), 0x10ffff)))
-      .replace(/&(quot|apos|lt|gt|amp);/g, (_, e) => ({ quot: '"', apos: "'", lt: "<", gt: ">", amp: "&" }[e])),
+      // (one pass, so "&#38;amp;" is "&amp;" and not "&"; hex too, as some feeds write "&#xE9;")
+      .replace(/&(?:#(\d+)|#x([0-9a-fA-F]+)|(quot|apos|lt|gt|amp));/g, (_, n, h, e) => (e
+        ? { quot: '"', apos: "'", lt: "<", gt: ">", amp: "&" }[e]
+        : String.fromCodePoint(Math.min(n ? Number(n) : parseInt(h, 16), 0x10ffff)))),
     parse(xml) {
       const out = new Map();
       for (const [, item] of String(xml || "").matchAll(/<item>([\s\S]*?)<\/item>/g)) {
@@ -15814,7 +15868,7 @@
           e.preventDefault();
           e.stopPropagation();
           const x = list[Number(a.dataset.dxCloud)];
-          if (x) this.play(x).catch((err) => { log("debrid cloud play failed", err && err.message); this.tell(`${DEBRID_ACCOUNTS[x.site].name} didn't give a link to play. Try again in a moment.`); });
+          if (x) this.play(x).catch((err) => { log("debrid cloud play failed", err && err.message); this.tell(t("{name} didn't give a link to play. Try again in a moment.", { name: DEBRID_ACCOUNTS[x.site].name })); });
         }, true);
         this.built = sig;
       }
@@ -17112,7 +17166,7 @@
       el.className = "dxe-upnext";
       const label = n.skipped ? t(n.skipped === 1 ? "Skipping 1 filler episode" : "Skipping {n} filler episodes", { n: n.skipped }) : t("Next episode");
       el.innerHTML = `
-        <div class="dxe-upnext-art"${n.thumbnail && /^https:/.test(n.thumbnail) ? ` style="background-image:url('${esc(n.thumbnail)}')"` : ""}>
+        <div class="dxe-upnext-art"${artworkUrl(n.thumbnail) ? ` style="background-image:url('${esc(artworkUrl(n.thumbnail))}')"` : ""}>
           <svg class="dxe-ring" viewBox="0 0 40 40"><circle cx="20" cy="20" r="17"/><circle class="is-fill" cx="20" cy="20" r="17" style="animation-duration:${seconds}s"/></svg>
           <span class="dxe-upnext-count">${seconds}</span>
         </div>
@@ -19376,13 +19430,17 @@
     if (!data || typeof data !== "object" || !Array.isArray(data.m) || !Array.isArray(data.s)) throw new Error(t("That code is damaged: copy it again."));
     if (data.m.length + data.s.length > SHARED_MAX) throw new Error(t("That list is too big."));
     const items = [];
+    let dropped = 0; // (ids that aren't IMDb's: a title listed twice is only shown once, not "left out")
     for (const [list, type] of [[data.m, "movie"], [data.s, "series"]]) {
-      for (const id of list) if (typeof id === "string" && SHARED_ID.test(id) && !items.some((x) => x.id === id)) items.push({ id, type });
+      for (const id of list) {
+        if (typeof id !== "string" || !SHARED_ID.test(id)) dropped++;
+        else if (!items.some((x) => x.id === id)) items.push({ id, type });
+      }
     }
     if (!items.length) throw new Error(t("That list has no titles Hank can open."));
     // (control characters out: the name is shown as text, never as markup)
     const name = (typeof data.n === "string" ? data.n.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 60) : "") || t("Shared list");
-    return { name, items, dropped: data.m.length + data.s.length - items.length };
+    return { name, items, dropped };
   }
 
   // "A list someone shared with you: 3 titles (1 Hank couldn't read left out)." as whole sentences
@@ -20357,6 +20415,8 @@
 
     async play(x) {
       if (!x || !x.play) return;
+      // (the player only checks a title it can name, and a download's link may not name one)
+      if (restrict.kidsAge() && !(await restrict.decide(x.type, x.metaId).catch(() => false))) return;
       const stream = {
         url: x.play.url,
         name: "Hank",
@@ -20748,7 +20808,7 @@
       }
       this.sig = sig;
       const scroll = sheet.querySelector(".dxd-body")?.scrollTop || 0;
-      const count = this.list.length;
+      const count = this.visible().length;
       sheet.innerHTML = `
         <div class="dxe-head"><b>${esc(t("Downloads"))}<small>${esc(t("Films and episodes saved on this computer, to watch without internet"))}</small></b><button class="dxe-btn" data-act="close">${esc(t("Close"))}</button></div>
         <div class="dxd-tabs"><button data-tab="list" class="${this.tab === "list" ? "is-on" : ""}">${esc(t("Downloads"))}${count ? ` (${count})` : ""}</button><button data-tab="settings" class="${this.tab === "settings" ? "is-on" : ""}">${esc(t("Settings"))}</button></div>
@@ -20765,13 +20825,29 @@
       el.textContent = this.prefs && this.prefs.free > 0 ? t("{saved} · {size} free", { saved, size: this.size(this.prefs.free) }) : saved;
     },
 
+    // Kids profiles see (and play) only the downloads their rules let through; one not looked up yet
+    // stays out until it is
+    visible() {
+      if (!restrict.kidsAge()) return this.list;
+      this.asked = this.asked || new Set();
+      return this.list.filter((x) => {
+        const v = restrict.verdict(x.type, x.metaId);
+        if (v === null && !this.asked.has(`${x.type}:${x.metaId}`)) {
+          this.asked.add(`${x.type}:${x.metaId}`);
+          restrict.decide(x.type, x.metaId).catch(() => false).then(() => this.refreshPage(true));
+        }
+        return v === true;
+      });
+    },
+
     listHtml() {
-      if (!this.list.length) {
+      const list = this.visible();
+      if (!list.length) {
         return `<div class="dxd-empty">${DL_ICONS.down}<b>${esc(t("No downloads yet"))}</b><p>${esc(t("On a film, press Download. On a series, press ⬇ on an episode, or Download season. You choose the quality each time (or once, in Settings), or press ⬇ on any stream in the list to download exactly that one."))}</p></div>`;
       }
-      const watched = this.list.filter((x) => x.watchedAt && x.state === "done").length;
+      const watched = list.filter((x) => x.watchedAt && x.state === "done").length;
       const groups = new Map();
-      for (const x of [...this.list].sort((a, b) => (a.season ?? 0) - (b.season ?? 0) || (a.number ?? 0) - (b.number ?? 0) || a.addedAt - b.addedAt)) {
+      for (const x of [...list].sort((a, b) => (a.season ?? 0) - (b.season ?? 0) || (a.number ?? 0) - (b.number ?? 0) || a.addedAt - b.addedAt)) {
         if (!groups.has(x.metaId)) groups.set(x.metaId, []);
         groups.get(x.metaId).push(x);
       }
@@ -21631,7 +21707,7 @@
       // Who's watching? (choose one with viewers.select)
       viewers() {
         const v = viewers.list();
-        return { current: viewers.current().id, list: v.list.map((x) => ({ id: x.id, name: x.name || "", colour: x.colour || null, kids: !!x.kids })) };
+        return { current: viewers.current().id, list: v.list.map((x) => ({ id: x.id, name: x.name || "", colour: x.colour ? viewerColour(x) : null, kids: !!x.kids })) };
       },
     },
     // dx.bi TV's player: intro, recap and credits times for an episode ([] when nobody has added them)
@@ -22954,7 +23030,11 @@ vec4 hook() {
       "A Letterboxd username: a Home row with the films from that profile's public feed. In the desktop and phone apps (Letterboxd doesn't let websites read its feed).": ["Un usuario de Letterboxd: una fila en Inicio con las películas del feed público de ese perfil. En las apps de escritorio y del móvil (Letterboxd no deja que los sitios web lean su feed).", "Un nom d’utilisateur Letterboxd : une rangée sur l’Accueil avec les films du flux public de ce profil. Dans les applis pour ordinateur et téléphone (Letterboxd ne laisse pas les sites web lire son flux).", "Ein Letterboxd-Benutzername: eine Reihe auf der Startseite mit den Filmen aus dem öffentlichen Feed dieses Profils. In der Desktop- und der Handy-App (Letterboxd lässt Websites seinen Feed nicht lesen).", "Um usuário do Letterboxd: uma fileira no Início com os filmes do feed público desse perfil. Nos apps para computador e celular (o Letterboxd não deixa sites lerem o feed).", "Un nome utente Letterboxd: una riga nella Home con i film del feed pubblico di quel profilo. Nelle app per computer e telefono (Letterboxd non lascia che i siti web leggano il suo feed)."],
       "Info when paused": ["Información al pausar", "Infos en pause", "Infos bei Pause", "Informações ao pausar", "Info in pausa"],
       "Paused for a few seconds, the title, episode, year, runtime, rating, a short synopsis and the cast fade in over the video. Play or any key hides it. Not during a watch party.": ["Tras unos segundos en pausa, aparecen sobre el vídeo el título, el episodio, el año, la duración, la valoración, una breve sinopsis y el reparto. Reproducir o cualquier tecla lo oculta. No durante Ver juntos.", "Après quelques secondes de pause, le titre, l’épisode, l’année, la durée, la note, un court résumé et la distribution apparaissent sur la vidéo. Lecture ou n’importe quelle touche les masque. Pas pendant une soirée ciné.", "Nach ein paar Sekunden Pause erscheinen über dem Video Titel, Folge, Jahr, Laufzeit, Bewertung, eine kurze Inhaltsangabe und die Besetzung. Abspielen oder eine beliebige Taste blendet sie aus. Nicht während einer Watchparty.", "Depois de alguns segundos pausado, o título, o episódio, o ano, a duração, a nota, uma sinopse curta e o elenco aparecem sobre o vídeo. Reproduzir ou qualquer tecla esconde. Não durante uma sessão de Assistir juntos.", "Dopo qualche secondo di pausa, sul video compaiono titolo, episodio, anno, durata, valutazione, una breve trama e il cast. Riproduci o un tasto qualsiasi lo nasconde. Non durante una sessione di Guarda insieme."],
-      "Press again to confirm": ["Pulsa otra vez para confirmar", "Appuyez encore pour confirmer", "Zum Bestätigen noch mal drücken", "Toque de novo para confirmar", "Premi di nuovo per confermare"]
+      "Press again to confirm": ["Pulsa otra vez para confirmar", "Appuyez encore pour confirmer", "Zum Bestätigen noch mal drücken", "Toque de novo para confirmar", "Premi di nuovo per confermare"],
+      "The party is watching something this profile can't": ["La fiesta está viendo algo que este perfil no puede ver", "La soirée regarde quelque chose que ce profil ne peut pas voir", "Die Party schaut etwas, das dieses Profil nicht sehen darf", "A festa está assistindo algo que este perfil não pode ver", "Il party sta guardando qualcosa che questo profilo non può vedere"],
+      "This needs the parental PIN.": ["Esto necesita el PIN parental.", "Cela demande le code parental.", "Dafür ist die Eltern-PIN nötig.", "Isto precisa do PIN dos pais.", "Serve il PIN parentale."],
+      "{name} didn't give a link to play. Try again in a moment.": ["{name} no dio un enlace para reproducir. Inténtalo de nuevo en un momento.", "{name} n’a pas donné de lien à lire. Réessayez dans un instant.", "{name} hat keinen Link zum Abspielen geliefert. Versuch es gleich noch einmal.", "{name} não deu um link para reproduzir. Tente de novo daqui a pouco.", "{name} non ha dato un link da riprodurre. Riprova tra un momento."],
+      "That login key is a full sign-in to your Stremio account: whoever runs the sync server could use it, so turn this on only if you trust Hank's server (or run your own).": ["Esa clave es un inicio de sesión completo en tu cuenta de Stremio: quien gestione el servidor de sincronización podría usarla, así que actívalo solo si confías en el servidor de Hank (o usa el tuyo).", "Cette clé est une connexion complète à votre compte Stremio : celui qui gère le serveur de synchronisation pourrait s’en servir, alors activez ceci seulement si vous faites confiance au serveur de Hank (ou utilisez le vôtre).", "Dieser Schlüssel ist eine vollständige Anmeldung bei deinem Stremio-Konto: Wer den Sync-Server betreibt, könnte ihn nutzen. Schalte das nur ein, wenn du Hanks Server vertraust (oder betreibe deinen eigenen).", "Essa chave é um login completo na sua conta Stremio: quem administra o servidor de sincronização poderia usá-la, então ative isto só se confiar no servidor do Hank (ou use o seu).", "Questa chiave è un accesso completo al tuo account Stremio: chi gestisce il server di sincronizzazione potrebbe usarla, quindi attivalo solo se ti fidi del server di Hank (o usa il tuo)."],
     };
   }
 

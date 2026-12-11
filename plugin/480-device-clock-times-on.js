@@ -223,7 +223,9 @@
           const out = ep.t <= Date.now();
           const backdrop = e.background || (/^tt/.test(id) ? art.backgroundMedium(id) : e.poster || "");
           // episode stills only exist once an episode is out; the backdrop sits underneath either way
-          const layers = [out && ep.th, backdrop].filter(Boolean).map((u) => `url('${esc(u)}')`).join(", ");
+          // (artworkUrl: http(s) only, with its quotes encoded. An escaped quote alone is a quote again
+          // once the style attribute is read, and would end the url)
+          const layers = [out && artworkUrl(ep.th), artworkUrl(backdrop)].filter(Boolean).map((u) => `url('${esc(u)}')`).join(", ");
           const title = ep.n && !/^episode\s*\d+$/i.test(ep.n) ? ep.n : "";
           return `
           <button class="dxe-air${out ? " is-out" : ""}" data-href="/detail/series/${encodeURIComponent(id)}">

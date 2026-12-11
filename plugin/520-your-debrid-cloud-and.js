@@ -48,8 +48,10 @@
   // feed have no film id and are skipped, and a film logged twice is shown once.
   const letterboxdFeed = {
     text: (s) => String(s || "").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
-      .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Math.min(Number(n), 0x10ffff)))
-      .replace(/&(quot|apos|lt|gt|amp);/g, (_, e) => ({ quot: '"', apos: "'", lt: "<", gt: ">", amp: "&" }[e])),
+      // (one pass, so "&#38;amp;" is "&amp;" and not "&"; hex too, as some feeds write "&#xE9;")
+      .replace(/&(?:#(\d+)|#x([0-9a-fA-F]+)|(quot|apos|lt|gt|amp));/g, (_, n, h, e) => (e
+        ? { quot: '"', apos: "'", lt: "<", gt: ">", amp: "&" }[e]
+        : String.fromCodePoint(Math.min(n ? Number(n) : parseInt(h, 16), 0x10ffff)))),
     parse(xml) {
       const out = new Map();
       for (const [, item] of String(xml || "").matchAll(/<item>([\s\S]*?)<\/item>/g)) {
@@ -186,7 +188,7 @@
           e.preventDefault();
           e.stopPropagation();
           const x = list[Number(a.dataset.dxCloud)];
-          if (x) this.play(x).catch((err) => { log("debrid cloud play failed", err && err.message); this.tell(`${DEBRID_ACCOUNTS[x.site].name} didn't give a link to play. Try again in a moment.`); });
+          if (x) this.play(x).catch((err) => { log("debrid cloud play failed", err && err.message); this.tell(t("{name} didn't give a link to play. Try again in a moment.", { name: DEBRID_ACCOUNTS[x.site].name })); });
         }, true);
         this.built = sig;
       }

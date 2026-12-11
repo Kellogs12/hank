@@ -1078,6 +1078,11 @@
           this.resetRate();
           return;
         }
+        // A title kept from this kids profile stays paused under its block, whatever the party does
+        if (document.querySelector(".dxe-kids-block")) {
+          if (!v.paused) v.pause();
+          return;
+        }
         if (v.readyState < 1 || !Number.isFinite(v.duration) || v.seeking) return;
         const s = this.state;
         let target = this.expected();
@@ -1217,6 +1222,12 @@
         this.synced = false;
         ui.showJoining(media);
         try {
+          // The host picks the title: a kids profile only follows into one it may watch
+          if (restrict.kidsAge() && !(await restrict.decide(media.type, media.metaId).catch(() => false))) {
+            ui.hideJoining();
+            if (this.following === token) ui.toast(t("The party is watching something this profile can't"), "leave");
+            return;
+          }
           const stream = await findStream(media, () => this.following === token && this.active);
           if (this.following !== token || !this.active) return;
           if (!stream) {

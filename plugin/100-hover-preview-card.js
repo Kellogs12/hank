@@ -242,10 +242,11 @@
         `<span class="dx-hd">HD</span>`,
       ].join("");
       const genres = (meta.genres || []).slice(0, 3);
-      return `<div class="dx-preview-aura" style="background-image:${media}"></div>
+      // (esc too: an addon's link can carry "&#39;", which the style attribute would read as a quote)
+      return `<div class="dx-preview-aura" style="background-image:${esc(media)}"></div>
       <div class="dx-preview-inner">
         <div class="dx-preview-ghost"></div>
-        <div class="dx-preview-media" data-href="${esc(href)}" style="background-image:${media}">
+        <div class="dx-preview-media" data-href="${esc(href)}" style="background-image:${esc(media)}">
           ${logoUrl ? `<img alt="" src="${esc(logoUrl)}">` : ""}
           <div class="dx-preview-name">${esc(name)}</div>
         </div>

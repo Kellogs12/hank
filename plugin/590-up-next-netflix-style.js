@@ -131,7 +131,7 @@
       el.className = "dxe-upnext";
       const label = n.skipped ? t(n.skipped === 1 ? "Skipping 1 filler episode" : "Skipping {n} filler episodes", { n: n.skipped }) : t("Next episode");
       el.innerHTML = `
-        <div class="dxe-upnext-art"${n.thumbnail && /^https:/.test(n.thumbnail) ? ` style="background-image:url('${esc(n.thumbnail)}')"` : ""}>
+        <div class="dxe-upnext-art"${artworkUrl(n.thumbnail) ? ` style="background-image:url('${esc(artworkUrl(n.thumbnail))}')"` : ""}>
           <svg class="dxe-ring" viewBox="0 0 40 40"><circle cx="20" cy="20" r="17"/><circle class="is-fill" cx="20" cy="20" r="17" style="animation-duration:${seconds}s"/></svg>
           <span class="dxe-upnext-count">${seconds}</span>
         </div>

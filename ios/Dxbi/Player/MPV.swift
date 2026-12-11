@@ -141,13 +141,17 @@ final class MPV {
     // MARK: - Playing
 
     func load(_ url: String, start: Double, headers: [String: String], audioLanguage: String?, subtitleLanguage: String? = nil) {
-        let fields = headers.map { "\($0.key): \($0.value)" }.joined(separator: ",")
-        property("http-header-fields", fields)
         property("start", start > 0 ? String(format: "%.2f", start) : "none")
         if let audioLanguage, !audioLanguage.isEmpty { property("alang", "\(audioLanguage),eng,en") }
         // (a subtitle in the video itself, in Stremio's subtitle language, starts on)
         property("slang", subtitleLanguage ?? "")
-        command(["loadfile", url, "replace"])
+        // The stream addon's headers go with this file only: set for the whole player, mpv also sent
+        // them to other addons' subtitle servers. One header per -append (a value may hold a comma),
+        // each quoted by its length (%n%) so nothing in it reads as another option
+        let options = headers.map { "\($0.key): \($0.value)".components(separatedBy: .newlines).joined() }
+            .map { "http-header-fields-append=%\($0.utf8.count)%\($0)" }
+            .joined(separator: ",")
+        command(options.isEmpty ? ["loadfile", url, "replace"] : ["loadfile", url, "replace", "-1", options])
     }
 
     /** A subtitle file, listed but not shown until it's chosen ([start]: shown straight away) */

@@ -68,6 +68,11 @@ final class Stremio {
     init() {
         guest = cache.bool(forKey: "guest")
         otherApp = cache.string(forKey: "otherApp")
+        // (a cache from before 3.7 still has the addons: saved again without them)
+        if var ctx = remembered("ctx"), ctx["addons"] != nil {
+            ctx["addons"] = nil
+            cache.set(Json.encode(ctx), forKey: "state.ctx")
+        }
         // the last of each, from the launch before
         apply("ctx", remembered("ctx"))
         apply("board", remembered("board"))
@@ -114,12 +119,17 @@ final class Stremio {
     private func apply(_ field: String, _ data: JSON?, save: Bool = false) {
         guard let data else { return }
         if save, ["ctx", "board", "continue_watching_preview"].contains(field) {
-            cache.set(Json.encode(data), forKey: "state.\(field)")
+            // (the account's addons stay out of the cache: their addresses can hold debrid keys, and
+            // nothing here reads them when offline, only the account and its settings)
+            var kept = data
+            if field == "ctx" { kept["addons"] = nil }
+            cache.set(Json.encode(kept), forKey: "state.\(field)")
         }
         switch field {
         case "ctx":
             account = Account(data)
             profileSettings = data.object("settings") ?? [:]
+            page.streamingServer = profileSettings.text("streamingServerUrl")
         case "board":
             board = data
             allRows = Row.list(data)
@@ -482,14 +492,17 @@ final class Stremio {
         if target == .otherApp {
             if let app = OtherApp.find(otherApp), app.id == "infuse" {
                 if handToInfuse(payload, from: payload.double("startMs") / 1000, duration: 0) { return }
+                // (Infuse is there: it's this stream it can't be given, so "install a player" would be wrong)
+                show(String(localized: "Infuse can't open this stream. Playing it here."))
             } else if let app = OtherApp.find(otherApp), let url = app.link(payload) {
                 UIApplication.shared.open(url)
                 // (VLC says nothing back either, but opening a video in it isn't watching it)
                 if app.id != "vlc" { watchedElsewhere(payload) }
                 closed(position: 0, duration: 0, ended: false, error: nil)
                 return
+            } else {
+                show(String(localized: "No external player found: install Infuse, VLC, Outplayer or SenPlayer. Playing it here."))
             }
-            show(String(localized: "No external player found: install Infuse, VLC, Outplayer or SenPlayer. Playing it here."))
         }
         let playback = Playback(payload: payload, stremio: self)
         self.playback = playback
