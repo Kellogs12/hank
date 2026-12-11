@@ -194,13 +194,18 @@ No tracking, no analytics and no Hank accounts. Hank only asks public services a
 - **Optional, only once you connect them:** Trakt, Simkl, AniList and MyAnimeList (what you watch). MyAnimeList and the TV and phone sign-ins go through Hank's own relay.
 - **Optional debrid keys:** Real-Debrid, TorBox, AllDebrid and Premiumize. A key stays on the device and only goes to its own service.
 
-Viewer sync across devices is **off by default**, and uses Hank's own server.
+Viewer sync across devices is **off by default**, and uses Hank's own server. The full policy, including Hank's own servers and what a problem report holds, is in [PRIVACY.md](PRIVACY.md).
 
 ## Contributing
 
-- **Bugs and ideas:** [open an issue](https://github.com/Kellogs12/hank/issues).
+- **Bugs and ideas:** use **Report a problem** in Hank's settings.
+- **Security:** report privately: see [SECURITY.md](SECURITY.md).
 - **Roadmap:** [ROADMAP.md](ROADMAP.md) says what's next.
 - **Changes:** see the [CHANGELOG](CHANGELOG.md).
+
+## Legal
+
+Using Hank means you accept the [terms of use](TERMS.md). Hank hosts and links to no content: you're responsible for the addons you install and what you watch with them. Not affiliated with Netflix, Stremio, Stremio Enhanced, dx.bi or any service it works with. Copyright notices: [COPYRIGHT.md](COPYRIGHT.md).
 
 ## Licence
 

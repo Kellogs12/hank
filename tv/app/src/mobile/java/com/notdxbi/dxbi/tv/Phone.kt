@@ -88,32 +88,6 @@ object Phone {
         return true
     }
 
-    /**
-     * dx.bi's player couldn't open or decode [stream]: other players (VLC, mpv, MX Player) bring their
-     * own decoders and often can, so it's offered before giving up. [close] once the viewer chose,
-     * told whether it went to another app. False when there's no address to hand on.
-     */
-    fun offerOtherApp(activity: android.app.Activity, stream: JSONObject, reason: String, close: (openedElsewhere: Boolean) -> Unit): Boolean {
-        val chooser = ExternalPlayer.chooser(stream) ?: return false
-        if (activity.isFinishing) return false
-        android.app.AlertDialog.Builder(activity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle("This stream didn't play here")
-            .setMessage("Hank's player stopped: $reason.\n\nAnother video app (VLC, mpv or MX Player) may play it.")
-            .setPositiveButton("Open in another app") { _, _ ->
-                try {
-                    activity.startActivity(chooser)
-                    close(true)
-                } catch (_: android.content.ActivityNotFoundException) {
-                    ExternalPlayer.noApp(activity)
-                    close(false)
-                }
-            }
-            .setNegativeButton("Pick another stream") { _, _ -> close(false) }
-            .setOnCancelListener { close(false) }
-            .show()
-        return true
-    }
-
     @UnstableApi
     fun player(host: PlayerHost, stream: JSONObject): PlayerHooks? =
         if (isPhone(host.activity)) PhonePlayer(host, stream) else null
@@ -142,7 +116,7 @@ object Phone {
                     activity, id, Intent(activity, UpdateReceiver::class.java),
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
                 )
-                activity.runOnUiThread { Toast.makeText(activity, "Installing the update: Hank will close and open as the new version", Toast.LENGTH_LONG).show() }
+                activity.runOnUiThread { Toast.makeText(activity, R.string.update_installing, Toast.LENGTH_LONG).show() }
                 session.commit(done.intentSender)
             }
             true
@@ -163,7 +137,7 @@ class UpdateReceiver : BroadcastReceiver() {
             }
             PackageInstaller.STATUS_SUCCESS -> Unit // (the new version is starting)
             PackageInstaller.STATUS_FAILURE_ABORTED -> Unit // they said no
-            else -> Toast.makeText(context, "The update didn't install: ${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "try again later"}", Toast.LENGTH_LONG).show()
+            else -> Toast.makeText(context, context.getString(R.string.update_not_installed, intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: context.getString(R.string.update_try_later)), Toast.LENGTH_LONG).show()
         }
     }
 }

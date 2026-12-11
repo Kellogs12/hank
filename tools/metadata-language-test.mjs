@@ -8,7 +8,10 @@ import vm from "node:vm";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const source = readFileSync(join(root, "dxbi.plugin.js"), "utf8");
 const slice = (start, end) => source.slice(source.indexOf(start), source.indexOf(end));
-const code = slice("  const META_TTL =", "  // Anime scores for kitsu:")
+// Hank's t() and its table, which the sliced code calls (the banner follows the profile's language)
+const i18n = source.slice(source.indexOf("  const UI_LANGS ="), source.indexOf("  // Stremio Web can drop window.core"))
+    + slice("  function translations() {", "  // ---------------------------------------------------------------------------\n  // Intro film:");
+const code = i18n + slice("  const META_TTL =", "  // Anime scores for kitsu:")
     + slice("  const metadataSource =", "  // Carousels (arrows")
     + slice("  const coreMeta =", "  const io = new IntersectionObserver")
     + slice("  function isWideRow(", "  function syncCards(")

@@ -72,6 +72,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -265,14 +266,14 @@ class PhoneControls(
     private fun TopBar(modifier: Modifier, sideways: Boolean) {
         @Suppress("UNUSED_EXPRESSION") now // (read here, so this part redraws with the player)
         Row(modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Button(Icons.AutoMirrored.Filled.ArrowBack, "Back") { leave(false) }
+            Button(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.player_back)) { leave(false) }
             Column(Modifier.weight(1f).padding(horizontal = 6.dp)) {
                 Text(title, color = Color.White, style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 16.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (subtitle.isNotEmpty()) Text(subtitle, color = Color.White.copy(alpha = 0.75f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             // (upright, the title needs the room: the time goes down by the seek bar)
             if (showClock && sideways) Text(endsAt(), color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp, modifier = Modifier.padding(end = 4.dp))
-            Button(Icons.Filled.LockOpen, "Lock the screen") { lock() }
+            Button(Icons.Filled.LockOpen, stringResource(R.string.lock_screen)) { lock() }
         }
     }
 
@@ -281,7 +282,7 @@ class PhoneControls(
     private fun Unlock(modifier: Modifier) {
         Row(modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 8.dp, vertical = 6.dp), horizontalArrangement = Arrangement.End) {
             Box(Modifier.size(48.dp).clip(CircleShape).background(Color(accent)).clickable { unlock() }, contentAlignment = Alignment.Center) {
-                Icon(Icons.Filled.Lock, contentDescription = "Unlock the screen", tint = Color.White, modifier = Modifier.size(26.dp))
+                Icon(Icons.Filled.Lock, contentDescription = stringResource(R.string.unlock_screen), tint = Color.White, modifier = Modifier.size(26.dp))
             }
         }
     }
@@ -291,17 +292,17 @@ class PhoneControls(
         @Suppress("UNUSED_EXPRESSION") now // (read here, so this part redraws with the player)
         val gap = if (big) 56.dp else 36.dp
         Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-            Button(Icons.Filled.Replay10, "Back 10 seconds", size = 52.dp) { seek(-1); poke() }
+            Button(Icons.Filled.Replay10, stringResource(R.string.player_back_10), size = 52.dp) { seek(-1); poke() }
             Spacer(Modifier.width(gap))
             Box(
                 Modifier.size(76.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.35f))
                     .clickable { exo.playWhenReady = !exo.playWhenReady; now = System.currentTimeMillis(); poke() },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(if (exo.playWhenReady) Icons.Filled.Pause else Icons.Filled.PlayArrow, contentDescription = if (exo.playWhenReady) "Pause" else "Play", tint = Color.White, modifier = Modifier.size(54.dp))
+                Icon(if (exo.playWhenReady) Icons.Filled.Pause else Icons.Filled.PlayArrow, contentDescription = stringResource(if (exo.playWhenReady) R.string.pause else R.string.play), tint = Color.White, modifier = Modifier.size(54.dp))
             }
             Spacer(Modifier.width(gap))
-            Button(Icons.Filled.Forward10, "Forward 10 seconds", size = 52.dp) { seek(+1); poke() }
+            Button(Icons.Filled.Forward10, stringResource(R.string.player_forward_10), size = 52.dp) { seek(+1); poke() }
         }
     }
 
@@ -314,11 +315,11 @@ class PhoneControls(
             // sideways, labels beside their icons in a row; upright, under them, sharing the width
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = if (sideways) Arrangement.spacedBy(8.dp) else Arrangement.SpaceEvenly) {
                 val speed = exo.playbackParameters.speed
-                Labelled(Icons.Filled.Speed, (if (speed == 1f) "Speed (1x)" else "Speed (${speed}x)") + if (SleepTimer.mode != 0) " · Sleep" else "", stacked = !sideways) { open(Panel.Speed) }
-                Labelled(Icons.Filled.Subtitles, if (sideways) "Audio & Subtitles" else "Audio & Subs", stacked = !sideways) { open(Panel.Tracks) }
-                if (partyCode != null) Labelled(Icons.Filled.Groups, "Party", stacked = !sideways) { open(Panel.More) }
-                if (hasNext) Labelled(Icons.Filled.SkipNext, if (sideways) "Next Episode" else "Next", stacked = !sideways) { leave(true) }
-                Labelled(Icons.Filled.MoreHoriz, "More", stacked = !sideways) { open(Panel.More) }
+                Labelled(Icons.Filled.Speed, stringResource(R.string.speed_label, if (speed == 1f) "1x" else "${speed}x") + if (SleepTimer.mode != 0) " · " + stringResource(R.string.sleep_short) else "", stacked = !sideways) { open(Panel.Speed) }
+                Labelled(Icons.Filled.Subtitles, stringResource(if (sideways) R.string.audio_subtitles else R.string.audio_subs), stacked = !sideways) { open(Panel.Tracks) }
+                if (partyCode != null) Labelled(Icons.Filled.Groups, stringResource(R.string.party_short), stacked = !sideways) { open(Panel.More) }
+                if (hasNext) Labelled(Icons.Filled.SkipNext, stringResource(if (sideways) R.string.player_next_episode else R.string.next_short), stacked = !sideways) { leave(true) }
+                Labelled(Icons.Filled.MoreHoriz, stringResource(R.string.more), stacked = !sideways) { open(Panel.More) }
             }
         }
     }
@@ -371,7 +372,7 @@ class PhoneControls(
     // -----------------------------------------------------------------------------------------------
     // Menus
 
-    private class Choice(val label: String, val on: Boolean, val enabled: Boolean = true, val source: String = "", val pick: () -> Unit)
+    private class Choice(val label: String, val on: Boolean, val enabled: Boolean = true, val source: Int = 0, val pick: () -> Unit)
 
     // where a subtitle came from (PlayerActivity gives each added file an id: "stream:3", "addon:7")
     private fun sourceOf(id: String?) = when {
@@ -384,7 +385,7 @@ class PhoneControls(
     private fun tracks(type: Int): List<Choice> {
         val groups = exo.currentTracks.groups.filter { it.type == type }
         val out = mutableListOf<Choice>()
-        if (type == C.TRACK_TYPE_TEXT) out += Choice("Off", groups.none { it.isSelected }) {
+        if (type == C.TRACK_TYPE_TEXT) out += Choice(activity.getString(R.string.off), groups.none { it.isSelected }) {
             exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon().clearOverridesOfType(type).setTrackTypeDisabled(type, true).build()
         }
         var number = 0
@@ -393,10 +394,10 @@ class PhoneControls(
             if (!supported && type != C.TRACK_TYPE_AUDIO) continue
             number++
             val f = group.getTrackFormat(i)
-            val name = f.label ?: f.language?.let { java.util.Locale.forLanguageTag(it).displayLanguage }?.takeIf { it.isNotEmpty() } ?: "Track $number"
+            val name = f.label ?: f.language?.let { java.util.Locale.forLanguageTag(it).displayLanguage }?.takeIf { it.isNotEmpty() } ?: activity.getString(R.string.track_number, number)
             val extra = if (type == C.TRACK_TYPE_AUDIO) listOfNotNull(channelName(f.channelCount), audioKind(f.sampleMimeType)).joinToString(" · ") else ""
-            out += Choice(listOf(name, extra).filter { it.isNotEmpty() }.joinToString(" · ") + if (!supported) " · can't play here" else "", group.isTrackSelected(i), supported,
-                source = if (type == C.TRACK_TYPE_TEXT) sourceOf(f.id) else "") {
+            out += Choice(listOf(name, extra).filter { it.isNotEmpty() }.joinToString(" · ").let { if (supported) it else activity.getString(R.string.track_cant_play, it) }, group.isTrackSelected(i), supported,
+                source = if (type == C.TRACK_TYPE_TEXT) sourceOf(f.id) else 0) {
                 exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon().setTrackTypeDisabled(type, false)
                     .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, i)).build()
             }
@@ -412,33 +413,33 @@ class PhoneControls(
         val subs = tracks(C.TRACK_TYPE_TEXT)
         val subsColumn: @Composable (Modifier) -> Unit = { m ->
             Column(m) {
-                Heading("Subtitles")
+                Heading(stringResource(R.string.player_subtitles))
                 // the file's own first (they match it), then the stream's, then subtitle addons' (found by title)
                 LazyColumn(Modifier.weight(1f, fill = false)) {
-                    items(subs.filter { it.source == "" }) { @Suppress("UNUSED_EXPRESSION") now; ChoiceRow(it) }
+                    items(subs.filter { it.source == 0 }) { @Suppress("UNUSED_EXPRESSION") now; ChoiceRow(it) }
                     for (source in listOf(IN_VIDEO, WITH_STREAM, FROM_ADDONS)) {
                         val here = subs.filter { it.source == source }
                         if (here.isEmpty()) continue
                         item(key = source) {
-                            Text(source + if (source == FROM_ADDONS) " · may not match this video" else "",
+                            Text(if (source == FROM_ADDONS) stringResource(R.string.subs_may_not_match, stringResource(source)) else stringResource(source),
                                 color = Color.White.copy(alpha = 0.5f), fontSize = 12.sp, modifier = Modifier.padding(start = 38.dp, top = 10.dp, bottom = 2.dp))
                         }
                         items(here) { @Suppress("UNUSED_EXPRESSION") now; ChoiceRow(it) }
                     }
                 }
-                if (subs.any { it.on && it.label != "Off" }) {
-                    Heading("Timing" + if (delay != 0L) " · %+.2f s".format(delay / 1000f) else "")
+                if (subs.any { it.on && it.label != activity.getString(R.string.off) }) {
+                    Heading(stringResource(R.string.subtitle_timing) + if (delay != 0L) " · %+.2f s".format(delay / 1000f) else "")
                     Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Pill("Earlier") { delay = subtitleDelay(-250) }
-                        Pill("Later") { delay = subtitleDelay(+250) }
+                        Pill(stringResource(R.string.earlier)) { delay = subtitleDelay(-250) }
+                        Pill(stringResource(R.string.later)) { delay = subtitleDelay(+250) }
                     }
                 }
             }
         }
         val audioColumn: @Composable (Modifier) -> Unit = { m ->
             Column(m) {
-                Heading("Audio")
-                if (audio.isEmpty()) Text("No other audio", color = Color.White.copy(alpha = 0.6f), modifier = Modifier.padding(12.dp))
+                Heading(stringResource(R.string.player_audio))
+                if (audio.isEmpty()) Text(stringResource(R.string.no_other_audio), color = Color.White.copy(alpha = 0.6f), modifier = Modifier.padding(12.dp))
                 LazyColumn { items(audio) { @Suppress("UNUSED_EXPRESSION") now; ChoiceRow(it) } }
             }
         }
@@ -455,7 +456,7 @@ class PhoneControls(
     private fun Speed() {
         @Suppress("UNUSED_EXPRESSION") now
         Column(Modifier.padding(start = 4.dp, end = 4.dp, bottom = 12.dp)) {
-            Heading("Playback speed · hold the video to speed up")
+            Heading(stringResource(R.string.speed_heading))
             LazyRow(contentPadding = PaddingValues(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)) { s ->
                     @Suppress("UNUSED_EXPRESSION") now
@@ -463,11 +464,11 @@ class PhoneControls(
                 }
             }
             if (SleepTimer.enabled) {
-                Heading("Sleep timer · pauses when it runs out")
+                Heading(stringResource(R.string.sleep_heading))
                 LazyRow(contentPadding = PaddingValues(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(SleepTimer.STEPS) { m ->
                         @Suppress("UNUSED_EXPRESSION") now
-                        Pill(if (m == SleepTimer.END) "End" else SleepTimer.label(m), on = SleepTimer.mode == m) { SleepTimer.set(m, exo); now = System.currentTimeMillis() }
+                        Pill(if (m == SleepTimer.END) stringResource(R.string.sleep_end_short) else SleepTimer.label(activity, m), on = SleepTimer.mode == m) { SleepTimer.set(m, exo); now = System.currentTimeMillis() }
                     }
                 }
             }
@@ -479,22 +480,22 @@ class PhoneControls(
         @Suppress("UNUSED_EXPRESSION") now
         LazyColumn(Modifier.padding(8.dp)) {
             partyCode?.let { code ->
-                item { Heading("Watch party · $code") }
-                item { Text(if (partyPeople.isEmpty()) "Waiting for friends" else "With " + partyPeople.joinToString(", "), color = Color.White.copy(alpha = 0.75f), modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) }
-                item { ChoiceRow(Choice("Leave the party", false) { leaveParty(); closePanel() }) }
+                item { Heading(stringResource(R.string.party_title, code)) }
+                item { Text(if (partyPeople.isEmpty()) stringResource(R.string.party_waiting) else stringResource(R.string.party_with, partyPeople.joinToString(", ")), color = Color.White.copy(alpha = 0.75f), modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) }
+                item { ChoiceRow(Choice(stringResource(R.string.party_leave), false) { leaveParty(); closePanel() }) }
             }
-            item { Heading("Picture") }
+            item { Heading(stringResource(R.string.player_picture)) }
             item {
                 LazyRow(contentPadding = PaddingValues(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(listOf("Fit" to AspectRatioFrameLayout.RESIZE_MODE_FIT, "Fill" to AspectRatioFrameLayout.RESIZE_MODE_ZOOM, "Stretch" to AspectRatioFrameLayout.RESIZE_MODE_FILL)) { (name, mode) ->
+                    items(listOf(R.string.picture_fit to AspectRatioFrameLayout.RESIZE_MODE_FIT, R.string.picture_fill to AspectRatioFrameLayout.RESIZE_MODE_ZOOM, R.string.picture_stretch to AspectRatioFrameLayout.RESIZE_MODE_FILL)) { (name, mode) ->
                         @Suppress("UNUSED_EXPRESSION") now // (each choice redraws when one is picked)
-                        Pill(name, on = playerView.resizeMode == mode) { playerView.resizeMode = mode; now = System.currentTimeMillis() }
+                        Pill(stringResource(name), on = playerView.resizeMode == mode) { playerView.resizeMode = mode; now = System.currentTimeMillis() }
                     }
                 }
             }
-            item { Heading("Zoom") }
+            item { Heading(stringResource(R.string.picture_zoom)) }
             item {
-                val zooms = listOfNotNull("off" to "Off", ("auto" to "Remove black bars").takeIf { zoom.canMeasure }, "1.1" to "110%", "1.25" to "125%", "1.33" to "133%")
+                val zooms = listOfNotNull("off" to stringResource(R.string.off), ("auto" to stringResource(R.string.zoom_auto)).takeIf { zoom.canMeasure }, "1.1" to "110%", "1.25" to "125%", "1.33" to "133%")
                 LazyRow(contentPadding = PaddingValues(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(zooms) { (value, name) ->
                         @Suppress("UNUSED_EXPRESSION") now
@@ -502,13 +503,13 @@ class PhoneControls(
                     }
                 }
             }
-            item { Heading("Sound") }
+            item { Heading(stringResource(R.string.sound)) }
             items(SoundMode.MODES) { mode ->
                 @Suppress("UNUSED_EXPRESSION") now
-                ChoiceRow(Choice(mode.label, sound.mode === mode) { sound.mode = mode; now = System.currentTimeMillis() }) }
-            item { Heading("Stream") }
+                ChoiceRow(Choice(stringResource(mode.label), sound.mode === mode) { sound.mode = mode; now = System.currentTimeMillis() }) }
+            item { Heading(stringResource(R.string.stream)) }
             item { Text(stats(), color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) }
-            item { ChoiceRow(Choice("Play with external player", false) { onExternal() }) }
+            item { ChoiceRow(Choice(stringResource(R.string.play_external), false) { onExternal() }) }
         }
     }
 
@@ -546,7 +547,7 @@ class PhoneControls(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(enabled = c.enabled) { c.pick(); now = System.currentTimeMillis() }.padding(horizontal = 12.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.width(26.dp)) { if (c.on) Icon(Icons.Filled.Check, contentDescription = "Chosen", tint = Color.White, modifier = Modifier.size(20.dp)) }
+            Box(Modifier.width(26.dp)) { if (c.on) Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.chosen), tint = Color.White, modifier = Modifier.size(20.dp)) }
             Text(c.label, color = if (!c.enabled) Color.White.copy(alpha = 0.4f) else if (c.on) Color.White else Color.White.copy(alpha = 0.8f), fontSize = 15.sp, fontWeight = if (c.on) FontWeight.Bold else FontWeight.Normal)
         }
     }
@@ -562,7 +563,7 @@ class PhoneControls(
     private fun endsAt(): String {
         val format = android.text.format.DateFormat.getTimeFormat(activity)
         val left = if (exo.duration > 0) ((exo.duration - exo.currentPosition) / exo.playbackParameters.speed).toLong() else 0L
-        return if (left > 0) "Ends at " + format.format(System.currentTimeMillis() + left) else format.format(System.currentTimeMillis())
+        return if (left > 0) activity.getString(R.string.ends_at, format.format(System.currentTimeMillis() + left)) else format.format(System.currentTimeMillis())
     }
 
     private fun stats(): String {
@@ -573,7 +574,7 @@ class PhoneControls(
             v?.let { "${it.width} × ${it.height} · ${codec(it.sampleMimeType)}" + (it.frameRate.takeIf { r -> r > 0 }?.let { r -> " · %.0f fps".format(r) } ?: "") },
             a?.let { codec(it.sampleMimeType) + (channelName(it.channelCount)?.let { c -> " · $c" } ?: "") },
             v?.bitrate?.takeIf { it > 0 }?.let { "%.1f Mbps".format(it / 1_000_000f) },
-            "%.0f s buffered".format(exo.totalBufferedDuration / 1000f),
+            activity.getString(R.string.stats_buffered_seconds, "%.0f".format(exo.totalBufferedDuration / 1000f)),
         ).joinToString("\n")
     }
 
@@ -586,18 +587,18 @@ class PhoneControls(
     }
 
     private fun channelName(count: Int) = when (count) {
-        1 -> "Mono"
-        2 -> "Stereo"
+        1 -> activity.getString(R.string.audio_mono)
+        2 -> activity.getString(R.string.audio_stereo)
         6 -> "5.1"
         8 -> "7.1"
-        in 3..32 -> "$count channels"
+        in 3..32 -> activity.getString(R.string.audio_channels, count)
         else -> null
     }
 
     private companion object {
-        const val IN_VIDEO = "In the video"
-        const val WITH_STREAM = "With this stream"
-        const val FROM_ADDONS = "From subtitle addons"
+        val IN_VIDEO = R.string.subs_in_video
+        val WITH_STREAM = R.string.subs_with_stream
+        val FROM_ADDONS = R.string.subs_from_addons
     }
 
     private fun clock(ms: Long): String {

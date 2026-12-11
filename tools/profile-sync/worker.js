@@ -42,6 +42,11 @@ function reply(request, status, body) {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ...cors(request) } });
 }
 
+// Sizes count bytes, as the database stores them (SQLite's LENGTH() of text counts characters, and a
+// JavaScript string's .length counts UTF-16 units: neither is what an accented name or an emoji costs)
+const encoder = new TextEncoder();
+const bytes = (text) => encoder.encode(text).length;
+
 async function sha256(text) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -72,109 +77,125 @@ async function accountOf(key) {
 }
 
 export default {
+  // A database error (D1 busy or down) still answers with the CORS headers: without them the browser
+  // reports a CORS failure, and the page can't tell it's only the server having a moment
   async fetch(request, env) {
-    const url = new URL(request.url);
-    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(request) });
-    if (url.pathname !== "/sync") return reply(request, 404, { error: "not found" });
-    if (request.method !== "POST") return reply(request, 405, { error: "POST only" });
-    if (!env.DB) return reply(request, 503, { error: "Profile sync isn't set up yet." });
-
-    const ip = request.headers.get("CF-Connecting-IP") || "unknown";
-    if (env.IP_LIMIT && !(await env.IP_LIMIT.limit({ key: ip })).success) return reply(request, 429, { error: "Too many requests: try again in a few minutes." });
-
-    const auth = request.headers.get("Authorization") || "";
-    const key = auth.startsWith("Stremio ") ? auth.slice(8).trim() : "";
-    if (!key || key.length > 200) return reply(request, 401, { error: "Sign in to Stremio to sync profiles." });
-    let account;
     try {
-      account = await accountOf(key);
-    } catch (_) {
-      return reply(request, 503, { error: "Stremio can't be reached right now." });
+      return await handle(request, env);
+    } catch (err) {
+      console.error("sync failed", err && err.message);
+      return reply(request, 503, { error: "Profile sync is having trouble: try again in a few minutes." });
     }
-    if (!account) return reply(request, 401, { error: "Stremio doesn't know this session: sign in again." });
-    if (env.ACCOUNT_LIMIT && !(await env.ACCOUNT_LIMIT.limit({ key: account })).success) return reply(request, 429, { error: "Too many requests: try again in a few minutes." });
-
-    if (Number(request.headers.get("Content-Length") || 0) > MAX_BODY) return reply(request, 413, { error: "Too much at once." });
-    let body;
-    try {
-      const raw = await request.text();
-      if (raw.length > MAX_BODY) return reply(request, 413, { error: "Too much at once." });
-      body = JSON.parse(raw || "{}");
-    } catch (_) {
-      return reply(request, 400, { error: "That isn't a dx.bi sync." });
-    }
-    const since = Number(body && body.since) || 0;
-    const incoming = Array.isArray(body && body.entries) ? body.entries : [];
-    if (incoming.length > MAX_ENTRIES) return reply(request, 413, { error: "Too much at once." });
-
-    const now = Date.now();
-    const entries = [];
-    for (const e of incoming) {
-      if (!e || typeof e.k !== "string" || !KEY.test(e.k)) return reply(request, 400, { error: `Not something dx.bi syncs: ${String(e && e.k).slice(0, 40)}` });
-      const t = Number(e.t);
-      if (!Number.isFinite(t) || t <= 0) return reply(request, 400, { error: "That isn't a dx.bi sync." });
-      const v = JSON.stringify(e.v === undefined ? null : e.v);
-      if (v.length > MAX_VALUE) return reply(request, 413, { error: `Too big to sync: ${e.k}` });
-      // a device's clock decides between its writes, but one running fast can't win ahead of time
-      entries.push({ k: e.k, t: Math.floor(Math.min(t, now)), v });
-    }
-
-    // What the account has: the most recent of each key wins, and it all has to fit in its share
-    // (rows saved before times were capped count from when they arrived)
-    // (a sync that sends nothing only reads what changed: no need to read the whole account)
-    const stored = entries.length ? await env.DB.prepare(`SELECT k, MIN(t, s) AS t, LENGTH(k) + LENGTH(v) + ${ROW} AS l FROM entries WHERE account = ?`).bind(account).all() : { results: [] };
-    const have = new Map((stored.results || []).map((r) => [r.k, r]));
-    const storedSize = (stored.results || []).reduce((n, r) => n + r.l, 0);
-    let size = storedSize;
-    const writes = [];
-    const written = new Set();
-    const refused = [];
-    for (const e of entries) {
-      const old = have.get(e.k);
-      if (old && old.t >= e.t) { refused.push(e.k); continue; }
-      size += e.k.length + e.v.length + ROW - (old ? old.l : 0);
-      writes.push(e);
-      written.add(e.k);
-      // the same key twice in one request mustn't take its stored size off twice
-      have.set(e.k, { t: e.t, l: e.k.length + e.v.length + ROW });
-    }
-    // Only growing past the limit is refused: an account already over it (two devices at once) can still read and shrink
-    if ((size > MAX_ACCOUNT && size > storedSize) || have.size > Math.max(MAX_ROWS, stored.results ? stored.results.length : 0)) return reply(request, 413, { error: "These profiles are too big to sync." });
-    if (writes.length) {
-      // The limits are checked again by each write, against what's stored at that moment: requests
-      // running side by side each passed the check above on the same old total. Making a key smaller
-      // always goes through
-      const upsert = env.DB.prepare(
-        `WITH a AS (SELECT COUNT(*) AS n, COALESCE(SUM(LENGTH(k) + LENGTH(v) + ${ROW}), 0) AS size FROM entries WHERE account = ?1 AND k <> ?2)
-         INSERT INTO entries (account, k, t, v, s) SELECT ?1, ?2, ?3, ?4, ?5 FROM a
-         WHERE (a.size + LENGTH(?2) + LENGTH(?4) + ${ROW} <= ${MAX_ACCOUNT} AND a.n < ${MAX_ROWS})
-            OR LENGTH(?4) <= COALESCE((SELECT LENGTH(v) FROM entries WHERE account = ?1 AND k = ?2), -1)
-         ON CONFLICT (account, k) DO UPDATE SET t = excluded.t, v = excluded.v, s = excluded.s WHERE excluded.t > MIN(entries.t, entries.s)`
-      );
-      const results = await env.DB.batch(writes.map((e) => upsert.bind(account, e.k, e.t, e.v, now)));
-      // a write that lost (to a newer copy, or to the limits) is answered with what's stored, like a refused one
-      results.forEach((r, i) => {
-        if (r && r.meta && r.meta.changes === 0) { written.delete(writes[i].k); refused.push(writes[i].k); }
-      });
-    }
-
-    // What changed since this device last looked (but not what it just sent)
-    const changed = await env.DB.prepare("SELECT k, MIN(t, s) AS t, v FROM entries WHERE account = ? AND s > ?").bind(account, Math.max(0, since - OVERLAP)).all();
-    const rows = changed.results || [];
-    // …and what beat this device's own write, however long ago, or it would never hear of it
-    const missing = refused.filter((k) => !rows.some((r) => r.k === k));
-    for (let i = 0; i < missing.length; i += 90) {
-      const keys = missing.slice(i, i + 90);
-      const won = await env.DB.prepare(`SELECT k, MIN(t, s) AS t, v FROM entries WHERE account = ? AND k IN (${keys.map(() => "?").join(", ")})`).bind(account, ...keys).all();
-      rows.push(...(won.results || []));
-    }
-    const out = [];
-    for (const r of rows) {
-      if (written.has(r.k)) continue;
-      let v = null;
-      try { v = JSON.parse(r.v); } catch (_) { /* skipped below */ }
-      out.push({ k: r.k, t: r.t, v });
-    }
-    return reply(request, 200, { now, entries: out });
   },
 };
+
+async function handle(request, env) {
+  const url = new URL(request.url);
+  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(request) });
+  if (url.pathname !== "/sync") return reply(request, 404, { error: "not found" });
+  if (request.method !== "POST") return reply(request, 405, { error: "POST only" });
+  if (!env.DB) return reply(request, 503, { error: "Profile sync isn't set up yet." });
+
+  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  if (env.IP_LIMIT && !(await env.IP_LIMIT.limit({ key: ip })).success) return reply(request, 429, { error: "Too many requests: try again in a few minutes." });
+
+  const auth = request.headers.get("Authorization") || "";
+  const key = auth.startsWith("Stremio ") ? auth.slice(8).trim() : "";
+  if (!key || key.length > 200) return reply(request, 401, { error: "Sign in to Stremio to sync profiles." });
+  let account;
+  try {
+    account = await accountOf(key);
+  } catch (_) {
+    return reply(request, 503, { error: "Stremio can't be reached right now." });
+  }
+  if (!account) return reply(request, 401, { error: "Stremio doesn't know this session: sign in again." });
+  if (env.ACCOUNT_LIMIT && !(await env.ACCOUNT_LIMIT.limit({ key: account })).success) return reply(request, 429, { error: "Too many requests: try again in a few minutes." });
+
+  if (Number(request.headers.get("Content-Length") || 0) > MAX_BODY) return reply(request, 413, { error: "Too much at once." });
+  let body;
+  try {
+    const raw = await request.text();
+    if (raw.length > MAX_BODY) return reply(request, 413, { error: "Too much at once." });
+    body = JSON.parse(raw || "{}");
+  } catch (_) {
+    return reply(request, 400, { error: "That isn't a dx.bi sync." });
+  }
+  const since = Number(body && body.since) || 0;
+  const incoming = Array.isArray(body && body.entries) ? body.entries : [];
+  if (incoming.length > MAX_ENTRIES) return reply(request, 413, { error: "Too much at once." });
+
+  const now = Date.now();
+  const entries = [];
+  for (const e of incoming) {
+    if (!e || typeof e.k !== "string" || !KEY.test(e.k)) return reply(request, 400, { error: `Not something dx.bi syncs: ${String(e && e.k).slice(0, 40)}` });
+    const t = Number(e.t);
+    if (!Number.isFinite(t) || t <= 0) return reply(request, 400, { error: "That isn't a dx.bi sync." });
+    const v = JSON.stringify(e.v === undefined ? null : e.v);
+    // (in characters, as the plugin measures before sending: a value it sends is never refused for this)
+    if (v.length > MAX_VALUE) return reply(request, 413, { error: `Too big to sync: ${e.k}` });
+    // a device's clock decides between its writes, but one running fast can't win ahead of time
+    entries.push({ k: e.k, t: Math.floor(Math.min(t, now)), v });
+  }
+
+  // What the account has: the most recent of each key wins, and it all has to fit in its share
+  // (rows saved before times were capped count from when they arrived)
+  // (a sync that sends nothing only reads what changed: no need to read the whole account)
+  const stored = entries.length ? await env.DB.prepare(`SELECT k, MIN(t, s) AS t, LENGTH(CAST(k AS BLOB)) + LENGTH(CAST(v AS BLOB)) + ${ROW} AS l FROM entries WHERE account = ?`).bind(account).all() : { results: [] };
+  const have = new Map((stored.results || []).map((r) => [r.k, r]));
+  const storedSize = (stored.results || []).reduce((n, r) => n + r.l, 0);
+  let size = storedSize;
+  const writes = [];
+  const written = new Set();
+  const refused = [];
+  for (const e of entries) {
+    const old = have.get(e.k);
+    if (old && old.t >= e.t) { refused.push(e.k); continue; }
+    const cost = bytes(e.k) + bytes(e.v) + ROW;
+    size += cost - (old ? old.l : 0);
+    writes.push(e);
+    written.add(e.k);
+    // the same key twice in one request mustn't take its stored size off twice
+    have.set(e.k, { t: e.t, l: cost });
+  }
+  // Only growing past the limit is refused: an account already over it (two devices at once) can still read and shrink
+  if ((size > MAX_ACCOUNT && size > storedSize) || have.size > Math.max(MAX_ROWS, stored.results ? stored.results.length : 0)) return reply(request, 413, { error: "These profiles are too big to sync." });
+  if (writes.length) {
+    // The limits are checked again by each write, against what's stored at that moment: requests
+    // running side by side each passed the check above on the same old total. Making a key smaller
+    // always goes through. The account's totals are one row (accounts, kept by schema.sql's
+    // triggers), so a 200-key write reads 200 rows, not 200 times the whole account.
+    const upsert = env.DB.prepare(
+      `WITH old AS (SELECT LENGTH(CAST(v AS BLOB)) AS lv, LENGTH(CAST(k AS BLOB)) + LENGTH(CAST(v AS BLOB)) + ${ROW} AS l FROM entries WHERE account = ?1 AND k = ?2),
+            a AS (SELECT COALESCE((SELECT n FROM accounts WHERE account = ?1), 0) - (SELECT COUNT(*) FROM old) AS n,
+                         COALESCE((SELECT size FROM accounts WHERE account = ?1), 0) - COALESCE((SELECT l FROM old), 0) AS size)
+       INSERT INTO entries (account, k, t, v, s) SELECT ?1, ?2, ?3, ?4, ?5 FROM a
+       WHERE (a.size + LENGTH(CAST(?2 AS BLOB)) + LENGTH(CAST(?4 AS BLOB)) + ${ROW} <= ${MAX_ACCOUNT} AND a.n < ${MAX_ROWS})
+          OR LENGTH(CAST(?4 AS BLOB)) <= COALESCE((SELECT lv FROM old), -1)
+       ON CONFLICT (account, k) DO UPDATE SET t = excluded.t, v = excluded.v, s = excluded.s WHERE excluded.t > MIN(entries.t, entries.s)`
+    );
+    const results = await env.DB.batch(writes.map((e) => upsert.bind(account, e.k, e.t, e.v, now)));
+    // a write that lost (to a newer copy, or to the limits) is answered with what's stored, like a refused one
+    results.forEach((r, i) => {
+      if (r && r.meta && r.meta.changes === 0) { written.delete(writes[i].k); refused.push(writes[i].k); }
+    });
+  }
+
+  // What changed since this device last looked (but not what it just sent)
+  const changed = await env.DB.prepare("SELECT k, MIN(t, s) AS t, v FROM entries WHERE account = ? AND s > ?").bind(account, Math.max(0, since - OVERLAP)).all();
+  const rows = changed.results || [];
+  // …and what beat this device's own write, however long ago, or it would never hear of it
+  const missing = refused.filter((k) => !rows.some((r) => r.k === k));
+  for (let i = 0; i < missing.length; i += 90) {
+    const keys = missing.slice(i, i + 90);
+    const won = await env.DB.prepare(`SELECT k, MIN(t, s) AS t, v FROM entries WHERE account = ? AND k IN (${keys.map(() => "?").join(", ")})`).bind(account, ...keys).all();
+    rows.push(...(won.results || []));
+  }
+  const out = [];
+  for (const r of rows) {
+    if (written.has(r.k)) continue;
+    let v = null;
+    try { v = JSON.parse(r.v); } catch (_) { /* skipped below */ }
+    out.push({ k: r.k, t: r.t, v });
+  }
+  return reply(request, 200, { now, entries: out });
+}

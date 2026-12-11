@@ -1,5 +1,7 @@
 package com.notdxbi.dxbi.tv
 
+import android.content.Context
+
 /**
  * The sleep timer and "Are you still watching?", the same as the web player's. It outlives one
  * episode (each gets its own PlayerActivity), and closing the player ends it.
@@ -45,7 +47,11 @@ object SleepTimer {
         until = Long.MAX_VALUE
     }
 
-    fun label(minutes: Int) = when (minutes) { 0 -> "Off"; END -> "End of this one"; else -> "$minutes min" }
+    fun label(context: Context, minutes: Int): String = when (minutes) {
+        0 -> context.getString(R.string.off)
+        END -> context.getString(R.string.sleep_end)
+        else -> context.getString(R.string.sleep_minutes, minutes)
+    }
 
     /** Due on this player: the time ran out, or it was set to the end of an earlier episode */
     fun due(player: Any, now: Long = System.currentTimeMillis()) =

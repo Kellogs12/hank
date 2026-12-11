@@ -1,0 +1,2 @@
+/* The permission prompts iOS shows for Hank, in the phone's language */
+"NSLocalNetworkUsageDescription" = "O Hank procura um servidor de streaming do Stremio na sua rede para reproduzir torrents.";

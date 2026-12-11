@@ -1,5 +1,65 @@
 # Changelog
 
+## Unreleased
+
+### All apps
+- A new intro for Hank. It used to show the old dx.bi name. Now a red thread is drawn across the screen and plucked, and HANK rises out of it.
+- A new app icon on every device, and a new TV banner. They said DX.BI; now it's an H standing on the same red thread.
+- The README's banner and intro preview show HANK too.
+- Hank speaks your language: Spanish, French, German, Portuguese (Brazil) and Italian. On the website and desktop app, and in dx.bi TV's own screens, Hank's text follows Stremio's language (Settings → Interface): every Hank setting, Home rows, the player's buttons and panels, watch party, Who's watching?, the profile-menu panels (Tracking, Debrid accounts, Downloads, Customise Home, Report a problem, Your stats), reviews, filler tags, the stream sort and filter bar, library sort and folders, shared lists, Live TV, Cast, guided setup, the playback-error help, messages and alerts. The Android and iPhone apps' own screens follow the phone's language. Stremio's own screens, addon catalogs and stream names stay as Stremio and the addons write them.
+- Two new Home rows. **Your debrid cloud** shows the videos already in your Real-Debrid or TorBox account (once its key is in Debrid accounts); press one to play it. Turn it off in Settings → Home. **From your Letterboxd** shows the films from a Letterboxd profile's public feed: type the username in Settings → Home. Both rows are on the Android and iPhone apps' Home too. The Letterboxd row needs one of Hank's apps (not the website).
+- Pause a video for a few seconds and what you're watching fades in: the title, the episode, the year, runtime and rating, a short synopsis and the cast, with photos when Hank can find them. Play or any key hides it. It stays away during a watch party. Turn it off in Settings → Player → Info when paused.
+- Live TV, in the profile menu: every channel from your addons' TV catalogs in one grid, with what's on now and next when the addon says. Pick a channel to open it as usual. With no TV addon installed, it says so.
+- **Shared lists.** Share a library folder with someone: Library → pick a folder → Share gives a link that holds the list itself (no account or server needed). Opening the link in Hank, or pasting it into Library → Open a shared list, shows the titles to add to My List one by one or all at once. Only titles with IMDb ids travel, up to 100 a list.
+- **Guided setup.** On a new device, Hank walks through a few steps you can skip: who's watching (with more than one viewer), Home's free catalog addons, a link to Debrid accounts, and the accent colour and Home layout. It shows once, never on a profile that's already set up, and again from Settings → Hank → Guided setup or the profile menu.
+- Terms of use, a privacy policy (what Hank's own servers and problem reports hold), a copyright policy and a security policy are in the repository, linked from the README.
+
+### Desktop
+- **Faster starts from Torrentio and other resolve links.** On a Mac (and wherever the browser player is used), the streaming server followed the addon's redirect to the debrid file on every read: the probe, each playlist and each piece of video. From far away that added seconds each time, and a 4K film could take 30 seconds to a minute to start. Hank now follows the link once and gives the server the file's own address: in a test with a slow, distant source, the first picture came 20 seconds sooner.
+- Cast to a Chromecast from the player. The new Cast button lists the Chromecasts on your network and plays the stream on the one you pick, from where you are, torrents included (Stremio's streaming server converts it for the TV). Stop casting from the same button. It shows only when your streaming server can cast.
+- On a Mac, a stream opened in IINA keeps its progress, as VLC and mpv already do: Continue Watching, the resume point, and watched at 70%.
+
+### TV
+- **Lighter on 1–2 GB sticks** (Chromecast with Google TV, Fire TV Stick Lite and 4K, older Android TVs). Each pass over Home looks into each title half as often (about a quarter less work per pass), and a title's own IMDb score or *New episode* mark going in no longer sets off another pass, so Home loading took about half the passes. Lite mode also turns on by itself when Android says the TV has 2 GB or less but the web engine doesn't, and for the rest of a run when Android says it's running short of memory (most often with the player open), so the page is less likely to be closed. *Lite mode: Off* still keeps it off (#56).
+
+- **Changes.**
+  - **Desktop:** one setting for the external player. Hank's own External Player menu is gone: pick VLC or mpv in Settings → Player → Play in external player, which now offers both on Windows, Mac and Linux. Stremio keeps this choice in your account. A player picked in the old menu is moved there once, and the VLC and mpv path boxes stay in Hank's settings. Before, the two menus could disagree, and turning Stremio's off still opened VLC.
+  - **Android phone:** "This stream didn't play here → Open in another app" keeps your place too. Hank's player now waits for the other app to close and records where it got to, as the player's own "Play with external player" does.
+  - **iPhone:** Infuse keeps your place. When you close it, Infuse tells Hank where you got to, and that goes to Continue Watching (watched past 90%), with the video's length from Stremio. Before, opening a video in Infuse marked it watched straight away. Switching to Infuse from Hank's player carries on where you were. VLC can't say where it got to, so opening a video in VLC no longer marks it watched.
+  - **Android phone:** a video played to the end in MX Player or Just Player, after switching to it from Hank's player, counts as watched. Those players report no position when they finish, so Hank used to drop the result. The time an external player sends back (VLC, MX Player, Just Player, mpv) is now checked first: a negative time, a time that isn't a number, or one well past the video's length is ignored.
+
+### Security
+- **Desktop:** a script in Stremio's page or a community plugin can no longer reach the computer through Hank's settings screens. Mod names must be plain plugin or theme files, the marketplace never reads its install link back from the page, and a custom player can't be a file in Hank's own folder. Camera, microphone, location and links to other apps are refused, the window can't be redirected to another site, and a plugin update must come over https. server.js and ffmpeg are pinned and checked against their sha256 before they run. The install scripts check the plugin's signature, release builds can't change the release, and the sync and anime sign-in servers check AniList's sign-in state and count sizes in bytes.
+- **Kids profiles hold everywhere.**
+  - A watch party no longer takes a kids profile into a title it's kept from, and the party can't start a video playing under the "Not for…" screen.
+  - The TV, Android phone and iPhone players check a kids profile's rules before they start (they open over the page, so the page's block didn't cover them).
+  - The "Not for…" screen keeps the page under it out of reach: Tab, the remote's arrows and Space no longer get to the streams behind it.
+  - Downloads lists and plays only what the kids profile may watch.
+  - Tracking, Debrid accounts, Customise Home and Guided setup ask for the parental PIN on a kids profile.
+- An addon's artwork link can't restyle the page any more: the Airing this week row, the hover card and Up next take only http(s) art links, with quotes encoded. A synced viewer colour must be a #rrggbb colour.
+- Settings → Keep viewers the same on every device now says plainly that the Stremio login key it sends is a full sign-in to your account.
+- **Android:**
+  - Only https://web.stremio.com stays in the app and gets Hank's script. A plain-http address, or one that only starts like it, opens outside.
+  - An addon's torrent hash must be a real one before it goes into a magnet link.
+  - A subtitle saved with a download is capped at 5 MB.
+- **iPhone:**
+  - A stream's headers go only to that stream, no longer to every subtitle server.
+  - The player and the subtitle downloads open web links only (and a download's own files). Subtitles are capped at 5 MB.
+  - The TMDB and MDBList keys move to the Keychain, and the cached account no longer keeps the addons' addresses, which can hold debrid keys.
+  - The streaming-server check asks only the server in your settings.
+  - Hank no longer claims stremio:// links, which it couldn't open and dropped.
+  - Plain-http loads stay allowed: downloads fetch addons' http streams and subtitles, which ATS would otherwise block.
+
+### Fixes (3.7)
+- **Desktop:**
+  - Cast forgets the Chromecast when you leave the player, so the next video doesn't show the old cast.
+  - The debrid cloud row's "didn't give a link" message is translated.
+- From your Letterboxd reads titles written with hex entities (like `&#xE9;`), and decodes each entity once.
+- A shared list counts only unreadable titles as left out, not titles listed twice.
+- **Android phone:** Tracking's sign-in link and Debrid accounts' "Get your key" no longer crash when no app opens them.
+- **Android:** an update offer lost when the screen restarts (after a page crash) comes back on the next check.
+- **iPhone:** when Infuse can't be given a stream, Hank says so, instead of telling you to install a player.
+
 ## 3.6.0
 
 - **Fixes.**

@@ -8,6 +8,8 @@ import vm from "node:vm";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const source = readFileSync(join(root, "dxbi.plugin.js"), "utf8").replace(/\r\n/g, "\n");
+// Hank's t(), which the sliced code calls (English: no interface language here)
+const i18n = source.slice(source.indexOf("  const UI_LANGS ="), source.indexOf("  // Stremio Web can drop window.core"));
 const from = source.indexOf("  const TRAKT_CLIENT_ID = ");
 const to = source.indexOf("\n  };\n", source.indexOf("  const importHistory = {", from));
 assert.ok(from > 0 && to > from, "import history found");
@@ -41,7 +43,7 @@ const ctx = {
     return { ok: true, status: 200, json: async () => ({ metas: cinemeta[name] || [] }) };
   },
 };
-vm.runInNewContext(source.slice(from, to + 5) + "\nthis.importHistory = importHistory; this.parseHistory = parseHistory; this.tracking = tracking;", ctx);
+vm.runInNewContext(i18n + "\n" + source.slice(from, to + 5) + "\nthis.importHistory = importHistory; this.parseHistory = parseHistory; this.tracking = tracking;", ctx);
 const { importHistory, parseHistory, tracking } = ctx;
 const json = (x) => JSON.parse(JSON.stringify(x));
 const file = (name, text) => ({ name, size: text.length, text: async () => text });

@@ -4,10 +4,11 @@ import { spawn, type ChildProcess } from 'child_process';
 import { randomBytes } from 'crypto';
 import { getLogger } from '../utils/logger';
 import { IPC_CHANNELS } from '../constants';
-import { ipcMain, BrowserWindow, shell } from 'electron';
+import { ipcMain, BrowserWindow } from 'electron';
 import { homedir, tmpdir } from 'os';
 import { join } from 'path';
 import { customPlayerPath, isPlayableUrl } from '../core/pageFilters';
+import Properties from '../core/Properties';
 import { VALID_EXTERNAL_PLAYERS, type ExternalPlayer, type ExternalPlayerOptions, type ExternalPlayerStatus } from '../interfaces/ExternalPlayerTypes';
 
 const logger = getLogger("ExternalPlayerController");
@@ -40,6 +41,16 @@ const POLL_EVERY_MS = 1000;
 // When dx.bi closes while a player is open, the page gets this long to save the place first
 const SAVE_ON_CLOSE_MS = 1500;
 
+// IINA is mpv inside, so it's tracked the way mpv is. Its command-line tool (IINA.app/Contents/MacOS/
+// iina-cli) passes each --mpv-<option> on to mpv (iina-cli/main.swift and AppDelegate's CommandLineStatus
+// in iina/iina), and mpv opens its IPC socket when input-ipc-server is set even after starting (it
+// re-creates the socket whenever that option changes). --keep-running keeps iina-cli open until IINA
+// quits, so its exit is the player's; --no-stdin stops it taking its empty input for the video.
+const IINA_CLI = 'Contents/MacOS/iina-cli';
+// IINA stays open with no window once the video is closed: this many questions in a row with no
+// answer after it played means the video was closed
+const IINA_GONE_AFTER = 3;
+
 // Common install paths per platform
 const PLAYER_PATHS: Record<string, Record<string, string[]>> = {
     win32: {
@@ -56,6 +67,8 @@ const PLAYER_PATHS: Record<string, Record<string, string[]>> = {
         mpv: ['/usr/bin/mpv'],
     },
 };
+
+type TrackedPlayer = 'vlc' | 'mpv' | 'iina';
 
 let pollTimer: ReturnType<typeof setTimeout> | null = null;
 let activeChild: ChildProcess | null = null;
@@ -135,19 +148,26 @@ async function getVlcStatus(): Promise<ExternalPlayerStatus | null> {
     }
 }
 
-function startPolling(player: ExternalPlayer, child: ChildProcess, win: BrowserWindow, mpvSocket: string) {
+function startPolling(player: TrackedPlayer, child: ChildProcess, win: BrowserWindow, mpvSocket: string) {
     if (pollTimer) clearTimeout(pollTimer);
+    let played = false, missed = 0;
 
     // one question at a time: the next is asked a second after the last answer
     const poll = async () => {
         pollTimer = null;
         if (activeChild !== child || win.isDestroyed()) return;
 
-        const status = player === 'mpv'
-            ? await getMpvStatus(mpvSocket)
-            : await getVlcStatus();
+        const status = player === 'vlc'
+            ? await getVlcStatus()
+            : await getMpvStatus(mpvSocket);
 
         if (activeChild !== child || win.isDestroyed()) return;
+        if (status) { played = true; missed = 0; }
+        else if (player === 'iina' && played && ++missed >= IINA_GONE_AFTER) {
+            // closing iina-cli quits the IINA it started, and its exit tells the page the player closed
+            child.kill();
+            return;
+        }
         // no status: player not ready yet or temporarily unavailable, keep polling
         if (status) win.webContents.send(IPC_CHANNELS.EXTERNAL_PLAYER_POSITION, status);
         pollTimer = setTimeout(poll, POLL_EVERY_MS);
@@ -173,15 +193,8 @@ function saveBeforeClose(win: BrowserWindow) {
 export const externalPlayerController = {
     initIPC: () => {
         ipcMain.handle(IPC_CHANNELS.LAUNCH_EXTERNAL_PLAYER, async (event, player: string, streamUrl: string, customPath?: string, rawOptions?: unknown) => {
-            // IINA on a Mac: its own link, the way Stremio's app opens it
-            if (player === 'iina') {
-                if (!isPlayableUrl(streamUrl)) return { success: false, error: "This stream link can't be opened in an external player." };
-                if (!findPlayerPath('iina')) return { success: false, error: 'IINA not found. Please install it.' };
-                await shell.openExternal(`iina://weblink?url=${encodeURIComponent(streamUrl)}`);
-                return { success: true, tracked: false };
-            }
-
-            if (!VALID_EXTERNAL_PLAYERS.includes(player as ExternalPlayer) || player === 'disabled') {
+            const isIina = player === 'iina' && process.platform === 'darwin';
+            if ((!isIina && !VALID_EXTERNAL_PLAYERS.includes(player as ExternalPlayer)) || player === 'disabled') {
                 logger.error(`Invalid external player: ${player}`);
                 return { success: false, error: `Invalid player: ${player}` };
             }
@@ -192,12 +205,15 @@ export const externalPlayerController = {
             }
 
             // The custom path comes from the page's storage: only run a file that is named like the player
-            const custom = customPlayerPath(customPath, player, existsSync);
-            if (customPath && !custom) logger.warn(`Ignoring a custom ${player} path that isn't ${player}: ${customPath}`);
-            const playerPath = custom || findPlayerPath(player as 'vlc' | 'mpv');
+            const custom = isIina ? null : customPlayerPath(customPath, player, existsSync, Properties.enhancedPath);
+            if (customPath && !custom && !isIina) logger.warn(`Ignoring a custom ${player} path that isn't ${player}: ${customPath}`);
+            const iinaApp = isIina ? findPlayerPath('iina') : null;
+            const playerPath = isIina
+                ? (iinaApp && existsSync(join(iinaApp, IINA_CLI)) ? join(iinaApp, IINA_CLI) : null)
+                : custom || findPlayerPath(player as 'vlc' | 'mpv');
             if (!playerPath) {
                 logger.error(`${player} not found at any known path.`);
-                return { success: false, error: `${player} not found. Please install it or set a custom path in settings.` };
+                return { success: false, error: isIina ? 'IINA not found. Please install it.' : `${player} not found. Please install it or set a custom path in settings.` };
             }
 
             const options = cleanOptions(rawOptions);
@@ -214,7 +230,15 @@ export const externalPlayerController = {
 
             const mpvSocket = newMpvSocket();
             if (player === 'vlc') vlcHttpPort = await freePort();
-            const args = player === 'mpv'
+            const args = isIina
+                ? [
+                    '--no-stdin', '--keep-running',
+                    `--mpv-input-ipc-server=${mpvSocket}`,
+                    ...(options.startSeconds ? [`--mpv-start=${options.startSeconds}`] : []),
+                    ...(options.title ? [`--mpv-force-media-title=${options.title}`] : []),
+                    streamUrl,
+                ]
+                : player === 'mpv'
                 ? [
                     `--input-ipc-server=${mpvSocket}`,
                     ...(options.startSeconds ? [`--start=${options.startSeconds}`] : []),
@@ -236,14 +260,25 @@ export const externalPlayerController = {
 
             // spawn, not execFile: execFile buffers the player's output and kills it past 1 MB
             const child = spawn(playerPath, args, { stdio: 'ignore' });
-            child.on('error', (err) => logger.error(`Failed to launch ${player}: ${err.message}`));
+            // A player that can't start (missing, not runnable) gets 'error' and never 'exit': without
+            // this, success was reported, the old player stayed "active" and its polling never stopped
+            const started = await new Promise<Error | null>((resolve) => {
+                child.once('spawn', () => resolve(null));
+                child.once('error', resolve);
+            });
+            if (started) {
+                logger.error(`Failed to launch ${player}: ${started.message}`);
+                if (player !== 'vlc' && process.platform !== 'win32') rmSync(mpvSocket, { force: true });
+                return { success: false, error: `${player} couldn't be started: ${started.message}` };
+            }
+            child.on('error', (err) => logger.error(`${player}: ${err.message}`));
 
             activeChild = child;
             trackedWindow = options.track && win ? win : null;
             if (trackedWindow) saveBeforeClose(trackedWindow);
 
             child.on('exit', () => {
-                if (player === 'mpv' && process.platform !== 'win32') rmSync(mpvSocket, { force: true });
+                if (player !== 'vlc' && process.platform !== 'win32') rmSync(mpvSocket, { force: true });
                 // only handle exit if this is still the active child
                 if (activeChild !== child) return;
                 activeChild = null;
@@ -252,7 +287,7 @@ export const externalPlayerController = {
                 if (win && !win.isDestroyed()) win.webContents.send(IPC_CHANNELS.EXTERNAL_PLAYER_CLOSED);
             });
 
-            if (win) startPolling(player as ExternalPlayer, child, win, mpvSocket);
+            if (win) startPolling(player as TrackedPlayer, child, win, mpvSocket);
 
             return { success: true, tracked: !!trackedWindow };
         });

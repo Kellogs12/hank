@@ -3,17 +3,18 @@ import { mkdirSync, existsSync } from "fs";
 import Updater from "./core/Updater";
 import Properties from "./core/Properties";
 import logger from "./utils/logger";
-import { IPC_CHANNELS, URLS, SERVER_JS_URL } from "./constants";
+import { IPC_CHANNELS, URLS, SERVER_JS_URL, SERVER_JS_VERSION } from "./constants";
 
 // Fix GTK 2/3 and GTK 4 conflict on Linux
 import { app } from 'electron';
 if (process.platform === 'linux') app.commandLine.appendSwitch('gtk-version', '3');
 
-import { BrowserWindow, shell } from "electron";
+import { BrowserWindow, session, shell } from "electron";
+import { rewrite } from "./utils/ResolveOnce";
 import { watchLoad } from "./core/LoadWatch";
 import StreamingServer from "./utils/StreamingServer";
 import Helpers from "./utils/Helpers";
-import { keepOnStremio } from "./utils/SafeLinks";
+import { guardPermissions, keepOnStremio } from "./utils/SafeLinks";
 import StremioService from "./utils/StremioService";
 import { setupPluginSettingsAPI } from "./controllers/api/SettingsApiController";
 import { setupPluginAlertAPI } from "./controllers/api/AlertApiController";
@@ -184,6 +185,12 @@ async function useStremioService() {
 }
 
 app.on("ready", async () => {
+    // before any window: what the page and its frames may ask for (camera, location… never)
+    guardPermissions();
+    // Resolve links (Torrentio's and others') are followed once, not on every read the server makes
+    session.defaultSession.webRequest.onBeforeRequest({ urls: ["http://127.0.0.1:11470/hlsv2/*", "http://localhost:11470/hlsv2/*"] }, (details, callback) => {
+        rewrite(details.url).then((redirectURL) => callback(redirectURL ? { redirectURL } : {}), () => callback({}));
+    });
     logger.info("Hank version: v" + Updater.getCurrentVersion());
     logger.info("Running on NodeJS version: " + process.version);
     logger.info("Running on Electron version: v" + process.versions.electron);
@@ -295,7 +302,7 @@ async function tellStremioWhenServerIsUp() {
 }
 
 async function useServerJS() {
-    // Check for server.js updates from Cargo.toml first
+    // server.js at the pinned version, checked against its sha256 (fetched if it isn't)
     await StreamingServer.checkServerJsUpdate();
 
     // First, try to ensure streaming server files are available
@@ -309,7 +316,8 @@ async function useServerJS() {
         // server.js is missing - show instructions to the user in a loop
         logger.info("server.js not found. Showing download instructions to user...");
         const serverDir = StreamingServer.getStreamingServerDir();
-        const downloadUrl = StreamingServer.latestServerJsUrl || SERVER_JS_URL;
+        // (always the pinned one: a server.js from anywhere else won't pass the check)
+        const downloadUrl = SERVER_JS_URL;
         
         let serverJsFound = false;
         while (!serverJsFound) {
@@ -352,7 +360,7 @@ async function useServerJS() {
                     const warnResult = await Helpers.showAlert(
                         "warning",
                         "File Not Found",
-                        `server.js was not found in:\n${serverDir}\n\nPlease download the file and place it in the correct location. Do you want to try again or fallback to Stremio Service?`,
+                        `server.js was not found in:\n${serverDir}\n(or it isn't Stremio's server.js ${SERVER_JS_VERSION}, unchanged: only that exact file runs)\n\nPlease download the file and place it in the correct location. Do you want to try again or fallback to Stremio Service?`,
                         ["Try Again", "Use Stremio Service"]
                     );
                     

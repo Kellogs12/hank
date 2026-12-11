@@ -117,7 +117,8 @@ class MainActivity : AppCompatActivity() {
         web.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
                 // Older WebViews can't run a script before the page: run it as early as possible instead
-                if (!injectedAtStart && url != null && url.startsWith(STREMIO_ORIGIN)) view.evaluateJavascript(startScript, null)
+                // (the parsed scheme and host: a prefix would also match web.stremio.com.example.org)
+                if (!injectedAtStart && url != null && isStremio(Uri.parse(url))) view.evaluateJavascript(startScript, null)
             }
 
             // The page's engine crashed, or Android took its memory back (TVs with 1.5–2 GB): without
@@ -131,7 +132,7 @@ class MainActivity : AppCompatActivity() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val url = request.url
                 // Embedded trailers stay in the page
-                if (!request.isForMainFrame || url.host == "web.stremio.com") return false
+                if (!request.isForMainFrame || isStremio(url)) return false
                 if (url.scheme == "stremio") {
                     openStremioLink(url)
                     return true
@@ -191,6 +192,17 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // Android is running short of memory (1.5–2 GB sticks, most often with the player open over the
+    // page): the page goes light for the rest of this run, so its engine is less likely to be closed.
+    // (Android 14 and later no longer send these levels; the WebView frees its own caches either way.)
+    @Suppress("DEPRECATION")
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level == TRIM_MEMORY_RUNNING_LOW || level == TRIM_MEMORY_RUNNING_CRITICAL) {
+            js("window.__dxbi && window.__dxbi.lowMemory && window.__dxbi.lowMemory()")
+        }
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         // Any key skips the intro (and isn't passed on to the page underneath)
         intro?.takeIf { it.showing }?.let {
@@ -210,7 +222,7 @@ class MainActivity : AppCompatActivity() {
             if (now - lastBack < 2500) finish()
             else {
                 lastBack = now
-                Toast.makeText(this, "Press Back again to leave Hank", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, R.string.back_again, Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -236,11 +248,11 @@ class MainActivity : AppCompatActivity() {
         if (again) {
             setContentView(View(this))
             AlertDialog.Builder(this)
-                .setTitle("Hank keeps stopping")
-                .setMessage("Hank's screen stopped twice in a row on this TV, usually because the TV is short of memory. Closing other apps (or restarting the TV) helps. Try again?")
+                .setTitle(R.string.crash_title)
+                .setMessage(R.string.crash_message)
                 .setCancelable(false)
-                .setPositiveButton("Try again") { _, _ -> recreate() }
-                .setNegativeButton("Close") { _, _ -> finish() }
+                .setPositiveButton(R.string.try_again) { _, _ -> recreate() }
+                .setNegativeButton(R.string.close) { _, _ -> finish() }
                 .show()
         } else {
             recreate()
@@ -274,7 +286,7 @@ class MainActivity : AppCompatActivity() {
         try {
             startActivity(Intent(Intent.ACTION_VIEW, uri))
         } catch (_: Exception) {
-            Toast.makeText(this, "No app on this TV can open that link", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, R.string.no_app_for_link, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -340,18 +352,18 @@ class MainActivity : AppCompatActivity() {
         val fireTv = Build.MANUFACTURER.equals("Amazon", ignoreCase = true)
         setContentView(View(this))
         val builder = AlertDialog.Builder(this)
-            .setTitle(if (fireTv) "Update your Fire TV" else "Update Android System WebView")
+            .setTitle(if (fireTv) R.string.update_fire_tv_title else R.string.update_webview_title)
             .setCancelable(false)
         if (fireTv) {
-            builder.setMessage("Hank needs a newer web engine than this Fire TV has ($major). Update it under Settings → My Fire TV → About → Check for Updates, then open Hank again.")
-                .setPositiveButton("Close") { _, _ -> finish() }
+            builder.setMessage(getString(R.string.update_fire_tv_message, major))
+                .setPositiveButton(R.string.close) { _, _ -> finish() }
         } else {
-            builder.setMessage("Hank needs Android System WebView $MIN_WEBVIEW or newer (this TV has $major). Update it from the Play Store (search \"Android System WebView\"), then open Hank again.")
-                .setPositiveButton("Open Play Store") { _, _ ->
+            builder.setMessage(getString(R.string.update_webview_message, MIN_WEBVIEW, major))
+                .setPositiveButton(R.string.open_play_store) { _, _ ->
                     openExternal("market://details?id=com.google.android.webview")
                     finish()
                 }
-                .setNegativeButton("Close") { _, _ -> finish() }
+                .setNegativeButton(R.string.close) { _, _ -> finish() }
         }
         builder.show()
         return false
@@ -360,6 +372,7 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         // recreate() can bring up the new screen before this one is gone: leave its listener alone
         if (PlaybackBus.listener === playbackListener) PlaybackBus.listener = null
+        Updates.activityGone(this)
         if (::web.isInitialized) web.destroy()
         super.onDestroy()
     }
@@ -371,5 +384,8 @@ class MainActivity : AppCompatActivity() {
         private const val MAX_PAGE_WIDTH = 1920
         // SPLASH_READY in dxbi.plugin.js (Home's rows, a details page, Settings…)
         private const val PAGE_READY = """[class*="meta-item-container"], [class*="metadetails-container"], [class*="player-container"], [class*="settings-content"], [class*="addons-content"]"""
+
+        /** Stremio's page over https: only that stays in the app and gets Hank's script */
+        fun isStremio(url: Uri) = url.scheme == "https" && url.host == "web.stremio.com"
     }
 }

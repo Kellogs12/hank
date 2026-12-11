@@ -25,6 +25,8 @@ final class Stremio {
     var myList: [ListRow] = []
     var forYou: ListRow?
     var airing: [Airing] = []
+    /** Your debrid cloud and From your Letterboxd (phone.homeRows) */
+    var homeRows: [HomeRow] = []
     var layout = HomeLayout()
     var viewers: [Viewer] = []
     var viewer: Viewer?
@@ -52,7 +54,13 @@ final class Stremio {
     @ObservationIgnored private var board: JSON?
     @ObservationIgnored private var nextTarget = Target.player
     @ObservationIgnored private var extrasTask: Task<Void, Never>?
+    @ObservationIgnored private var homeRowsTask: Task<Void, Never>?
     @ObservationIgnored private var lastContinue: String?
+    /**
+     * A stream handed to Infuse: the page waits on its player screen until Infuse's x-success link
+     * says where it got to. [token] is in that link, so only the answer to this hand-off counts
+     */
+    @ObservationIgnored private var inInfuse: (token: String, url: String, duration: Double, since: Date)?
 
     /** Where the page waits, out of sight: a screen Stremio has nothing on */
     private static let parked = "#/dxbi"
@@ -60,6 +68,11 @@ final class Stremio {
     init() {
         guest = cache.bool(forKey: "guest")
         otherApp = cache.string(forKey: "otherApp")
+        // (a cache from before 3.7 still has the addons: saved again without them)
+        if var ctx = remembered("ctx"), ctx["addons"] != nil {
+            ctx["addons"] = nil
+            cache.set(Json.encode(ctx), forKey: "state.ctx")
+        }
         // the last of each, from the launch before
         apply("ctx", remembered("ctx"))
         apply("board", remembered("board"))
@@ -68,6 +81,7 @@ final class Stremio {
         myList = (savedList("x.myList") ?? []).map(ListRow.init)
         forYou = savedList("x.forYou")?.first.map(ListRow.init).flatMap { $0.items.isEmpty ? nil : $0 }
         airing = (savedList("x.airing") ?? []).map(Airing.init)
+        homeRows = (savedList("x.homeRows") ?? []).map(HomeRow.init)
         layout = HomeLayout(cache.string(forKey: "x.layout").flatMap { Json.decode($0) as? JSON })
         rows = layout.arrange(Row.list(board))
 
@@ -105,12 +119,17 @@ final class Stremio {
     private func apply(_ field: String, _ data: JSON?, save: Bool = false) {
         guard let data else { return }
         if save, ["ctx", "board", "continue_watching_preview"].contains(field) {
-            cache.set(Json.encode(data), forKey: "state.\(field)")
+            // (the account's addons stay out of the cache: their addresses can hold debrid keys, and
+            // nothing here reads them when offline, only the account and its settings)
+            var kept = data
+            if field == "ctx" { kept["addons"] = nil }
+            cache.set(Json.encode(kept), forKey: "state.\(field)")
         }
         switch field {
         case "ctx":
             account = Account(data)
             profileSettings = data.object("settings") ?? [:]
+            page.streamingServer = profileSettings.text("streamingServerUrl")
         case "board":
             board = data
             allRows = Row.list(data)
@@ -168,6 +187,16 @@ final class Stremio {
 
     func refreshExtras() {
         extrasTask?.cancel()
+        homeRowsTask?.cancel()
+        // Your debrid cloud and From your Letterboxd fetch from the internet, for up to 15 seconds:
+        // alongside the rest. (An older plugin has no homeRows: the answer is nil and Home stays as it was)
+        homeRowsTask = Task {
+            guard let list = await dx("phone.homeRows") as? [Any], !Task.isCancelled else { return }
+            let rows = list.compactMap { $0 as? JSON }
+            homeRows = rows.map(HomeRow.init)
+            // (the debrid files only while the app's open, as the plugin keeps them: their names say what's in the account)
+            cache.set(Json.encode(rows.filter { $0.string("kind") != "debrid" }), forKey: "x.homeRows")
+        }
         extrasTask = Task {
             if let v = await dx("phone.viewers") as? JSON {
                 viewers = v.objects("list").map { Viewer(id: $0.string("id"), name: $0.string("name")) }
@@ -235,7 +264,7 @@ final class Stremio {
             for _ in 0..<40 where !(details?.metaId == title.id && details?.state == .ready) {
                 try? await Task.sleep(for: .milliseconds(150))
             }
-            guard details?.metaId == title.id else { return show("Couldn't reach Stremio. Try again.") }
+            guard details?.metaId == title.id else { return show(String(localized: "Couldn't reach Stremio. Try again.")) }
             await ask("library", ["add": add])
             if let i = billboard.firstIndex(where: { $0.id == title.id }) { billboard[i].inLibrary = add }
             refreshExtras()
@@ -359,9 +388,9 @@ final class Stremio {
                 finish(nil)
             }
         }
-        guard let answer else { return "Stremio didn't answer. Check your connection and try again." }
+        guard let answer else { return String(localized: "Stremio didn't answer. Check your connection and try again.") }
         if answer.0 == "UserAuthenticated" { return nil }
-        return answer.1?.object("error")?.text("message") ?? "That email and password didn't work."
+        return answer.1?.object("error")?.text("message") ?? String(localized: "That email and password didn't work.")
     }
 
     func signOut() {
@@ -461,13 +490,19 @@ final class Stremio {
             return
         }
         if target == .otherApp {
-            if let app = OtherApp.find(otherApp), let url = app.link(payload) {
+            if let app = OtherApp.find(otherApp), app.id == "infuse" {
+                if handToInfuse(payload, from: payload.double("startMs") / 1000, duration: 0) { return }
+                // (Infuse is there: it's this stream it can't be given, so "install a player" would be wrong)
+                show(String(localized: "Infuse can't open this stream. Playing it here."))
+            } else if let app = OtherApp.find(otherApp), let url = app.link(payload) {
                 UIApplication.shared.open(url)
-                watchedElsewhere(payload)
+                // (VLC says nothing back either, but opening a video in it isn't watching it)
+                if app.id != "vlc" { watchedElsewhere(payload) }
                 closed(position: 0, duration: 0, ended: false, error: nil)
                 return
+            } else {
+                show(String(localized: "No external player found: install Infuse, VLC, Outplayer or SenPlayer. Playing it here."))
             }
-            show("No external player found: install Infuse, VLC, Outplayer or SenPlayer. Playing it here.")
         }
         let playback = Playback(payload: payload, stremio: self)
         self.playback = playback
@@ -478,14 +513,62 @@ final class Stremio {
 
     /** The player's external player button: carries on in another app */
     func playExternally(_ playback: Playback) {
-        if playback.payload.text("offline") != nil { return playback.show("Downloads play here only") }
+        if playback.payload.text("offline") != nil { return playback.show(String(localized: "Downloads play here only")) }
         guard let app = OtherApp.find(otherApp), let url = app.link(playback.payload) else {
-            show("No external player found: install Infuse, VLC, Outplayer or SenPlayer.")
+            show(String(localized: "No external player found: install Infuse, VLC, Outplayer or SenPlayer."))
             return
         }
-        watchedElsewhere(playback.payload)
+        if app.id == "infuse" {
+            // (the player closing tells the page where it is, and it waits for Infuse on its player screen)
+            if handToInfuse(playback.payload, from: playback.position, duration: playback.duration) { playback.finish(ended: false) }
+            return
+        }
+        if app.id != "vlc" { watchedElsewhere(playback.payload) }
         playback.finish(ended: false)
         UIApplication.shared.open(url)
+    }
+
+    /** Opens [payload] in Infuse from [start] seconds; false when there's no link to open it with */
+    private func handToInfuse(_ payload: JSON, from start: Double, duration: Double) -> Bool {
+        let token = UUID().uuidString
+        guard let url = OtherApp.infuse.link(payload, start: start, callback: "hank://x-callback-url/played/\(token)") else { return false }
+        inInfuse = (token, payload.string("url"), duration, Date())
+        UIApplication.shared.open(url) { [weak self] opened in
+            if !opened { self?.backFromInfuse(nil) }
+        }
+        return true
+    }
+
+    /**
+     * Back from Infuse: [link] is its x-success (hank://x-callback-url/played/<token>?lastPlayedUrl=…&position=<seconds>),
+     * nil when it didn't say. Only the hand-off waiting, within a day, with a real position, counts
+     */
+    func backFromInfuse(_ link: URL?) {
+        guard let waiting = inInfuse else { return }
+        var position = 0.0
+        if let link {
+            guard link.host == "x-callback-url", link.pathComponents.dropFirst().elementsEqual(["played", waiting.token]) else { return }
+            let query = URLComponents(url: link, resolvingAgainstBaseURL: false)?.queryItems ?? []
+            let played = query.first { $0.name == "lastPlayedUrl" }?.value
+            if Date().timeIntervalSince(waiting.since) < 24 * 3600, played == nil || played == waiting.url,
+               let at = query.first(where: { $0.name == "position" })?.value.flatMap({ Double($0) }), at.isFinite, at >= 0,
+               waiting.duration <= 0 || at <= waiting.duration + 5 {
+                position = waiting.duration > 0 ? min(at, waiting.duration) : at
+            }
+        }
+        inInfuse = nil
+        // (no length known: the page takes Stremio's)
+        closed(position: position, duration: waiting.duration, ended: false, error: nil)
+    }
+
+    /** The app is in front again: back from Infuse without its link (the app switcher), nothing to keep */
+    func cameBack() {
+        guard let since = inInfuse?.since else { return }
+        Task {
+            // (Infuse's link arrives as the app comes back: a moment for it)
+            try? await Task.sleep(for: .seconds(3))
+            if inInfuse?.since == since { backFromInfuse(nil) }
+        }
     }
 
     /**
@@ -518,6 +601,21 @@ final class Stremio {
             return .success((code as? String) ?? "")
         } catch {
             return .failure(Page.Failure(message: error.localizedDescription))
+        }
+    }
+
+    /** A file from Your debrid cloud: its service unlocks a link, which plays in dx.bi's own player */
+    func play(cloud file: CloudFile) {
+        Task {
+            let answer = await ask("dx", ["method": "phone.debridCloudPlay", "args": [file.id]], timeout: 45) as? JSON
+            // (the plugin only gives https links; checked again here, as it goes straight to the player)
+            guard let link = answer?.text("url"), let url = URL(string: link), url.scheme == "https", url.host?.isEmpty == false else {
+                show(answer?.text("error") ?? "Couldn't get a link to play that. Try again in a moment.")
+                return
+            }
+            let playback = Playback(payload: ["url": link, "title": answer?.text("title") ?? file.name], stremio: self)
+            self.playback = playback
+            PlayerHost.show(playback, stremio: self)
         }
     }
 
@@ -554,6 +652,13 @@ final class Stremio {
     /** The player closed: the page records where it got to, and goes on to the next episode when asked */
     func closed(position: Double, duration: Double, ended: Bool, error: String?, next: Bool = false) {
         let active = playback?.payload
+        // The player closing to carry on in Infuse: the page keeps where it is and waits on the player screen
+        if inInfuse != nil, active != nil, active?.text("offline") == nil {
+            progress(position: position, duration: duration, paused: true)
+            playback = nil
+            PlayerHost.hide()
+            return
+        }
         // a download: it keeps its own place (the page didn't hand it over, so there's nothing to tell it)
         if let id = active?.text("offline") {
             Downloads.shared.leftAt(id, ms: position * 1000, ended: ended)

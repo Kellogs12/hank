@@ -67,12 +67,6 @@ export const STORAGE_KEYS = {
     EXTERNAL_PLAYER_MPV_PATH: 'externalPlayerMpvPath',
 } as const;
 
-/** Maps a player name to its custom-path storage key. */
-export const PLAYER_PATH_STORAGE_KEY: Record<string, string> = {
-    vlc: STORAGE_KEYS.EXTERNAL_PLAYER_VLC_PATH,
-    mpv: STORAGE_KEYS.EXTERNAL_PLAYER_MPV_PATH,
-} as const;
-
 // IPC Channel names for main <-> renderer communication
 export const IPC_CHANNELS = {
     MINIMIZE_WINDOW: 'minimize-window',
@@ -142,22 +136,26 @@ export const URLS = {
     STREMIO_SERVICE_DOWNLOAD_PAGE: "https://www.stremio.com/download-service"
 } as const;
 
-// server.js (Stremio streaming server) Download URL
-export const SERVER_JS_URL = "https://dl.strem.io/server/v4.20.17/desktop/server.js";
+// server.js (Stremio's streaming server), pinned: it runs with full access to the computer, so only
+// this exact file runs (its sha256). A newer version is a code change here, both lines together.
+export const SERVER_JS_VERSION = "v4.21.1";
+export const SERVER_JS_URL = `https://dl.strem.io/server/${SERVER_JS_VERSION}/desktop/server.js`;
+export const SERVER_JS_SHA256 = "405eb494d6708406a30e716c3cfb5abae7a5e9c7a8b79446d64c3f821385930f";
 
-// FFmpeg Download URLs
+// FFmpeg Download URLs: fixed builds (BtbN's month-end builds are kept; "latest" changes daily)
+const BTBN = "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/ffmpeg-N-129410-g7deb6639f9";
 export const FFMPEG_URLS = {
     win32: {
-        x64: "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip",
-        arm64: "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-winarm64-gpl.zip",
+        x64: `${BTBN}-win64-gpl.zip`,
+        arm64: `${BTBN}-winarm64-gpl.zip`,
     },
     darwin: {
         x64: "https://ffmpeg.martin-riedl.de/download/macos/amd64/1766437297_8.0.1/ffmpeg.zip",
         arm64: "https://ffmpeg.martin-riedl.de/download/macos/arm64/1766430132_8.0.1/ffmpeg.zip",
     },
     linux: {
-        x64: "https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz",
-        arm64: "https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-arm64-static.tar.xz",
+        x64: `${BTBN}-linux64-gpl.tar.xz`,
+        arm64: `${BTBN}-linuxarm64-gpl.tar.xz`,
     },
 } as const;
 
@@ -166,6 +164,20 @@ export const MACOS_FFPROBE_URLS = {
     x64: "https://ffmpeg.martin-riedl.de/download/macos/amd64/1766437297_8.0.1/ffprobe.zip",
     arm64: "https://ffmpeg.martin-riedl.de/download/macos/arm64/1766430132_8.0.1/ffprobe.zip",
 } as const;
+
+// The sha256 of each download above, checked before anything in it is unpacked or run: a file
+// swapped on the server is never used. Change a URL and its hash together.
+export const DOWNLOAD_SHA256: Record<string, string> = {
+    [FFMPEG_URLS.win32.x64]: "18fbb8bf7aea6afd9defd850778e71f5944131b7cab49f5e32931fe8826a3822",
+    [FFMPEG_URLS.win32.arm64]: "429ffae12bfe050efc9383a16545e079ce8eb96ed6c5af5f82e94029f6061ef1",
+    [FFMPEG_URLS.darwin.x64]: "a6c41c69e829697e408308f1ecd6acdfd0d0a84973ff3a6bf782beba83885ed6",
+    [FFMPEG_URLS.darwin.arm64]: "c56f4e2b2ce26a61becf890d8da3415347a1d7d4418cb514915f21612358b790",
+    [FFMPEG_URLS.linux.x64]: "d6f0959892078e58b7e1c7f90c00a8385c69bbcbfbce7a26f53892523ab972d7",
+    [FFMPEG_URLS.linux.arm64]: "6845ae01fb79bd25224c27d63a201eff24888c7c59e7e533c6e4ce07da3fa8ea",
+    [MACOS_FFPROBE_URLS.x64]: "a09b01e8f54ccdbeb661d48952f412edb858860b38ec7fd1c3901a645e3a3b04",
+    [MACOS_FFPROBE_URLS.arm64]: "ad74fb26500f9a67864611856a655636d910b47a21c9ee2f2f7bc7cbaa45bbb2",
+    [SERVER_JS_URL]: SERVER_JS_SHA256,
+};
 
 // Discord Rich Presence: dx.bi's own Discord application, so it reads "Watching dx.bi". Images are
 // web addresses (Discord fetches them), so nothing has to be uploaded to the Discord app.

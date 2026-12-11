@@ -16,7 +16,7 @@ final class Playback: Identifiable {
         var type: String
         var start: Double
         var end: Double
-        var label: String { type == "intro" ? "Skip Intro" : type == "recap" ? "Skip Recap" : "Skip Credits" }
+        var label: String { type == "intro" ? String(localized: "Skip Intro") : type == "recap" ? String(localized: "Skip Recap") : String(localized: "Skip Credits") }
     }
 
     struct Subtitle {
@@ -91,8 +91,9 @@ final class Playback: Identifiable {
         upNextSeconds = next == nil ? 0 : Int(payload.text("upNext") ?? "10") ?? 0
         sleepTimer = payload.bool("sleepTimer")
         stillWatching = payload.bool("stillWatching")
+        let offline = payload.text("offline") != nil
         subtitles = payload.objects("subtitles").compactMap { s in
-            guard let url = s.text("url") else { return nil }
+            guard let url = s.text("url"), Self.playable(url, offline: offline) else { return nil }
             return Subtitle(url: url, label: s.text("label") ?? s.string("lang"), lang: s.string("lang"), source: s.text("source") ?? "addon", start: s.bool("start"))
         }
         let player = MPV()
@@ -113,7 +114,21 @@ final class Playback: Identifiable {
         try? session.setActive(true)
     }
 
+    /**
+     * What mpv may open: web links, and files in Hank's Downloads when a download is playing. An
+     * addon's link would otherwise reach mpv's other protocols (file://, edl://, lavfi://…)
+     */
+    static func playable(_ url: String, offline: Bool) -> Bool {
+        if let scheme = URL(string: url)?.scheme?.lowercased() { return scheme == "http" || scheme == "https" }
+        return offline && Downloads.holds(url)
+    }
+
     private func start() {
+        guard Self.playable(payload.string("url"), offline: payload.text("offline") != nil) else {
+            // (after the player is on screen: closing it from here would run before it was shown)
+            Task { @MainActor [weak self] in self?.finish(ended: false, error: String(localized: "This stream's link can't be played here.")) }
+            return
+        }
         claimSound()
         try? AVAudioSession.sharedInstance().setActive(true)
         UIApplication.shared.isIdleTimerDisabled = true

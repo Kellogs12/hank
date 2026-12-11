@@ -9,12 +9,25 @@ import ExtractMetaData from "../utils/ExtractMetaData";
 import RegistryMetaData from "../interfaces/RegistryMetaData";
 import Helpers from "../utils/Helpers";
 import { BUILT_IN_PLUGIN, BUILT_IN_UPDATE_URL, signed } from "./PluginSignature";
+import { modFileName } from "./pageFilters";
 
 class ModManager {
     private static logger = getLogger("ModManager");
 
+    // Every name below can come from the page (an element's attribute, a registry link): a plain
+    // .plugin.js or .theme.css name only, so it can't read, write or delete anything outside the mods folders
+    private static modPath(fileName: string, type: "plugin" | "theme"): string | null {
+        const name = modFileName(fileName, type);
+        if (!name) {
+            this.logger.warn(`Refused a ${type} file name that isn't a plain ${type} file: ${String(fileName).slice(0, 200)}`);
+            return null;
+        }
+        return join(type === "plugin" ? Properties.pluginsPath : Properties.themesPath, name);
+    }
+
     public static getPluginContent(pluginName: string): string | null {
-        const pluginPath = join(Properties.pluginsPath, pluginName);
+        const pluginPath = this.modPath(pluginName, "plugin");
+        if (!pluginPath) return null;
         if (!existsSync(pluginPath)) return null;
         return readFileSync(pluginPath, "utf-8");
     }
@@ -58,8 +71,8 @@ class ModManager {
         const saveDir = type === "plugin" ? Properties.pluginsPath : Properties.themesPath;
         if (!existsSync(saveDir)) mkdirSync(saveDir, { recursive: true });
         
-        const filename = Helpers.getFileNameFromUrl(modLink) || `${type}-${Date.now()}`;
-        const filePath = join(saveDir, filename);
+        const filePath = this.modPath(Helpers.getFileNameFromUrl(modLink), type);
+        if (!filePath) throw new Error(`That link isn't a ${type} file.`);
 
         const buffer = Buffer.from(await response.arrayBuffer());
         ModManager.writeAtomic(filePath, buffer);
@@ -69,15 +82,16 @@ class ModManager {
     }
 
     public static deleteModFile(fileName: string, type: "plugin" | "theme"): void {
-        const targetPath = join(type === "plugin" ? Properties.pluginsPath : Properties.themesPath, fileName);
-        if (existsSync(targetPath)) {
+        const targetPath = this.modPath(fileName, type);
+        if (targetPath && existsSync(targetPath)) {
             unlinkSync(targetPath);
             this.logger.info(`Deleted ${type} file: ${fileName}`);
         }
     }
 
     public static saveModFile(fileName: string, type: "plugin" | "theme", content: string): void {
-        const targetPath = join(type === "plugin" ? Properties.pluginsPath : Properties.themesPath, fileName);
+        const targetPath = this.modPath(fileName, type);
+        if (!targetPath) throw new Error(`Invalid ${type} file name.`);
         ModManager.writeAtomic(targetPath, content);
     }
 
@@ -96,7 +110,8 @@ class ModManager {
         updateUrl?: string;
     } | null> {
         const type = itemFile.endsWith(FILE_EXTENSIONS.THEME) ? "theme" : "plugin";
-        const itemPath = join(type === "theme" ? Properties.themesPath : Properties.pluginsPath, itemFile);
+        const itemPath = this.modPath(itemFile, type);
+        if (!itemPath) return null;
         
         const installedMetaData = ExtractMetaData.extractMetadataFromFile(itemPath) as MetaData | null;
         if (!installedMetaData?.updateUrl || installedMetaData.updateUrl === "none") return null;
@@ -105,6 +120,11 @@ class ModManager {
             // older copies of Hank's plugin name the main branch as their updateUrl
             const builtIn = itemFile === BUILT_IN_PLUGIN;
             const url = builtIn ? BUILT_IN_UPDATE_URL : installedMetaData.updateUrl;
+            // over plain http anyone on the network could swap the update for their own code
+            if (!/^https:\/\//i.test(url)) {
+                this.logger.warn(`Not checking ${itemFile} for updates: its updateUrl isn't an https link`);
+                return null;
+            }
             const request = await fetch(url);
             if (request.status !== 200) return null;
 

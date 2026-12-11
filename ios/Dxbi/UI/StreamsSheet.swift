@@ -17,6 +17,7 @@ struct StreamsSheet: View {
 
     private enum Sort: String, CaseIterable {
         case best = "Best Quality", seeds = "Most Seeds", largest = "Largest First", smallest = "Smallest First", addon = "Addon Order"
+        var label: String { String(localized: String.LocalizationValue(rawValue)) }
     }
 
     @State private var sort = Sort.best
@@ -106,15 +107,15 @@ struct StreamsSheet: View {
         return ScrollView(.horizontal) {
             HStack(spacing: 8) {
                 Menu {
-                    Picker("Sort", selection: $sort) { ForEach(Sort.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
-                } label: { chip(sort.rawValue) }
+                    Picker("Sort", selection: $sort) { ForEach(Sort.allCases, id: \.self) { Text($0.label).tag($0) } }
+                } label: { chip(sort.label) }
                 if qualities.count > 1 {
                     Menu {
                         Picker("Quality", selection: $quality) {
                             Text("Any Quality").tag(String?.none)
                             ForEach(qualities, id: \.self) { Text($0).tag(String?.some($0)) }
                         }
-                    } label: { chip(quality ?? "Any Quality") }
+                    } label: { chip(quality ?? String(localized: "Any Quality")) }
                 }
                 if providers.count > 1 {
                     Menu {
@@ -122,10 +123,10 @@ struct StreamsSheet: View {
                             Text("Any Source").tag(String?.none)
                             ForEach(providers, id: \.self) { Text($0).tag(String?.some($0)) }
                         }
-                    } label: { chip(provider ?? "Any Source") }
+                    } label: { chip(provider ?? String(localized: "Any Source")) }
                 }
                 if all.contains(where: \.instant) && all.contains(where: { !$0.instant }) {
-                    Button { instantOnly.toggle() } label: { chip("Instant Only", on: instantOnly, menu: false) }
+                    Button { instantOnly.toggle() } label: { chip(String(localized: "Instant Only"), on: instantOnly, menu: false) }
                 }
             }
             .padding(.vertical, 4)
@@ -170,7 +171,7 @@ struct StreamsSheet: View {
                     .font(s.filename.isEmpty ? .headline : .footnote.weight(.semibold))
                     .foregroundStyle(s.filename.isEmpty ? .white : Dx.muted)
                     .lineLimit(1)
-                let facts = [s.sizeText, s.seeds >= 0 ? "\(s.seeds) seeds" : nil, s.langs.filter { !$0.hasPrefix("Not listed") }.joined(separator: ", ").ifEmpty("-"), s.addon != s.provider ? s.addon : nil]
+                let facts = [s.sizeText, s.seeds >= 0 ? String(localized: "\(s.seeds) seeds") : nil, s.langs.filter { !$0.hasPrefix("Not listed") }.joined(separator: ", ").ifEmpty("-"), s.addon != s.provider ? s.addon : nil]
                     .compactMap { $0 }.filter { !$0.isEmpty && $0 != "-" }
                 if !facts.isEmpty { Text(facts.joined(separator: " · ")).font(.footnote).foregroundStyle(Dx.muted).lineLimit(2) }
                 if s.lesser { Text("Upscaled, high frame rate or 3D: may not look as good as it says").font(.caption).foregroundStyle(Dx.faint) }

@@ -1,0 +1,309 @@
+/* Hank for iPhone: its own text. Each key is the English; tools/ios-strings-test.mjs checks every language has it. */
+
+/* App and updates */
+"Hank %@ is out" = "Hank %@ est disponible";
+"Open the Release" = "Ouvrir la version";
+"Skip This Version" = "Ignorer cette version";
+"Not Now" = "Pas maintenant";
+"You have %@. The release page has hank.ipa: install it over this one with SideStore, AltStore or Sideloadly, and your sign-in, settings and downloads stay." = "Vous avez la %@. La page de la version contient hank.ipa : installez-la par-dessus celle-ci avec SideStore, AltStore ou Sideloadly, et votre connexion, vos paramètres et vos téléchargements restent.";
+"Home" = "Accueil";
+"Discover" = "Découvrir";
+"Library" = "Bibliothèque";
+"Hank" = "Hank";
+"The page didn't answer" = "La page n’a pas répondu";
+"The page restarted" = "La page a redémarré";
+"Couldn't reach Stremio. Try again." = "Impossible de joindre Stremio. Réessayez.";
+"Stremio didn't answer. Check your connection and try again." = "Stremio n’a pas répondu. Vérifiez votre connexion et réessayez.";
+"That email and password didn't work." = "Cet e-mail et ce mot de passe n’ont pas fonctionné.";
+"No external player found: install Infuse, VLC, Outplayer or SenPlayer. Playing it here." = "Aucun lecteur externe : installez Infuse, VLC, Outplayer ou SenPlayer. Lecture ici.";
+"No external player found: install Infuse, VLC, Outplayer or SenPlayer." = "Aucun lecteur externe : installez Infuse, VLC, Outplayer ou SenPlayer.";
+
+/* Downloads */
+"Downloads" = "Téléchargements";
+"Downloads play here only" = "Les téléchargements se lisent seulement ici";
+"Only debrid and direct streams can be downloaded" = "Seuls les flux debrid et directs peuvent être téléchargés";
+"Already downloaded" = "Déjà téléchargé";
+"Already downloading" = "Déjà en téléchargement";
+"Downloading %@" = "Téléchargement de %@";
+"Downloaded %@" = "%@ téléchargé";
+"%@ couldn't be downloaded" = "Impossible de télécharger %@";
+"No Downloads" = "Aucun téléchargement";
+"Download a film or episode from its stream list (hold a stream) to watch it offline." = "Téléchargez un film ou un épisode depuis sa liste de flux (appui long sur un flux) pour le regarder hors ligne.";
+"Delete" = "Supprimer";
+"Cancel" = "Annuler";
+"%@ of %@" = "%@ sur %@";
+"Starting…" = "Démarrage…";
+"Couldn't download: swipe to delete, then try again" = "Échec du téléchargement : balayez pour supprimer, puis réessayez";
+
+/* Report a problem */
+"Report a Problem" = "Signaler un problème";
+"Report sent" = "Signalement envoyé";
+"Thanks! Your report code is **%@**. Post it in Hank's Discord (#bug-reports) so it can be matched to you." = "Merci ! Votre code de signalement est **%@**. Publiez-le sur le Discord de Hank (#bug-reports) pour qu’on puisse le relier à vous.";
+"Copy the Code" = "Copier le code";
+"What went wrong, and what were you doing?" = "Qu’est-ce qui n’a pas marché, et que faisiez-vous ?";
+"Hank adds its version, this phone's model, your settings, addon names and recent errors. No passwords, keys or stream links are sent." = "Hank ajoute sa version, le modèle de ce téléphone, vos paramètres, les noms des addons et les erreurs récentes. Aucun mot de passe, clé ou lien de flux n’est envoyé.";
+"Sending…" = "Envoi…";
+"Send Report" = "Envoyer le signalement";
+
+/* Player */
+"Skip Intro" = "Passer l’intro";
+"Skip Recap" = "Passer le résumé";
+"Skip Credits" = "Passer le générique";
+"+10 seconds" = "+10 secondes";
+"−10 seconds" = "−10 secondes";
+"Fill screen" = "Remplir l’écran";
+"Fit to screen" = "Adapter à l’écran";
+"Close" = "Fermer";
+"Ends at %@" = "Fin à %@";
+"Lock" = "Verrouiller";
+"Locked: tap the screen to unlock" = "Verrouillé : touchez l’écran pour déverrouiller";
+"Unlock" = "Déverrouiller";
+"Back 10 seconds" = "Reculer de 10 secondes";
+"Forward 10 seconds" = "Avancer de 10 secondes";
+"Play" = "Lire";
+"Pause" = "Pause";
+"Sleep timer" = "Minuterie de veille";
+"Sleep timer: %@" = "Minuterie de veille : %@";
+"End" = "Fin";
+"Play with external player" = "Lire avec un lecteur externe";
+"Next" = "Suivant";
+"Paused. Sleep well." = "En pause. Dormez bien.";
+"Keep watching" = "Continuer à regarder";
+"Are you still watching?" = "Vous regardez toujours ?";
+"Continue watching" = "Continuer à regarder";
+"Back to browsing" = "Retour à la navigation";
+"UP NEXT" = "À SUIVRE";
+"Speed" = "Vitesse";
+"Normal" = "Normal";
+"Subtitles" = "Sous-titres";
+"Audio" = "Audio";
+"Off" = "Désactivé";
+"In the Video" = "Dans la vidéo";
+"With This Stream" = "Avec ce flux";
+"From Subtitle Addons · may not match" = "Des addons de sous-titres · peuvent ne pas correspondre";
+"Track %lld" = "Piste %lld";
+
+/* Profile and sign-in */
+"Sign in with your Stremio account.\nYour addons, library and progress come with it." = "Connectez-vous avec votre compte Stremio.\nVos addons, votre bibliothèque et votre progression suivent.";
+"Email" = "E-mail";
+"Password" = "Mot de passe";
+"Signing In…" = "Connexion…";
+"Sign In" = "Se connecter";
+"Starting Stremio…" = "Démarrage de Stremio…";
+"Continue Without an Account" = "Continuer sans compte";
+"Create a Stremio account" = "Créer un compte Stremio";
+"Not signed in" = "Non connecté";
+"Stremio account" = "Compte Stremio";
+"Using Hank without an account" = "Hank sans compte";
+"Addons" = "Addons";
+"Your Stats" = "Vos statistiques";
+"Tracking" = "Suivi";
+"Debrid Accounts" = "Comptes debrid";
+"Customise Home" = "Personnaliser l’Accueil";
+"Hank Settings" = "Paramètres de Hank";
+"Playback" = "Lecture";
+"Sign Out" = "Se déconnecter";
+"Hank %@ · Not affiliated with Stremio." = "Hank %@ · Non affilié à Stremio.";
+"Profile" = "Profil";
+"Profile and settings" = "Profil et paramètres";
+"Done" = "Terminé";
+
+/* Addons */
+"List" = "Liste";
+"Installed" = "Installés";
+"Official" = "Officiels";
+"Community" = "Communauté";
+"Add from a link" = "Ajouter depuis un lien";
+"Install" = "Installer";
+"Configure" = "Configurer";
+"Uninstall" = "Désinstaller";
+"Get" = "Obtenir";
+
+/* Hank Settings and Playback */
+"General" = "Général";
+"Not set" = "Non défini";
+"Play videos in" = "Lire les vidéos dans";
+" (not installed)" = " (non installée)";
+"Hank's player plays almost anything. Another app keeps no watch progress in Stremio." = "Le lecteur de Hank lit presque tout. Une autre app ne garde pas votre progression dans Stremio.";
+"Languages" = "Langues";
+"Streaming server" = "Serveur de streaming";
+"Torrents need Stremio (or Hank) running on a computer: put its address here. Debrid streams play without one." = "Les torrents ont besoin de Stremio (ou Hank) ouvert sur un ordinateur : indiquez son adresse ici. Les flux debrid se lisent sans.";
+"Default" = "Par défaut";
+"English" = "Anglais";
+"Spanish" = "Espagnol";
+"French" = "Français";
+"German" = "Allemand";
+"Italian" = "Italien";
+"Portuguese" = "Portugais";
+"Arabic" = "Arabe";
+"Urdu" = "Ourdou";
+"Hindi" = "Hindi";
+"Turkish" = "Turc";
+"Russian" = "Russe";
+"Japanese" = "Japonais";
+"Korean" = "Coréen";
+"Chinese" = "Chinois";
+"Dutch" = "Néerlandais";
+"Polish" = "Polonais";
+"Swedish" = "Suédois";
+"Persian" = "Persan";
+"Drag to reorder. Hank saves this to your profile, so your other devices follow it." = "Faites glisser pour réorganiser. Hank l’enregistre dans votre profil, vos autres appareils suivent.";
+
+/* Search, Discover and Library */
+"Recent Searches" = "Recherches récentes";
+"Clear" = "Effacer";
+"Search" = "Recherche";
+"Films, shows, people" = "Films, séries, personnes";
+"You can search anything…" = "Vous pouvez tout rechercher…";
+"Movies, series & anime" = "Films, séries et anime";
+"Actors, directors & writers" = "Acteurs, réalisateurs et scénaristes";
+"Channels & TV from your addons" = "Chaînes et TV de vos addons";
+"Nothing here" = "Rien ici";
+"This catalog has nothing for that choice." = "Ce catalogue n’a rien pour ce choix.";
+"Type" = "Type";
+"Movies" = "Films";
+"TV Shows" = "Séries";
+"Catalog" = "Catalogue";
+"All" = "Tout";
+"Your Library Is Empty" = "Votre bibliothèque est vide";
+"Tap + on a title to keep it here." = "Touchez + sur un titre pour le garder ici.";
+"Movie" = "Film";
+"TV Show" = "Série";
+"Anime" = "Anime";
+"Channel" = "Chaîne";
+"Live TV" = "TV en direct";
+
+/* Home and cards */
+"Continue Watching" = "Reprendre";
+"New Episodes This Week" = "Nouveaux épisodes cette semaine";
+"Nothing to show yet" = "Rien à afficher pour l’instant";
+"Install addons to fill Home: tap your picture, then Addons." = "Installez des addons pour remplir l’Accueil : touchez votre photo, puis Addons.";
+"Details" = "Détails";
+"Remove from Continue Watching" = "Retirer de Reprendre";
+"In your Library" = "Dans votre bibliothèque";
+"Add to Library" = "Ajouter à la bibliothèque";
+"Remove from Library" = "Retirer de la bibliothèque";
+"Removed from your Library" = "Retiré de votre bibliothèque";
+"Added to your Library" = "Ajouté à votre bibliothèque";
+"%lld new" = "%lld nouveaux";
+"NEW EPISODE" = "NOUVEL ÉPISODE";
+"S%lld, E%lld%@ · %@" = "S%lld, É%lld%@ · %@";
+"S%lld, E%lld" = "S%lld, É%lld";
+"EPISODE %lld" = "ÉPISODE %lld";
+"SPECIAL" = "SPÉCIAL";
+"Episode %lld" = "Épisode %lld";
+"Watched" = "Vu";
+
+/* Debrid accounts */
+"Optional. Keys stay on this phone: they aren't synced, and each goes only to its own service. Your addons keep their own debrid settings." = "Facultatif. Les clés restent sur ce téléphone : elles ne sont pas synchronisées, et chacune ne va qu’à son service. Vos addons gardent leurs propres réglages debrid.";
+"Checking with %@…" = "Vérification avec %@…";
+"Remove" = "Retirer";
+"API key" = "Clé API";
+"Add" = "Ajouter";
+"Get your key" = "Obtenir votre clé";
+
+/* Watch party and reviews */
+"Watch party" = "Soirée ciné";
+"Watch Party" = "Soirée ciné";
+"Your name" = "Votre nom";
+"Watch together, in sync, with friends anywhere. End-to-end encrypted." = "Regardez ensemble, en synchro, avec des amis où qu’ils soient. Chiffré de bout en bout.";
+"Start a party" = "Lancer une soirée";
+"Start a Party" = "Lancer une soirée";
+"Join a party" = "Rejoindre une soirée";
+"Party code" = "Code de la soirée";
+"Join" = "Rejoindre";
+"Connected" = "Connecté";
+"Connecting…" = "Connexion…";
+"Join my Hank watch party: %@" = "Rejoignez ma soirée ciné sur Hank : %@";
+"Invite" = "Inviter";
+"Playing" = "En lecture";
+"People" = "Participants";
+" (you)" = " (vous)";
+" · Host" = " · Hôte";
+"Chat" = "Chat";
+"Say something" = "Dites quelque chose";
+"Send" = "Envoyer";
+"Leave Party" = "Quitter la soirée";
+"Scores" = "Notes";
+"Critics" = "Critiques";
+"Audience · %lld" = "Public · %lld";
+"Audience" = "Public";
+"No audience reviews for this one." = "Aucun avis du public pour celui-ci.";
+
+/* Your stats */
+"Watch Stats Are Off" = "Les statistiques sont désactivées";
+"Turn on Watch stats in Hank Settings to count how long you watch." = "Activez Statistiques dans les Paramètres de Hank pour compter votre temps de visionnage.";
+"%@ in total · since %@" = "%@ au total · depuis le %@";
+"Streak" = "Série";
+"%lld days" = "%lld jours";
+"best %lld" = "record %lld";
+"Last 30 Days" = "30 derniers jours";
+"Most Watched in %@" = "Les plus regardés en %@";
+"Nothing yet this year. Start watching and it shows up here." = "Rien encore cette année. Commencez à regarder et ça s’affichera ici.";
+"Series" = "Série";
+"Film" = "Film";
+"Top Genres in %@" = "Genres préférés en %@";
+"Genres appear once you've watched a few titles." = "Les genres apparaissent après quelques titres regardés.";
+"Habits" = "Habitudes";
+"Favourite time" = "Heure préférée";
+"Busiest day" = "Jour le plus chargé";
+"In your Stremio library" = "Dans votre bibliothèque Stremio";
+"%lld films · %lld series" = "%lld films · %lld séries";
+"Stats stay on this phone (saved with Hank's data). Only time spent actually playing counts." = "Les statistiques restent sur ce téléphone (avec les données de Hank). Seul le temps de lecture réel compte.";
+
+/* Streams */
+"Play · Same as Last Time" = "Lire · Comme la dernière fois";
+"Play the Best Stream" = "Lire le meilleur flux";
+"Sort" = "Trier";
+"Best Quality" = "Meilleure qualité";
+"Most Seeds" = "Le plus de seeds";
+"Largest First" = "Les plus gros d’abord";
+"Smallest First" = "Les plus petits d’abord";
+"Addon Order" = "Ordre des addons";
+"Quality" = "Qualité";
+"Any Quality" = "Toute qualité";
+"Source" = "Source";
+"Any Source" = "Toute source";
+"Instant Only" = "Instantanés uniquement";
+"%lld seeds" = "%lld seeds";
+"Upscaled, high frame rate or 3D: may not look as good as it says" = "Mis à l’échelle, haute fréquence d’images ou 3D : peut sembler moins bon qu’annoncé";
+"Play with External Player" = "Lire avec un lecteur externe";
+"Download" = "Télécharger";
+"Copy File Name" = "Copier le nom du fichier";
+"Finding streams…" = "Recherche de flux…";
+"More addons answering…" = "D’autres addons répondent…";
+"No Streams" = "Aucun flux";
+"Your addons may not have this one yet." = "Vos addons ne l’ont peut-être pas encore.";
+"Nothing matches those filters." = "Rien ne correspond à ces filtres.";
+
+/* Title page */
+"Resume" = "Reprendre";
+"Resume S%lld, E%lld" = "Reprendre S%lld, É%lld";
+"Play S%lld, E%lld" = "Lire S%lld, É%lld";
+"Mark as Unwatched" = "Marquer comme non vu";
+"Mark as Watched" = "Marquer comme vu";
+"Mark Up to Here as Watched" = "Marquer comme vu jusqu’ici";
+"Trailer" = "Bande-annonce";
+"Reviews" = "Avis";
+"Stop Reminding Me" = "Ne plus me le rappeler";
+"Remind Me" = "Me le rappeler";
+"Choose a Stream" = "Choisir un flux";
+"Season" = "Saison";
+"Specials" = "Épisodes spéciaux";
+"Season %lld" = "Saison %lld";
+"Cast & Crew" = "Distribution et équipe";
+"Director" = "Réalisation";
+
+/* Tracking */
+"For %@, on this phone. What you watch past 80%% is marked watched there, and what's watched on Trakt or Simkl shows here when you open a title." = "Pour %@, sur ce téléphone. Ce que vous regardez au-delà de 80 %% y est marqué comme vu, et ce qui est vu sur Trakt ou Simkl apparaît ici quand vous ouvrez un titre.";
+"Not set up in this version of Hank yet" = "Pas encore disponible dans cette version de Hank";
+"Waiting for the sign-in…" = "En attente de la connexion…";
+"Connected as %@" = "Connecté en tant que %@";
+"Signed out: connect again" = "Déconnecté : reconnectez-vous";
+"Not connected" = "Non connecté";
+"Enter this code there: %@" = "Saisissez ce code là-bas : %@";
+"Disconnect" = "Déconnecter";
+"Connect" = "Connecter";
+"Plays it" = "La lit";
+"Infuse can't open this stream. Playing it here." = "Infuse ne peut pas ouvrir ce flux. Lecture ici.";
+"This stream's link can't be played here." = "Le lien de ce flux ne peut pas être lu ici.";

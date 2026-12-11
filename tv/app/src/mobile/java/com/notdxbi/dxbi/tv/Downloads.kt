@@ -49,6 +49,8 @@ import kotlin.concurrent.thread
  */
 @OptIn(UnstableApi::class)
 object Downloads {
+    /** A subtitle file is a few hundred KB at most: anything past this isn't one */
+    private const val MAX_SUBTITLE_BYTES = 5L * 1024 * 1024
 
     class Item(val id: String, val stream: JSONObject, val state: Int, val percent: Float, val bytes: Long, val total: Long, val stopped: Boolean, val watchedAt: Long) {
         val title: String get() = stream.optString("title")
@@ -113,9 +115,9 @@ object Downloads {
         dirs.forEachIndexed { i, d ->
             if (d == null) return@forEachIndexed
             val free = runCatching { StatFs(d.path).availableBytes }.getOrDefault(-1L)
-            out += Place(i, if (i == 0) "Phone storage" else if (dirs.size > 2) "Memory card $i" else "Memory card", File(d, "downloads"), free)
+            out += Place(i, if (i == 0) app.getString(R.string.phone_storage) else if (dirs.size > 2) app.getString(R.string.memory_card_number, i) else app.getString(R.string.memory_card), File(d, "downloads"), free)
         }
-        if (out.isEmpty()) out += Place(0, "Phone storage", File(app.filesDir, "downloads"), runCatching { StatFs(app.filesDir.path).availableBytes }.getOrDefault(-1L))
+        if (out.isEmpty()) out += Place(0, app.getString(R.string.phone_storage), File(app.filesDir, "downloads"), runCatching { StatFs(app.filesDir.path).availableBytes }.getOrDefault(-1L))
         return out
     }
 
@@ -231,7 +233,7 @@ object Downloads {
         val url = stream.optString("url")
         if (url.isEmpty() || stream.optBoolean("torrent")) {
             // (a torrent the page started playing: its address only lasts while it plays)
-            toast(app, "Couldn't download that one. Try Download again from the stream's ⋮ menu.", long = true)
+            toast(app, app.getString(R.string.download_torrent_playing), long = true)
             return false
         }
         // (a stream played through the page names its title in its player address:
@@ -247,10 +249,10 @@ object Downloads {
         val id = (if (metaId.isNotEmpty()) "$metaId:$videoId" else "${stream.optString("hash").hashCode()}-$videoId").replace(Regex("[^\\w:.-]"), "_")
         val old = _items.value.firstOrNull { it.id == id }
         if (old != null && !old.failed) {
-            if (!quiet) toast(app, if (old.done) "Already downloaded" else "Already downloading")
+            if (!quiet) toast(app, app.getString(if (old.done) R.string.already_downloaded else R.string.already_downloading))
             return false
         }
-        if (!quiet) toast(app, "Downloading ${listOf(stream.optString("title"), stream.optString("subtitle")).filter { it.isNotEmpty() }.joinToString(" · ")}")
+        if (!quiet) toast(app, app.getString(R.string.downloading_title, listOf(stream.optString("title"), stream.optString("subtitle")).filter { it.isNotEmpty() }.joinToString(" · ")))
         prefs.edit().remove("watched:$id").remove("pos:$id").apply()
         thread(name = "dxbi-download-prepare") {
             stream.optJSONObject("headers")?.takeIf { it.length() > 0 }?.let { prefs.edit().putString("headers:$url", it.toString()).apply() }
@@ -266,10 +268,22 @@ object Downloads {
                 val ok = runCatching {
                     http.newCall(Request.Builder().url(s.optString("url")).build()).execute().use { r ->
                         if (!r.isSuccessful) return@use false
-                        file.outputStream().use { out -> r.body!!.byteStream().copyTo(out) }
-                        true
+                        // (capped: an addon's "subtitle" that's really gigabytes would fill the phone)
+                        file.outputStream().use { out ->
+                            val input = r.body!!.byteStream()
+                            val buf = ByteArray(16 * 1024)
+                            var total = 0L
+                            var n = input.read(buf)
+                            while (n >= 0 && total + n <= MAX_SUBTITLE_BYTES) {
+                                out.write(buf, 0, n)
+                                total += n
+                                n = input.read(buf)
+                            }
+                            n < 0
+                        }
                     }
                 }.getOrDefault(false)
+                if (!ok) file.delete()
                 // (addons' links often have no extension: the file's first line says what it is)
                 val named = if (!ok) file else runCatching {
                     val head = file.inputStream().use { input -> ByteArray(512).let { b -> String(b, 0, maxOf(0, input.read(b)), Charsets.UTF_8) } }.trimStart('\uFEFF', ' ', '\r', '\n')
@@ -376,7 +390,7 @@ object Downloads {
                 Thread.sleep(800) // (the running ones let go of their files)
                 val files = from.walkTopDown().filter { it.isFile }.toList()
                 val total = files.sumOf { it.length() }.coerceAtLeast(1)
-                if (place.free in 0 until total + 100_000_000L) error("Not enough space there: it needs ${"%.1f".format(total / 1e9)} GB.")
+                if (place.free in 0 until total + 100_000_000L) error(app.getString(R.string.move_no_space, "%.1f".format(total / 1e9)))
                 var copied = 0L
                 for (f in files) {
                     val to = File(place.dir, f.relativeTo(from).path)
@@ -393,7 +407,7 @@ object Downloads {
                     } }
                 }
                 // a full phone is when people move, and when saving can fail: then keep the old copy
-                if (!prefs.edit().putInt("storage", place.index).commit()) error("Couldn't save the new place.")
+                if (!prefs.edit().putInt("storage", place.index).commit()) error(app.getString(R.string.move_cant_save))
                 from.deleteRecursively()
                 handler.post {
                     // start again as a new process, in the new place
@@ -404,7 +418,7 @@ object Downloads {
             } catch (e: Exception) {
                 place.dir.deleteRecursively()
                 manager?.resumeDownloads()
-                handler.post { failed(e.message ?: "Couldn't move them.") }
+                handler.post { failed(e.message ?: app.getString(R.string.move_failed)) }
             }
         }
     }

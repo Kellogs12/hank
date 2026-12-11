@@ -8,6 +8,8 @@ import vm from "node:vm";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const source = readFileSync(join(root, "dxbi.plugin.js"), "utf8").replace(/\r\n/g, "\n");
+// Hank's t(), which the sliced code calls (English: no interface language here)
+const i18n = source.slice(source.indexOf("  const UI_LANGS ="), source.indexOf("  // Stremio Web can drop window.core"));
 const from = source.indexOf("  const DEBRID_ACCOUNTS = {");
 const to = source.indexOf("\n  };\n", source.indexOf("  const debridAccounts = {", from));
 assert.ok(from > 0 && to > from, "debrid accounts found");
@@ -31,7 +33,7 @@ const ctx = {
     return { status, ok: status < 400, json: async () => body };
   },
 };
-vm.runInNewContext(`${source.slice(from, to + 5)}\n${source.slice(rFrom, rTo + 4)}\nthis.debridAccounts = debridAccounts; this.debridFetch = debridFetch; this.DEBRID_ACCOUNTS = DEBRID_ACCOUNTS; this.redact = redact;`, ctx);
+vm.runInNewContext(`${i18n}\n${source.slice(from, to + 5)}\n${source.slice(rFrom, rTo + 4)}\nthis.debridAccounts = debridAccounts; this.debridFetch = debridFetch; this.DEBRID_ACCOUNTS = DEBRID_ACCOUNTS; this.redact = redact;`, ctx);
 const { debridAccounts: d, redact } = ctx;
 const stored = () => JSON.parse(saved.get("dxbi.debrid") || "{}");
 

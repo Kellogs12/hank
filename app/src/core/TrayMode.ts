@@ -23,7 +23,8 @@ export default class TrayMode {
         this.getWindow = getWindow;
         app.on("before-quit", () => { this.quitting = true; });
         ipcMain.on(IPC_CHANNELS.TRAY_STATUS, (event) => { event.returnValue = this.isEnabled(); });
-        ipcMain.on(IPC_CHANNELS.TRAY_SET_ENABLED, (_, on: boolean) => this.set(on));
+        // (it also sets start-at-login: only a real yes or no from the switch)
+        ipcMain.on(IPC_CHANNELS.TRAY_SET_ENABLED, (_, on: unknown) => { if (typeof on === "boolean") this.set(on); });
         if (this.isEnabled()) this.showIcon();
     }
 

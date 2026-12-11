@@ -169,15 +169,18 @@ class PlayerActivity : AppCompatActivity() {
     private lateinit var skipButton: TextView
     // A torrent played on the TV itself: how it's going, while the picture waits for it
     private var torrent = false
+    // (what it last showed, so only that is hidden, never a message shown since)
+    private var torrentText: String? = null
     private val torrentStatus = object : Runnable {
         override fun run() {
             val exo = player
             val waiting = exo == null || exo.playbackState == Player.STATE_BUFFERING || exo.playbackState == Player.STATE_IDLE
             val text = if (torrent && waiting) TorrentEngine.status() else null
             if (text != null) {
+                torrentText = text
                 seekFlash.text = text
                 seekFlash.visibility = View.VISIBLE
-            } else if (seekFlash.text.contains("peer") || seekFlash.text.startsWith("Finding")) {
+            } else if (torrentText != null && seekFlash.text.toString() == torrentText) {
                 seekFlash.visibility = View.GONE
             }
             handler.postDelayed(this, 700)
@@ -190,7 +193,7 @@ class PlayerActivity : AppCompatActivity() {
                 val format = android.text.format.DateFormat.getTimeFormat(this@PlayerActivity)
                 val left = if (exo.duration > 0) ((exo.duration - exo.currentPosition) / exo.playbackParameters.speed).toLong() else 0L
                 val now = System.currentTimeMillis()
-                clock.text = format.format(now) + if (left > 0) " · Ends at ${format.format(now + left)}" else ""
+                clock.text = format.format(now) + if (left > 0) " · " + getString(R.string.ends_at, format.format(now + left)) else ""
             }
             handler.postDelayed(this, 1000)
         }
@@ -251,7 +254,7 @@ class PlayerActivity : AppCompatActivity() {
 
         val url = stream.optString("url")
         if (url.isEmpty()) {
-            finishWith(error = "no stream address")
+            finishWith(error = getString(R.string.error_no_address))
             return
         }
 
@@ -374,10 +377,9 @@ class PlayerActivity : AppCompatActivity() {
                 }
                 lastError = (if (torrent) TorrentEngine.failed() else null) ?: describe(error)
                 // A phone: a format this player can't handle may play in another app. Handed on, it
-                // closes without an error (the page would otherwise move on to another stream)
-                if (!torrent && cantHandle(error) && Phone.offerOtherApp(this@PlayerActivity, stream, lastError ?: "") { elsewhere ->
-                        finishWith(error = if (elsewhere) null else lastError)
-                    }) return
+                // closes without an error when that app does (the page would otherwise move on to
+                // another stream), with where it got to
+                if (!torrent && cantHandle(error) && extras?.offerElsewhere(lastError ?: "") { finishWith(error = lastError) } == true) return
                 finishWith(error = lastError)
             }
 
@@ -467,9 +469,9 @@ class PlayerActivity : AppCompatActivity() {
             return
         }
         skipButton.text = when (seg.type) {
-            "intro" -> "Skip intro"
-            "recap" -> "Skip recap"
-            else -> "Skip credits"
+            "intro" -> getString(R.string.skip_intro)
+            "recap" -> getString(R.string.skip_recap)
+            else -> getString(R.string.skip_credits)
         }
         skipButton.visibility = View.VISIBLE
         if (!controls.visible) skipButton.requestFocus()
@@ -575,11 +577,11 @@ class PlayerActivity : AppCompatActivity() {
         if (asking != null || closed || !exo.isPlaying) return
         if (SleepTimer.due(exo)) {
             SleepTimer.cancel()
-            ask("Sleep timer", "Paused. Sleep well.", "Keep watching")
+            ask(getString(R.string.sleep_timer), getString(R.string.sleep_paused), getString(R.string.keep_watching))
         } else if (!sleepChecked) {
             sleepChecked = true
             // (not in a watch party: the pause would stop everyone's)
-            if (stillWatching && !party && System.currentTimeMillis() - SleepTimer.lastInput > SleepTimer.STILL_AFTER_MS) ask("Are you still watching?", null, "Continue watching")
+            if (stillWatching && !party && System.currentTimeMillis() - SleepTimer.lastInput > SleepTimer.STILL_AFTER_MS) ask(getString(R.string.still_watching), null, getString(R.string.continue_watching))
         }
     }
 
@@ -590,7 +592,7 @@ class PlayerActivity : AppCompatActivity() {
             .setTitle(title)
             .setMessage(text)
             .setPositiveButton(resume) { _, _ -> player?.play() }
-            .setNegativeButton("Back to browsing") { _, _ -> finishWith() }
+            .setNegativeButton(R.string.back_to_browsing) { _, _ -> finishWith() }
             .setOnDismissListener {
                 asking = null
                 SleepTimer.lastInput = System.currentTimeMillis()
@@ -791,16 +793,16 @@ class PlayerActivity : AppCompatActivity() {
     )
 
     private fun describe(error: PlaybackException): String = when (error.errorCode) {
-        PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS -> "the server refused it"
+        PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS -> getString(R.string.error_refused)
         PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
-        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> "the connection failed"
+        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> getString(R.string.error_connection)
         PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
         PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
         PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES ->
             // No software decoders are bundled: DTS and TrueHD audio (common in BluRay rips) only play
             // on TVs that decode them
-            "this ${if (extras != null) "phone" else "TV"} can't decode its video or audio format (DTS and TrueHD audio often can't play: pick a release with AAC, AC3 or DD+ audio)"
-        PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED -> "its file format isn't supported"
+            getString(if (extras != null) R.string.error_decode_phone else R.string.error_decode_tv)
+        PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED -> getString(R.string.error_format)
         else -> error.errorCodeName.removePrefix("ERROR_CODE_").lowercase().replace('_', ' ')
     }
 

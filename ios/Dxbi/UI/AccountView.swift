@@ -31,7 +31,7 @@ struct WelcomeView: View {
                 }
                 .padding(.top, 20)
                 if let problem { Text(problem).font(.footnote).foregroundStyle(.red).multilineTextAlignment(.center) }
-                PrimaryPill(label: busy ? "Signing In…" : "Sign In", icon: "person.fill") { signIn() }
+                PrimaryPill(label: busy ? String(localized: "Signing In…") : String(localized: "Sign In"), icon: "person.fill") { signIn() }
                     .disabled(busy || email.isEmpty || password.isEmpty || !stremio.ready)
                 if !stremio.ready {
                     Label("Starting Stremio…", systemImage: "hourglass").font(.footnote).foregroundStyle(Dx.faint)
@@ -76,7 +76,7 @@ struct AccountView: View {
                     HStack(spacing: 14) {
                         Avatar(email: stremio.account?.email).scaleEffect(1.6).frame(width: 52, height: 52)
                         VStack(alignment: .leading) {
-                            Text(stremio.account?.email ?? "Not signed in").font(.headline)
+                            Text(stremio.account?.email ?? String(localized: "Not signed in")).font(.headline)
                             Text(stremio.account?.signedIn == true ? "Stremio account" : "Using Hank without an account").font(.footnote).foregroundStyle(Dx.muted)
                         }
                     }
@@ -197,7 +197,7 @@ struct AddonsView: View {
         Task {
             let problem = await work()
             busy = nil
-            if let problem { stremio.show(problem) } else if key == "link" { link = ""; stremio.show("Installed") }
+            if let problem { stremio.show(problem) } else if key == "link" { link = ""; stremio.show(String(localized: "Installed")) }
             stremio.loadAddons()
         }
     }
@@ -222,7 +222,7 @@ struct DxbiSettingsView: View {
             if let settings {
                 let groups = settings.reduce(into: [String]()) { if !$0.contains($1.group) { $0.append($1.group) } }
                 ForEach(groups, id: \.self) { group in
-                    Section(group.isEmpty ? "General" : group) {
+                    Section(group.isEmpty ? String(localized: "General") : group) {
                         ForEach(settings.filter { $0.group == group }) { s in SettingRow(setting: s) { json in save(s, json) } }
                     }
                 }
@@ -282,7 +282,7 @@ struct PlaybackSettingsView: View {
             Section {
                 Picker("Play videos in", selection: $stremio.otherApp) {
                     Text("Hank").tag(String?.none)
-                    ForEach(OtherApp.all) { app in Text(app.name + (app.installed ? "" : " (not installed)")).tag(String?.some(app.id)) }
+                    ForEach(OtherApp.all) { app in Text(app.name + (app.installed ? "" : String(localized: " (not installed)"))).tag(String?.some(app.id)) }
                 }
             } footer: {
                 Text("Hank's player plays almost anything. Another app keeps no watch progress in Stremio.")
@@ -309,17 +309,19 @@ struct PlaybackSettingsView: View {
 }
 
 private struct LanguagePicker: View {
-    var title: String
+    var title: LocalizedStringKey
     var value: String
     var onPick: (String) -> Void
     private static let languages: [(String, String)] = [
-        ("eng", "English"), ("spa", "Spanish"), ("fre", "French"), ("ger", "German"), ("ita", "Italian"), ("por", "Portuguese"),
-        ("ara", "Arabic"), ("urd", "Urdu"), ("hin", "Hindi"), ("tur", "Turkish"), ("rus", "Russian"), ("jpn", "Japanese"),
-        ("kor", "Korean"), ("chi", "Chinese"), ("dut", "Dutch"), ("pol", "Polish"), ("swe", "Swedish"), ("per", "Persian"),
+        ("eng", String(localized: "English")), ("spa", String(localized: "Spanish")), ("fre", String(localized: "French")), ("ger", String(localized: "German")),
+        ("ita", String(localized: "Italian")), ("por", String(localized: "Portuguese")), ("ara", String(localized: "Arabic")), ("urd", String(localized: "Urdu")),
+        ("hin", String(localized: "Hindi")), ("tur", String(localized: "Turkish")), ("rus", String(localized: "Russian")), ("jpn", String(localized: "Japanese")),
+        ("kor", String(localized: "Korean")), ("chi", String(localized: "Chinese")), ("dut", String(localized: "Dutch")), ("pol", String(localized: "Polish")),
+        ("swe", String(localized: "Swedish")), ("per", String(localized: "Persian")),
     ]
     var body: some View {
         Picker(title, selection: Binding(get: { value }, set: onPick)) {
-            if !Self.languages.contains(where: { $0.0 == value }) { Text(value.isEmpty ? "Default" : value).tag(value) }
+            if !Self.languages.contains(where: { $0.0 == value }) { Text(value.isEmpty ? String(localized: "Default") : value).tag(value) }
             ForEach(Self.languages, id: \.0) { Text($0.1).tag($0.0) }
         }
     }

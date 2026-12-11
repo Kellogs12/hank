@@ -111,7 +111,10 @@ const libraryPacks = {
     ],
   },
 };
+// Hank's t(), which the phone api calls (English: no interface language here)
+const { t } = vm.runInNewContext(`${plugin.slice(plugin.indexOf("  const UI_LANGS ="), plugin.indexOf("  // Stremio Web can drop window.core"))}\n({ t })`, {});
 const libraryPhone = vm.runInNewContext(`({${phone}})`, {
+  t,
   AbortSignal: { timeout: () => undefined },
   Date,
   Map,

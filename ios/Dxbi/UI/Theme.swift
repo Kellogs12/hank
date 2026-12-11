@@ -16,7 +16,7 @@ enum Dx {
 struct Logo: View {
     var size: CGFloat = 30
     var body: some View {
-        Text("HANK")
+        Text(verbatim: "HANK")
             .font(.custom("BebasNeue-Regular", size: size))
             .foregroundStyle(Dx.accent)
             .shadow(color: Dx.accent.opacity(0.55), radius: size / 5)
@@ -192,16 +192,16 @@ extension View {
 /** "S1, E3" from Stremio's video id (tt0000:1:3) */
 func episodeLabel(_ videoId: String?) -> String? {
     guard let parts = videoId?.split(separator: ":"), parts.count >= 3, let s = Int(parts[parts.count - 2]), let e = Int(parts[parts.count - 1]) else { return nil }
-    return "S\(s), E\(e)"
+    return String(localized: "S\(s), E\(e)")
 }
 
 func typeName(_ type: String) -> String {
     switch type {
-    case "movie": "Movie"
-    case "series": "TV Show"
-    case "anime": "Anime"
-    case "channel": "Channel"
-    case "tv": "Live TV"
+    case "movie": String(localized: "Movie")
+    case "series": String(localized: "TV Show")
+    case "anime": String(localized: "Anime")
+    case "channel": String(localized: "Channel")
+    case "tv": String(localized: "Live TV")
     default: type.capitalized
     }
 }

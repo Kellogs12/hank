@@ -42,6 +42,14 @@ targets:
       path: Dxbi/Info.plist
       properties:
         CFBundleDisplayName: Hank
+        # The languages Hank's own screens are in (Dxbi/*.lproj); iOS picks one from the phone's language list
+        CFBundleLocalizations:
+          - en
+          - es
+          - fr
+          - de
+          - pt-BR
+          - it
         DxbiUpdateRepo: $(DXBI_UPDATE_REPO)
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
@@ -67,6 +75,10 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         # A streaming server on the network (Stremio or dx.bi on a computer) plays torrents for the phone
         NSLocalNetworkUsageDescription: Hank looks for a Stremio streaming server on your network to play torrents.
+        # Stays open: Downloads fetch addons' streams and subtitles with URLSession, which ATS governs,
+        # and plenty of addons serve them over plain http from hosts on the internet.
+        # NSAllowsLocalNetworking would cover only streaming servers on the network, and
+        # NSAllowsArbitraryLoadsForMedia only AVFoundation (mpv does its own networking)
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
         # "Play in another app"
@@ -76,10 +88,12 @@ targets:
           - vlc
           - outplayer
           - senplayer
+        # (not stremio: Hank had no screen for those links and dropped them, and they belong to Stremio's app)
         CFBundleURLTypes:
-          - CFBundleURLName: com.notdxbi.dxbi.stremio
+          # Infuse's way back, with where it got to (Hank's own: Stremio's app may also have stremio:)
+          - CFBundleURLName: com.notdxbi.dxbi.callback
             CFBundleURLSchemes:
-              - stremio
+              - hank
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.notdxbi.dxbi.ios

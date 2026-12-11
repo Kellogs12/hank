@@ -3,6 +3,7 @@ package com.notdxbi.dxbi.tv.phone
 import android.content.Context
 import com.notdxbi.dxbi.tv.Cast
 import com.notdxbi.dxbi.tv.Phone
+import com.notdxbi.dxbi.tv.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -64,6 +65,7 @@ class Stremio(context: Context, val engine: Engine, private val scope: Coroutine
     val myList = MutableStateFlow(saved("x.myList").objects().map { ListRow(it.optString("name"), it.optJSONArray("items").objects().map(Title::from)) })
     val forYou = MutableStateFlow<ListRow?>(saved("x.forYou").objects().firstOrNull()?.let { ListRow(it.optString("name"), it.optJSONArray("items").objects().map(Title::from)) })
     val airing = MutableStateFlow(saved("x.airing").objects().map(Airing::from))
+    val homeRows = MutableStateFlow(saved("x.homeRows").objects().map(HomeRow::from))
     val layout = MutableStateFlow(HomeLayout.from(cache.getString("x.layout", null)?.let { runCatching { JSONObject(it) }.getOrNull() }))
     val viewers = MutableStateFlow<List<Viewer>>(emptyList())
     val viewer = MutableStateFlow<Viewer?>(null)
@@ -152,6 +154,16 @@ class Stremio(context: Context, val engine: Engine, private val scope: Coroutine
                 airing.value = it.objects().map(Airing::from)
                 cache.edit().putString("x.airing", it.toString()).apply()
             }
+            // Your debrid cloud and From your Letterboxd fetch from the internet too, for up to 15 seconds:
+            // alongside the rest. (An older plugin has no homeRows: the answer is null and Home stays as it was)
+            launch {
+                (dx("phone.homeRows") as? JSONArray)?.let {
+                    val rows = it.objects()
+                    homeRows.value = rows.map(HomeRow::from)
+                    // (the debrid files only while the app's open, as the plugin keeps them: their names say what's in the account)
+                    cache.edit().putString("x.homeRows", JSONArray(rows.filter { r -> r.optString("kind") != "debrid" }).toString()).apply()
+                }
+            }
             // The billboard and Because you watched fetch from the internet: they can take a few seconds
             (dx("phone.billboard") as? JSONArray)?.let {
                 if (it.length() > 0 || billboard.value.isEmpty()) {
@@ -226,7 +238,7 @@ class Stremio(context: Context, val engine: Engine, private val scope: Coroutine
             }.getOrNull()
             val stream = answer?.optJSONObject("stream")
             if (stream != null) com.notdxbi.dxbi.tv.Downloads.add(app, stream.toString())
-            else com.notdxbi.dxbi.tv.Downloads.toast(app, answer?.optString("error")?.ifEmpty { null } ?: "Couldn't download that one. Try again.", long = true)
+            else com.notdxbi.dxbi.tv.Downloads.toast(app, answer?.optString("error")?.ifEmpty { null } ?: app.getString(R.string.download_failed_try_again), long = true)
             return@launch
         }
         // the Cast SDK only answers on the main thread (elsewhere it throws, which read as "not connected")
@@ -249,6 +261,25 @@ class Stremio(context: Context, val engine: Engine, private val scope: Coroutine
     }
     private var plays = 0
 
+    /** A file from Your debrid cloud: its service unlocks a link, which plays in dx.bi's own player */
+    fun playCloud(file: CloudFile) = scope.launch {
+        val answer = runCatching {
+            engine.call("dx", JSONObject().put("method", "phone.debridCloudPlay").put("args", JSONArray().put(file.id)), 45_000) as? JSONObject
+        }.getOrNull()
+        val url = answer?.text("url")
+        // (the plugin only gives https links; checked again here, as it goes straight to the player)
+        if (url == null || android.net.Uri.parse(url).let { it.scheme != "https" || it.host.isNullOrEmpty() }) {
+            com.notdxbi.dxbi.tv.Downloads.toast(app, answer?.text("error") ?: "Couldn't get a link to play that. Try again in a moment.", long = true)
+            return@launch
+        }
+        val stream = JSONObject().put("url", url).put("title", answer?.text("title") ?: file.name)
+        app.startActivity(
+            android.content.Intent(app, com.notdxbi.dxbi.tv.PlayerActivity::class.java)
+                .putExtra(com.notdxbi.dxbi.tv.PlayerActivity.EXTRA_STREAM, stream.toString())
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }
+
     /**
      * The stream to download for one film or episode in a quality ("best", "2160", "1080", "720",
      * "small"): dx.bi picks it from the addons (checking its link is really ready), with subtitles.
@@ -256,8 +287,8 @@ class Stremio(context: Context, val engine: Engine, private val scope: Coroutine
      */
     suspend fun downloadStream(type: String, metaId: String, videoId: String, quality: String): Result<JSONObject> = runCatching {
         val args = JSONObject().put("method", "phone.download").put("args", JSONArray(listOf(type, metaId, videoId, quality)))
-        val answer = engine.call("dx", args, 60_000) as? JSONObject ?: error("Hank didn't answer. Try again.")
-        answer.optJSONObject("stream") ?: error(answer.optString("error").ifEmpty { "Couldn't find a stream to download." })
+        val answer = engine.call("dx", args, 60_000) as? JSONObject ?: error(app.getString(R.string.hank_no_answer))
+        answer.optJSONObject("stream") ?: error(answer.optString("error").ifEmpty { app.getString(R.string.download_no_stream) })
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -308,9 +339,9 @@ class Stremio(context: Context, val engine: Engine, private val scope: Coroutine
         ask("signIn", JSONObject().put("email", email).put("password", password))
         val answer = withTimeoutOrNull(20_000) {
             engine.events.filter { it.first == "UserAuthenticated" || it.first == "Error" }.first()
-        } ?: return "Hank couldn't connect. Check your connection and try again."
+        } ?: return app.getString(R.string.sign_in_no_connection)
         if (answer.first == "UserAuthenticated") return null
-        return answer.second?.optJSONObject("error")?.text("message") ?: "That email and password didn't work."
+        return answer.second?.optJSONObject("error")?.text("message") ?: app.getString(R.string.sign_in_wrong)
     }
 
     fun signOut() = scope.launch {
@@ -375,7 +406,7 @@ class Stremio(context: Context, val engine: Engine, private val scope: Coroutine
         after()
         null
     } catch (e: Exception) {
-        e.message ?: "That didn't work"
+        e.message ?: app.getString(R.string.didnt_work)
     }
 
     // ---------------------------------------------------------------------------------------------

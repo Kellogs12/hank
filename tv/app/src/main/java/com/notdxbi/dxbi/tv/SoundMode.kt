@@ -1,6 +1,7 @@
 package com.notdxbi.dxbi.tv
 
 import androidx.annotation.OptIn
+import androidx.annotation.StringRes
 import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor.AudioFormat
 import androidx.media3.common.audio.BaseAudioProcessor
@@ -23,13 +24,13 @@ import kotlin.math.sqrt
  */
 @OptIn(UnstableApi::class)
 class SoundMode : BaseAudioProcessor() {
-    class Mode(val label: String, val centre: Float, val surround: Float, val low: Float, val presence: Float, val threshold: Float, val ratio: Float, val makeup: Float)
+    class Mode(@StringRes val label: Int, val centre: Float, val surround: Float, val low: Float, val presence: Float, val threshold: Float, val ratio: Float, val makeup: Float)
 
     companion object {
         val MODES = listOf(
-            Mode("Normal", 0.707f, 0.707f, 0f, 0f, 0f, 1f, 1f),
-            Mode("Dialogue boost", 1.2f, 0.5f, -3f, 5f, -26f, 3f, 1.4f),
-            Mode("Night mode", 1.2f, 0.45f, -6f, 4f, -42f, 8f, 2.4f),
+            Mode(R.string.normal, 0.707f, 0.707f, 0f, 0f, 0f, 1f, 1f),
+            Mode(R.string.sound_dialogue, 1.2f, 0.5f, -3f, 5f, -26f, 3f, 1.4f),
+            Mode(R.string.sound_night, 1.2f, 0.45f, -6f, 4f, -42f, 8f, 2.4f),
         )
     }
 

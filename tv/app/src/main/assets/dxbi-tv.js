@@ -28,6 +28,10 @@
   };
 
   const PLUGIN = "dxbi.plugin.js";
+  // The plugin owns the translations table: these screens share it through window.__dxbi.t, and say
+  // it in English until the plugin has loaded
+  const t = (text, vars) => (window.__dxbi && window.__dxbi.t ? window.__dxbi.t(text, vars)
+    : vars ? text.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m)) : text);
   const tv = (window.__dxbiTv = {});
   // problem reports (the plugin's `report`) add these
   tv.deviceInfo = () => native.deviceInfo();
@@ -64,8 +68,29 @@
   tv.torrentDownloads = PHONE && !!bridge.torrentUrl;
   // Words written for a TV, as a phone shows them
   // (and words written for a computer, as a TV or phone shows them: settings said "on this PC only")
+  // The same swap in Hank's other languages, as its translations word it: [words for a computer, on a
+  // TV, on a phone] and [words for a TV, on a phone]
+  const DEVICE_WORDS = {
+    es: { pc: [[/\beste (PC|ordenador)\b/g, "esta TV", "este móvil"]], tv: [[/\besta TV\b/g, "este móvil"]] },
+    fr: { pc: [[/\b(ce PC|cet ordinateur)\b/g, "cette TV", "ce téléphone"]], tv: [[/\bcette TV\b/g, "ce téléphone"]] },
+    de: {
+      pc: [[/\bdiesem (PC|Computer)\b/g, "diesem Fernseher", "diesem Handy"], [/\bdiesen (PC|Computer)\b/g, "diesen Fernseher", "dieses Handy"], [/\bdieser (PC|Computer)\b/g, "dieser Fernseher", "dieses Handy"]],
+      tv: [[/\bdiesem Fernseher\b/g, "diesem Handy"], [/\b(diesen|dieser) Fernseher\b/g, "dieses Handy"]],
+    },
+    pt: {
+      pc: [[/\bneste (PC|computador)\b/g, "nesta TV", "neste celular"], [/\bdeste (PC|computador)\b/g, "desta TV", "deste celular"], [/\beste (PC|computador)\b/g, "esta TV", "este celular"]],
+      tv: [[/\bnesta TV\b/g, "neste celular"], [/\bdesta TV\b/g, "deste celular"], [/\besta TV\b/g, "este celular"]],
+    },
+    it: { pc: [[/\bquesto (PC|computer)\b/g, "questa TV", "questo telefono"]], tv: [[/\bquesta TV\b/g, "questo telefono"]] },
+  };
   const forDevice = (text) => {
     if (typeof text !== "string") return text;
+    const words = DEVICE_WORDS[window.__dxbi && window.__dxbi.language ? window.__dxbi.language() : "en"];
+    if (words) {
+      for (const [from, onTv, onPhone] of words.pc) text = text.replace(from, PHONE ? onPhone : onTv);
+      if (PHONE) for (const [from, onPhone] of words.tv) text = text.replace(from, onPhone);
+      return text;
+    }
     const own = PHONE ? "this phone" : "this TV";
     text = text.replace(/\bthis PC\b/g, own).replace(/\bthis computer\b/g, own);
     if (!PHONE) return text;
@@ -167,8 +192,8 @@
     // the TV's saved settings, so changes in dx.bi settings never took effect)
     registerSettings: async (plugin, schema) => { schemas[plugin] = schema; },
     onSettingsSaved: (plugin, callback) => { (savedListeners[plugin] = savedListeners[plugin] || []).push(callback); },
-    showAlert: (type, title, message, buttons) => dialog({ title, message, buttons: buttons && buttons.length ? buttons : ["OK"] }),
-    showPrompt: (plugin, title, message, defaultValue) => dialog({ title, message, buttons: ["OK", "Cancel"], input: defaultValue == null ? "" : String(defaultValue) })
+    showAlert: (type, title, message, buttons) => dialog({ title, message, buttons: buttons && buttons.length ? buttons : [t("OK")] }),
+    showPrompt: (plugin, title, message, defaultValue) => dialog({ title, message, buttons: [t("OK"), t("Cancel")], input: defaultValue == null ? "" : String(defaultValue) })
       .then((r) => (r && r.button === 0 ? r.value : null)),
     // dx.bi's "Open in mpv / VLC" goes to the app's own player here
     launchExternalPlayer: async (player, url) => {
@@ -304,33 +329,33 @@
     return true;
   }
 
-  const serverName = (url) => /\/\/127\.0\.0\.1:/.test(url) ? "This TV (Stremio's app)" : url.replace(/^http:\/\/|\/$/g, "");
+  const serverName = (url) => /\/\/127\.0\.0\.1:/.test(url) ? t("This TV (Stremio's app)") : url.replace(/^http:\/\/|\/$/g, "");
 
   // Resolves true once a server has been picked. `playHere`: a stream is waiting, so if there's no
   // server the choice to let this TV play it is still there
   async function findServer(playHere) {
     for (;;) {
-      toast("Looking for Hank on your network…", 6000);
+      toast(t("Looking for Hank on your network…"), 6000);
       const urls = await scanForServers();
       document.querySelectorAll(".dxtv-toast").forEach((n) => n.remove());
       if (!urls.length) {
         const again = await dialog({
-          title: "No streaming server found",
-          message: "Open Hank or Stremio on a computer connected to the same network as this TV, leave it running, then try again. On Windows, it also has to be allowed through the firewall on private networks.\n\nDebrid streams play without a streaming server.",
-          buttons: playHere ? ["Try again", "Play it on this TV", "Close"] : ["Try again", "Close"],
+          title: t("No streaming server found"),
+          message: t("Open Hank or Stremio on a computer connected to the same network as this TV, leave it running, then try again. On Windows, it also has to be allowed through the firewall on private networks.\n\nDebrid streams play without a streaming server."),
+          buttons: playHere ? [t("Try again"), t("Play it on this TV"), t("Close")] : [t("Try again"), t("Close")],
         });
         if (again === 0) continue;
         if (playHere && again === 1) playHere();
         return false;
       }
       const pick = await dialog({
-        title: urls.length === 1 ? "Streaming server found" : "Streaming servers found",
-        message: "Torrents will play through the one you pick. Keep it running while you watch.",
-        buttons: [...urls.map(serverName), "Cancel"],
+        title: urls.length === 1 ? t("Streaming server found") : t("Streaming servers found"),
+        message: t("Torrents will play through the one you pick. Keep it running while you watch."),
+        buttons: [...urls.map(serverName), t("Cancel")],
       });
       if (pick < 0 || pick >= urls.length) return false;
       const ok = await useServer(urls[pick]);
-      toast(ok ? `Using the streaming server at ${serverName(urls[pick])}` : "Couldn't change the streaming server. Try again from Settings.", 5000);
+      toast(ok ? t("Using the streaming server at {server}", { server: serverName(urls[pick]) }) : t("Couldn't change the streaming server. Try again from Settings."), 5000);
       return ok;
     }
   }
@@ -338,22 +363,22 @@
   // Report a problem: a description typed with the remote, then the plugin's report goes to the developer
   const reportProblem = tv.reportProblem = async () => {
     const dx = window.__dxbi;
-    if (!dx || !dx.report) { toast("Hank hasn't finished loading yet. Try again in a moment."); return; }
+    if (!dx || !dx.report) { toast(t("Hank hasn't finished loading yet. Try again in a moment.")); return; }
     const r = await dialog({
-      title: "Report a problem",
-      message: "What went wrong, and what were you doing? Hank adds its version, this TV's model, your settings, addon names and recent errors. No passwords, keys or stream links are sent.",
-      buttons: ["Send report", "Cancel"],
+      title: t("Report a problem"),
+      message: t("What went wrong, and what were you doing? Hank adds its version, this TV's model, your settings, addon names and recent errors. No passwords, keys or stream links are sent."),
+      buttons: [t("Send report"), t("Cancel")],
       input: "",
     });
     if (!r || r.button !== 0) return;
-    toast("Sending…", 8000);
+    toast(t("Sending…"), 8000);
     try {
       const code = await dx.report.send(r.value || "");
       document.querySelectorAll(".dxtv-toast").forEach((n) => n.remove());
-      await dialog({ title: "Report sent", message: `Thanks! Your report code is ${code}.\nPost it in Hank's Discord (#bug-reports) so it can be matched to you.`, buttons: ["OK"] });
+      await dialog({ title: t("Report sent"), message: t("Thanks! Your report code is {code}.\nPost it in Hank's Discord (#bug-reports) so it can be matched to you.", { code }), buttons: [t("OK")] });
     } catch (err) {
       document.querySelectorAll(".dxtv-toast").forEach((n) => n.remove());
-      await dialog({ title: "Couldn't send the report", message: (err && err.message) || "Try again in a moment.", buttons: ["OK"] });
+      await dialog({ title: t("Couldn't send the report"), message: (err && err.message) || t("Try again in a moment."), buttons: [t("OK")] });
     }
   };
 
@@ -362,7 +387,7 @@
   const DONATE_QR = "M0 0h7v1h-7zM8 0h1v1h-1zM10 0h2v1h-2zM13 0h1v1h-1zM17 0h4v1h-4zM22 0h7v1h-7zM0 1h1v1h-1zM6 1h1v1h-1zM12 1h2v1h-2zM22 1h1v1h-1zM28 1h1v1h-1zM0 2h1v1h-1zM2 2h3v1h-3zM6 2h1v1h-1zM8 2h1v1h-1zM12 2h4v1h-4zM20 2h1v1h-1zM22 2h1v1h-1zM24 2h3v1h-3zM28 2h1v1h-1zM0 3h1v1h-1zM2 3h3v1h-3zM6 3h1v1h-1zM8 3h1v1h-1zM11 3h2v1h-2zM15 3h1v1h-1zM18 3h1v1h-1zM20 3h1v1h-1zM22 3h1v1h-1zM24 3h3v1h-3zM28 3h1v1h-1zM0 4h1v1h-1zM2 4h3v1h-3zM6 4h1v1h-1zM8 4h1v1h-1zM11 4h1v1h-1zM15 4h2v1h-2zM19 4h2v1h-2zM22 4h1v1h-1zM24 4h3v1h-3zM28 4h1v1h-1zM0 5h1v1h-1zM6 5h1v1h-1zM8 5h2v1h-2zM12 5h2v1h-2zM17 5h3v1h-3zM22 5h1v1h-1zM28 5h1v1h-1zM0 6h7v1h-7zM8 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM16 6h1v1h-1zM18 6h1v1h-1zM20 6h1v1h-1zM22 6h7v1h-7zM9 7h5v1h-5zM16 7h3v1h-3zM20 7h1v1h-1zM2 8h6v1h-6zM10 8h1v1h-1zM13 8h1v1h-1zM18 8h1v1h-1zM21 8h1v1h-1zM23 8h4v1h-4zM28 8h1v1h-1zM0 9h6v1h-6zM7 9h2v1h-2zM14 9h1v1h-1zM17 9h2v1h-2zM21 9h1v1h-1zM25 9h4v1h-4zM0 10h2v1h-2zM3 10h2v1h-2zM6 10h2v1h-2zM13 10h3v1h-3zM18 10h2v1h-2zM24 10h1v1h-1zM0 11h1v1h-1zM3 11h1v1h-1zM10 11h2v1h-2zM17 11h1v1h-1zM20 11h1v1h-1zM25 11h2v1h-2zM28 11h1v1h-1zM0 12h4v1h-4zM5 12h2v1h-2zM8 12h3v1h-3zM16 12h1v1h-1zM18 12h1v1h-1zM20 12h4v1h-4zM27 12h2v1h-2zM0 13h3v1h-3zM9 13h3v1h-3zM17 13h3v1h-3zM25 13h2v1h-2zM0 14h2v1h-2zM3 14h1v1h-1zM6 14h2v1h-2zM9 14h2v1h-2zM12 14h1v1h-1zM15 14h1v1h-1zM17 14h2v1h-2zM20 14h1v1h-1zM23 14h1v1h-1zM25 14h3v1h-3zM0 15h5v1h-5zM9 15h5v1h-5zM17 15h3v1h-3zM22 15h1v1h-1zM24 15h1v1h-1zM26 15h2v1h-2zM1 16h1v1h-1zM4 16h1v1h-1zM6 16h3v1h-3zM10 16h1v1h-1zM13 16h1v1h-1zM15 16h1v1h-1zM18 16h1v1h-1zM21 16h1v1h-1zM25 16h1v1h-1zM28 16h1v1h-1zM0 17h2v1h-2zM3 17h2v1h-2zM8 17h3v1h-3zM12 17h3v1h-3zM16 17h3v1h-3zM20 17h1v1h-1zM24 17h1v1h-1zM28 17h1v1h-1zM0 18h1v1h-1zM4 18h1v1h-1zM6 18h1v1h-1zM8 18h2v1h-2zM13 18h1v1h-1zM15 18h1v1h-1zM17 18h1v1h-1zM23 18h1v1h-1zM25 18h1v1h-1zM27 18h1v1h-1zM0 19h1v1h-1zM2 19h1v1h-1zM4 19h1v1h-1zM7 19h3v1h-3zM13 19h1v1h-1zM17 19h1v1h-1zM19 19h1v1h-1zM22 19h2v1h-2zM26 19h1v1h-1zM28 19h1v1h-1zM0 20h2v1h-2zM4 20h1v1h-1zM6 20h2v1h-2zM10 20h2v1h-2zM13 20h3v1h-3zM17 20h1v1h-1zM19 20h7v1h-7zM27 20h1v1h-1zM9 21h1v1h-1zM13 21h2v1h-2zM17 21h2v1h-2zM20 21h1v1h-1zM24 21h1v1h-1zM26 21h1v1h-1zM0 22h7v1h-7zM8 22h2v1h-2zM13 22h1v1h-1zM17 22h1v1h-1zM19 22h2v1h-2zM22 22h1v1h-1zM24 22h1v1h-1zM26 22h3v1h-3zM0 23h1v1h-1zM6 23h1v1h-1zM8 23h4v1h-4zM13 23h2v1h-2zM16 23h5v1h-5zM24 23h3v1h-3zM0 24h1v1h-1zM2 24h3v1h-3zM6 24h1v1h-1zM8 24h3v1h-3zM13 24h2v1h-2zM17 24h8v1h-8zM26 24h1v1h-1zM28 24h1v1h-1zM0 25h1v1h-1zM2 25h3v1h-3zM6 25h1v1h-1zM8 25h1v1h-1zM11 25h2v1h-2zM14 25h1v1h-1zM16 25h1v1h-1zM21 25h2v1h-2zM25 25h3v1h-3zM0 26h1v1h-1zM2 26h3v1h-3zM6 26h1v1h-1zM8 26h1v1h-1zM12 26h1v1h-1zM14 26h1v1h-1zM16 26h3v1h-3zM20 26h3v1h-3zM24 26h3v1h-3zM28 26h1v1h-1zM0 27h1v1h-1zM6 27h1v1h-1zM11 27h1v1h-1zM15 27h1v1h-1zM19 27h3v1h-3zM23 27h5v1h-5zM0 28h7v1h-7zM9 28h1v1h-1zM13 28h1v1h-1zM17 28h1v1h-1zM20 28h2v1h-2zM25 28h1v1h-1z";
   const donate = () => {
     if (PHONE) { native.openExternal(DONATE_URL); return; }
-    dialog({ title: "Support Hank", message: "Scan this with your phone, or go to buymeacoffee.com/notdxbi", qr: DONATE_QR, buttons: ["Done"] });
+    dialog({ title: t("Support Hank"), message: t("Scan this with your phone, or go to {link}", { link: "buymeacoffee.com/notdxbi" }), qr: DONATE_QR, buttons: [t("Done")] });
   };
 
   // dx.bi's settings: an entry at the top of Stremio's Settings, opening a list made for the remote
@@ -382,20 +407,20 @@
     el.className = "dxtv-modal";
     const values = () => readSettings(plugin);
     const shown = (o, v) => {
-      if (o.type === "toggle") return v ? "On" : "Off";
+      if (o.type === "toggle") return v ? t("On") : t("Off");
       if (o.type === "select") return ((o.options || []).find((x) => x.value === v) || {}).label || v;
-      return v ? "Set" : "Not set";
+      return v ? t("Set") : t("Not set");
     };
     const render = (focusKey) => {
       const current = values();
-      el.innerHTML = `<div class="dxtv-sheet" role="dialog"><h2>Hank settings</h2>
+      el.innerHTML = `<div class="dxtv-sheet" role="dialog"><h2>${esc(t("Hank settings"))}</h2>
         ${schema.map((o, i) => {
           const v = current[o.key] === undefined ? o.defaultValue : current[o.key];
           // a heading wherever a new group of settings starts
           const heading = o.group && o.group !== (schema[i - 1] || {}).group ? `<h3 class="dxtv-group">${esc(o.group)}</h3>` : "";
           return `${heading}<button class="dxtv-row" data-key="${esc(o.key)}"><span>${esc(o.label)}${o.description ? `<small>${esc(o.description)}</small>` : ""}</span><b>${esc(shown(o, v))}</b></button>`;
         }).join("")}
-        <div class="dxtv-buttons"><button class="dxtv-btn" data-close>Done</button></div></div>`;
+        <div class="dxtv-buttons"><button class="dxtv-btn" data-close>${esc(t("Done"))}</button></div></div>`;
       const target = (focusKey && el.querySelector(`[data-key="${CSS.escape(focusKey)}"]`)) || el.querySelector(".dxtv-row, .dxtv-btn");
       if (target) target.focus();
     };
@@ -415,7 +440,7 @@
       } else {
         el.style.display = "none";
         openModal = null;
-        const r = await dialog({ title: o.label, message: o.description || "", buttons: ["Save", "Cancel"], input: v || "" });
+        const r = await dialog({ title: o.label, message: o.description || "", buttons: [t("Save"), t("Cancel")], input: v || "" });
         el.style.display = "";
         openModal = { el, dismiss: () => { el.remove(); openModal = null; } };
         if (r && r.button === 0) await api.saveSetting(plugin, o.key, r.value.trim());
@@ -443,6 +468,9 @@
   };
   tv.saveSetting = (key, value) => api.saveSetting(PLUGIN.replace(/\.plugin\.js$/, ""), key, value);
 
+  // One row of the entries in Stremio's Settings: what it is, a line about it, and what pressing it does
+  const entryRow = (name, about, action) => `<span>${esc(t(name))}<small>${esc(t(about))}</small></span><b>${esc(t(action))}</b>`;
+
   function ensureSettingsEntry() {
     if (!/^#\/settings/.test(location.hash)) return;
     // also in Settings' own list (General, Interface… Shortcuts), where people look for it
@@ -462,27 +490,27 @@
     ensureStyle();
     const entry = document.createElement("button");
     entry.className = "dxtv-row dxtv-settings-entry";
-    entry.innerHTML = `<span>Hank settings<small>Look, Home rows, previews, trailers, reviews, sounds and more</small></span><b>Open</b>`;
+    entry.innerHTML = entryRow("Hank settings", "Look, Home rows, previews, trailers, reviews, sounds and more", "Open");
     entry.addEventListener("click", settingsSheet);
     const problem = document.createElement("button");
     problem.className = "dxtv-row dxtv-settings-entry";
-    problem.innerHTML = `<span>Report a problem<small>Sends Hank's developer the details that help fix it (no passwords, keys or stream links)</small></span><b>Report</b>`;
+    problem.innerHTML = entryRow("Report a problem", "Sends Hank's developer the details that help fix it (no passwords, keys or stream links)", "Report");
     problem.addEventListener("click", reportProblem);
     const server = document.createElement("button");
     server.className = "dxtv-row dxtv-settings-entry";
-    server.innerHTML = forDevice(`<span>Streaming server for torrents<small>Torrents play through Hank running on a computer on your network, or on this TV if you switch on Play torrents on this TV (Hank settings). Debrid streams don't need either</small></span><b>Find</b>`);
+    server.innerHTML = forDevice(entryRow("Streaming server for torrents", "Torrents play through Hank running on a computer on your network, or on this TV if you switch on Play torrents on this TV (Hank settings). Debrid streams don't need either", "Find"));
     server.addEventListener("click", () => findServer());
     const who = document.createElement("button");
     who.className = "dxtv-row dxtv-settings-entry";
-    who.innerHTML = `<span>Who's watching?<small>Add viewers and switch between them. Each viewer has their own library and Continue Watching</small></span><b>Open</b>`;
+    who.innerHTML = entryRow("Who's watching?", "Add viewers and switch between them. Each viewer has their own library and Continue Watching", "Open");
     who.addEventListener("click", () => { if (window.__dxbi && window.__dxbi.whoIsWatching) window.__dxbi.whoIsWatching.open(); });
     const layout = document.createElement("button");
     layout.className = "dxtv-row dxtv-settings-entry";
-    layout.innerHTML = `<span>Customise Home<small>Move, hide or rename Home's rows, whichever addon they come from</small></span><b>Open</b>`;
+    layout.innerHTML = entryRow("Customise Home", "Move, hide or rename Home's rows, whichever addon they come from", "Open");
     layout.addEventListener("click", () => { if (window.__dxbi && window.__dxbi.homeLayout) window.__dxbi.homeLayout.open(); });
     const support = document.createElement("button");
     support.className = "dxtv-row dxtv-settings-entry";
-    support.innerHTML = `<span>Support Hank<small>Hank is free. If you enjoy it, you can buy its developer a coffee</small></span><b>Open</b>`;
+    support.innerHTML = entryRow("Support Hank", "Hank is free. If you enjoy it, you can buy its developer a coffee", "Open");
     support.addEventListener("click", donate);
     content.prepend(entry, who, layout, server, problem, support);
   }
@@ -554,8 +582,10 @@
 
   function subtitleLabel(lang) {
     // (OpenSubtitles' own code, which Intl doesn't know)
-    if (/^pob$/i.test(lang || "")) return "Portuguese (Brazil)";
-    try { return new Intl.DisplayNames(["en"], { type: "language" }).of(lang) || lang; } catch (_) { return lang; }
+    if (/^pob$/i.test(lang || "")) return t("Portuguese (Brazil)");
+    // (named in Hank's own language: the native player lists them)
+    const ui = window.__dxbi && window.__dxbi.language ? window.__dxbi.language() : "en";
+    try { return new Intl.DisplayNames([ui], { type: "language" }).of(lang) || lang; } catch (_) { return lang; }
   }
 
   // Stremio's own settings (Settings → Player): the languages to start a video in
@@ -716,12 +746,16 @@
       const dx = window.__dxbi;
       const meta = state.metaItem && state.metaItem.type === "Ready" ? state.metaItem.content : {};
       handoff = null;
-      if (dx && dx.openTrailer) dx.openTrailer({ id: stream.ytId, start: 0, title: meta.name || "Trailer", logo: meta.logo, onFail: youtube });
+      if (dx && dx.openTrailer) dx.openTrailer({ id: stream.ytId, start: 0, title: meta.name || t("Trailer"), logo: meta.logo, onFail: youtube });
       else youtube();
       history.back();
       return;
     }
     silenceWebPlayer();
+    // Kids profiles: the plugin's block only covers the page, and this app's player would open over it
+    const kidsPath = state.selected.metaRequest && state.selected.metaRequest.path;
+    const restrict = window.__dxbi && window.__dxbi.restrict;
+    if (restrict && restrict.kidsAge() && !(kidsPath && await restrict.decide(kidsPath.type, kidsPath.id).catch(() => false))) { handoff = null; return; }
 
     const ready = state.stream && state.stream.type === "Ready" && state.stream.content;
     // (for a torrent, Stremio gives a streaming server address even when none is running)
@@ -741,8 +775,8 @@
       handoff = null;
       if (location.hash === hash) history.back();
       toast(server
-        ? `Couldn't reach your streaming server (${server.replace(/^https?:\/\/|\/$/g, "")}). Check that Hank is running there, and that this iPhone is on the same network (or the same VPN, like Tailscale).`
-        : "This is a torrent, and it needs a streaming server: set one in Settings, or pick a debrid stream.", 9000);
+        ? t("Couldn't reach your streaming server ({server}). Check that Hank is running there, and that this iPhone is on the same network (or the same VPN, like Tailscale).", { server: server.replace(/^https?:\/\/|\/$/g, "") })
+        : t("This is a torrent, and it needs a streaming server: set one in Settings, or pick a debrid stream."), 9000);
       return;
     }
     if (!url && stream.infoHash) {
@@ -758,15 +792,15 @@
         } else {
           handoff = null;
           if (location.hash === hash) history.back();
-          if (choice === null) toast("This is a torrent, and it needs a streaming server. Pick a debrid stream, set a streaming server in Profile → Playback, or turn on Hank settings → Player → Play torrents on this phone.", 9000);
+          if (choice === null) toast(t("This is a torrent, and it needs a streaming server. Pick a debrid stream, set a streaming server in Profile → Playback, or turn on Hank settings → Player → Play torrents on this phone."), 9000);
           return;
         }
       }
       if (!onTv) {
         const choice = await dialog({
-          title: "This stream needs a streaming server",
-          message: "It's a torrent, and this TV has no streaming server. Use the one in Hank or Stremio on a computer on your network, or let this TV download it itself (it connects to other people sharing the file).\n\nDebrid streams play without either. To always play torrents on this TV: Hank settings → Play torrents on this TV.",
-          buttons: ["Find one on my network", "Play it on this TV", "Cancel"],
+          title: t("This stream needs a streaming server"),
+          message: t("It's a torrent, and this TV has no streaming server. Use the one in Hank or Stremio on a computer on your network, or let this TV download it itself (it connects to other people sharing the file).\n\nDebrid streams play without either. To always play torrents on this TV: Hank settings → Play torrents on this TV."),
+          buttons: [t("Find one on my network"), t("Play it on this TV"), t("Cancel")],
         });
         if (choice === 1 && location.hash === hash) onTv = true;
         else {
@@ -784,7 +818,7 @@
       if (!url) {
         handoff = null;
         history.back();
-        toast("Couldn't start the torrent. Try another stream.", 5000);
+        toast(t("Couldn't start the torrent. Try another stream."), 5000);
         return;
       }
     }
@@ -808,7 +842,7 @@
     const lib = state.libraryItem && state.libraryItem.state;
     const resumeMs = lib && lib.video_id === videoId && lib.timeOffset > 0 ? lib.timeOffset : 0;
     const headers = (stream.behaviorHints && stream.behaviorHints.proxyHeaders && stream.behaviorHints.proxyHeaders.request) || {};
-    const episode = video && video.season != null ? `S${video.season} E${video.episode}${video.title || video.name ? ` · ${video.title || video.name}` : ""}` : "";
+    const episode = video && video.season != null ? t("S{season} E{episode}", { season: video.season, episode: video.episode }) + (video.title || video.name ? ` · ${video.title || video.name}` : "") : "";
 
     const profile = await profileSettings();
     // A series: the languages picked in its earlier episodes come first
@@ -969,7 +1003,7 @@
     return colour || getComputedStyle(document.documentElement).getPropertyValue("--dx-accent").trim();
   }
 
-  const nextTitle = (v) => `S${v.season} · E${v.episode}${v.title || v.name ? ` · ${v.title || v.name}` : ""}`;
+  const nextTitle = (v) => t("S{season} · E{episode}", { season: v.season, episode: v.episode }) + (v.title || v.name ? ` · ${v.title || v.name}` : "");
 
   // The next episode's list of streams, or its own player screen
   function nextLink(state) {
@@ -1003,6 +1037,20 @@
     }
   }
 
+  // How long a video is, in ms, as Stremio knows it: from when it was last played, else its runtime
+  // ("45 min", "1h 30min"), else the length of the episode last played; 0 when none of those
+  async function knownDurationMs(videoId) {
+    const state = await playerState();
+    const lib = state && state.libraryItem && state.libraryItem.state;
+    if (lib && lib.duration > 0 && lib.video_id === videoId) return lib.duration;
+    const meta = (state && state.metaItem && state.metaItem.content) || {};
+    const video = videoId && (meta.videos || []).find((v) => v.id === videoId);
+    const runtime = String((video && video.runtime) || meta.runtime || "");
+    const h = /(\d+)\s*h/i.exec(runtime), m = /(\d+)\s*m/i.exec(runtime);
+    const ms = ((h ? +h[1] * 60 : 0) + (m ? +m[1] : 0)) * 60000;
+    return ms || (lib && lib.duration > 0 ? lib.duration : 0);
+  }
+
   // picked: { audioLang, subLang }, the languages chosen in the player (missing: none chosen)
   async function closeHandoff(timeMs, durationMs, ended, error, next, picked) {
     tv.partyVideo = null;
@@ -1014,6 +1062,11 @@
       handoff.paused = true; // (the last progress report below isn't a pause)
     }
     if (handoff && /^#\/player\//.test(location.hash)) {
+      // Infuse (iPhone) says where it got to but not how long the video is: Stremio's own idea of it.
+      // None known: no progress, rather than a made-up one
+      if (timeMs > 0 && !(durationMs > 0)) durationMs = await knownDurationMs(handoff.videoId);
+      if (!(durationMs > 0)) timeMs = 0;
+      else if (timeMs > durationMs) timeMs = timeMs > durationMs * 1.5 ? 0 : durationMs;
       if (timeMs > 0) tv.onProgress(timeMs, durationMs, true);
       if (ended) dispatch({ action: "Player", args: { action: "Ended" } });
       // The phone apps: finished (played to the end, or closed past the end credits) is marked
@@ -1047,9 +1100,9 @@
     if (error && dx && dx.quickPlayNext) {
       await new Promise((r) => setTimeout(r, 500));
       const label = dx.quickPlayNext();
-      if (label) return toast(`That stream didn't play. Trying ${label}.`, 5000);
+      if (label) return toast(t("That stream didn't play. Trying {label}.", { label }), 5000);
     }
-    if (error) toast(`This stream couldn't play: ${error}. Try another one.`, 7000);
+    if (error) toast(t("This stream couldn't play: {reason}. Try another one.", { reason: error }), 7000);
   }
 
   // The native player closed: the app keeps how (see PlaybackBus) until the page takes it

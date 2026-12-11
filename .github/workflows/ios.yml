@@ -26,8 +26,10 @@ on:
         description: "Mac to build on (macos-15-intel when GitHub's Apple-chip Macs are all busy)"
         default: macos-26
 
+# Read-only by default: the build runs Homebrew and Swift packages (other people's code), so it never
+# holds a token that can change releases. Only the publish job can, and it runs nothing but gh.
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: ios-${{ github.ref }}
@@ -41,6 +43,8 @@ jobs:
         working-directory: ios
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Tools
         run: |
@@ -81,8 +85,19 @@ jobs:
           path: ios/hank.ipa
           if-no-files-found: error
 
+  publish:
+    needs: ipa
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dxbi-ios
       - name: Attach to the release
-        if: github.event_name == 'release'
-        run: gh release upload "${{ github.event.release.tag_name }}" hank.ipa --clobber
+        run: gh release upload "$TAG" hank.ipa --clobber
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.event.release.tag_name }}

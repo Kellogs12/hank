@@ -1,5 +1,6 @@
 package com.notdxbi.dxbi.tv.phone.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -59,13 +60,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.notdxbi.dxbi.tv.R
 import com.notdxbi.dxbi.tv.phone.Airing
+import com.notdxbi.dxbi.tv.phone.CloudFile
 import com.notdxbi.dxbi.tv.phone.Continue
 import com.notdxbi.dxbi.tv.phone.Load
 import com.notdxbi.dxbi.tv.phone.Stremio
@@ -73,7 +77,7 @@ import com.notdxbi.dxbi.tv.phone.Title
 import kotlinx.coroutines.delay
 
 /** What Home shows: everything, films only or series only */
-enum class HomeFilter(val label: String) { All("Home"), Movies("Films"), Series("Series") }
+enum class HomeFilter(@StringRes val label: Int) { All(R.string.tab_home), Movies(R.string.films), Series(R.string.series) }
 
 @Composable
 fun HomeScreen(
@@ -91,6 +95,7 @@ fun HomeScreen(
     val myList by stremio.myList.collectAsState()
     val forYou by stremio.forYou.collectAsState()
     val airing by stremio.airing.collectAsState()
+    val homeRows by stremio.homeRows.collectAsState()
     var filter by rememberSaveable { mutableStateOf(HomeFilter.All) }
     val list = rememberLazyListState()
     // the top bar darkens once Home scrolls under it
@@ -141,13 +146,22 @@ fun HomeScreen(
                 val items = row.items.filter { fits(it.type) }
                 if (items.isNotEmpty()) item(key = "foryou") { PosterRow(row.name, items, onOpen = onOpen) }
             }
+            // Your debrid cloud (files: Home only, as they're neither films nor series) and From your Letterboxd
+            homeRows.forEach { row ->
+                if (row.kind == "debrid") {
+                    if (filter == HomeFilter.All && row.files.isNotEmpty()) item(key = "home:${row.kind}") { CloudRow(row.name, row.files) { stremio.playCloud(it) } }
+                } else {
+                    val items = row.titles.filter { fits(it.type) }
+                    if (items.isNotEmpty()) item(key = "home:${row.kind}:${row.name}") { PosterRow(row.name, items, onOpen = onOpen) }
+                }
+            }
 
             val catalogs = rows.filter { fits(it.type) && it.state != Load.Err && (it.type == "movie" || it.type == "series" || it.items.isNotEmpty()) }
             if (catalogs.isEmpty()) items(3) { PosterRow("", emptyList(), loading = true, onOpen = {}) }
             items(catalogs, key = { "row:${it.key}:${it.index}" }) { row ->
                 if (row.state == Load.Ready && row.items.isEmpty()) return@items
                 PosterRow(
-                    title = if (filter == HomeFilter.All) row.name + typeSuffix(row.type, catalogs.count { it.name == row.name } > 1) else row.name,
+                    title = if (filter == HomeFilter.All) typed(row.name, row.type, catalogs.count { it.name == row.name } > 1) else row.name,
                     items = row.items,
                     loading = row.state != Load.Ready,
                     onMore = row.discover?.let { link -> { onSeeAll(link) } },
@@ -165,10 +179,11 @@ fun HomeScreen(
 }
 
 /** Stremio has a "Popular" row for films and one for series: say which */
-private fun typeSuffix(type: String, ambiguous: Boolean) = if (!ambiguous) "" else when (type) {
-    "movie" -> " Films"
-    "series" -> " Series"
-    else -> ""
+@Composable
+private fun typed(name: String, type: String, ambiguous: Boolean) = if (!ambiguous) name else when (type) {
+    "movie" -> stringResource(R.string.row_films, name)
+    "series" -> stringResource(R.string.row_series, name)
+    else -> name
 }
 
 @Composable
@@ -187,11 +202,11 @@ private fun TopBar(
         Row(Modifier.fillMaxWidth().height(56.dp).padding(start = Gutter, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) {
                 if (filter == HomeFilter.All) Logo()
-                else Text(filter.label, color = Dx.Text, fontWeight = FontWeight.Black, fontSize = 24.sp, modifier = Modifier.clickable { onFilter(HomeFilter.All) })
+                else Text(stringResource(filter.label), color = Dx.Text, fontWeight = FontWeight.Black, fontSize = 24.sp, modifier = Modifier.clickable { onFilter(HomeFilter.All) })
             }
-            IconButton(onClick = onParty) { Icon(Icons.Filled.Groups, contentDescription = "Watch party", tint = Dx.Text) }
+            IconButton(onClick = onParty) { Icon(Icons.Filled.Groups, contentDescription = stringResource(R.string.player_watch_party), tint = Dx.Text) }
             CastButton()
-            IconButton(onClick = onSearch) { Icon(Icons.Filled.Search, contentDescription = "Search", tint = Dx.Text) }
+            IconButton(onClick = onSearch) { Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.tab_search), tint = Dx.Text) }
         }
         androidx.compose.animation.AnimatedVisibility(
             visible = chips,
@@ -200,13 +215,13 @@ private fun TopBar(
         ) {
         Row(Modifier.padding(horizontal = Gutter), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (filter != HomeFilter.All) {
-                Pill(selected = false, onClick = { onFilter(HomeFilter.All) }) { Icon(Icons.Filled.Close, contentDescription = "All", tint = Dx.Text, modifier = Modifier.size(18.dp)) }
+                Pill(selected = false, onClick = { onFilter(HomeFilter.All) }) { Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.all), tint = Dx.Text, modifier = Modifier.size(18.dp)) }
             }
             for (f in listOf(HomeFilter.Series, HomeFilter.Movies)) {
-                if (filter == HomeFilter.All || filter == f) Pill(selected = filter == f, onClick = { onFilter(if (filter == f) HomeFilter.All else f) }) { Text(f.label, color = Dx.Text, style = MaterialTheme.typography.labelMedium) }
+                if (filter == HomeFilter.All || filter == f) Pill(selected = filter == f, onClick = { onFilter(if (filter == f) HomeFilter.All else f) }) { Text(stringResource(f.label), color = Dx.Text, style = MaterialTheme.typography.labelMedium) }
             }
             Pill(selected = false, onClick = onCategories) {
-                Text("Categories", color = Dx.Text, style = MaterialTheme.typography.labelMedium)
+                Text(stringResource(R.string.categories), color = Dx.Text, style = MaterialTheme.typography.labelMedium)
                 Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, tint = Dx.Text, modifier = Modifier.size(18.dp))
             }
         }
@@ -271,7 +286,7 @@ private fun Billboard(slides: List<Title>, onOpen: (Title) -> Unit, onPlay: (Tit
                         ) {
                             Icon(Icons.Filled.PlayArrow, contentDescription = null)
                             Spacer(Modifier.width(6.dp))
-                            Text("Play", style = MaterialTheme.typography.labelLarge)
+                            Text(stringResource(R.string.play), style = MaterialTheme.typography.labelLarge)
                         }
                         Button(
                             onClick = { onOpen(t) },
@@ -281,7 +296,7 @@ private fun Billboard(slides: List<Title>, onOpen: (Title) -> Unit, onPlay: (Tit
                         ) {
                             Icon(Icons.Outlined.Info, contentDescription = null)
                             Spacer(Modifier.width(6.dp))
-                            Text("More Info", style = MaterialTheme.typography.labelLarge)
+                            Text(stringResource(R.string.more_info), style = MaterialTheme.typography.labelLarge)
                         }
                     }
                 }
@@ -310,7 +325,7 @@ fun TitleArt(t: Title, modifier: Modifier, textSize: Int = 30, start: Boolean = 
 @Composable
 private fun ContinueRow(items: List<Continue>, onOpen: (Continue) -> Unit, onResume: (Continue) -> Unit, onRemove: (Continue) -> Unit) {
     Column(Modifier.padding(bottom = 26.dp)) {
-        RowHeader("Continue Watching")
+        RowHeader(stringResource(R.string.continue_watching_row))
         LazyRow(contentPadding = PaddingValues(horizontal = Gutter), horizontalArrangement = Arrangement.spacedBy(PosterGap)) {
             items(items, key = { it.title.id }) { c ->
                 var menu by remember { mutableStateOf(false) }
@@ -319,10 +334,10 @@ private fun ContinueRow(items: List<Continue>, onOpen: (Continue) -> Unit, onRes
                         Art(c.title.art, c.title.name, Modifier.fillMaxSize(), RoundedCornerShape(0.dp))
                         // a play button over the art, as Netflix does
                         Box(Modifier.align(Alignment.Center).size(44.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)).border(1.5.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Filled.PlayArrow, contentDescription = "Resume", tint = Color.White, modifier = Modifier.size(28.dp))
+                            Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.resume), tint = Color.White, modifier = Modifier.size(28.dp))
                         }
                         if (c.newEpisodes > 0) Text(
-                            "NEW",
+                            stringResource(R.string.badge_new).uppercase(),
                             color = Color.White,
                             style = MaterialTheme.typography.labelSmall,
                             modifier = Modifier.align(Alignment.TopStart).padding(6.dp).clip(RoundedCornerShape(3.dp)).background(Dx.Accent).padding(horizontal = 5.dp, vertical = 2.dp),
@@ -330,12 +345,12 @@ private fun ContinueRow(items: List<Continue>, onOpen: (Continue) -> Unit, onRes
                     }
                     ProgressLine(c.progress, Modifier.fillMaxWidth())
                     Row(Modifier.fillMaxWidth().height(36.dp), verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { onOpen(c) }, modifier = Modifier.weight(1f)) { Icon(Icons.Filled.Info, contentDescription = "Details", tint = Dx.Muted, modifier = Modifier.size(20.dp)) }
+                        IconButton(onClick = { onOpen(c) }, modifier = Modifier.weight(1f)) { Icon(Icons.Filled.Info, contentDescription = stringResource(R.string.details), tint = Dx.Muted, modifier = Modifier.size(20.dp)) }
                         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                             IconButton(onClick = { menu = true }) { Text("⋮", color = Dx.Muted, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
                             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                                DropdownMenuItem(text = { Text("Details") }, onClick = { menu = false; onOpen(c) })
-                                DropdownMenuItem(text = { Text("Remove from row") }, onClick = { menu = false; onRemove(c) })
+                                DropdownMenuItem(text = { Text(stringResource(R.string.details)) }, onClick = { menu = false; onOpen(c) })
+                                DropdownMenuItem(text = { Text(stringResource(R.string.remove_from_row)) }, onClick = { menu = false; onRemove(c) })
                             }
                         }
                     }
@@ -348,7 +363,7 @@ private fun ContinueRow(items: List<Continue>, onOpen: (Continue) -> Unit, onRes
 @Composable
 private fun AiringRow(items: List<Airing>, onOpen: (Airing) -> Unit) {
     Column(Modifier.padding(bottom = 16.dp)) {
-        RowHeader("Airing This Week")
+        RowHeader(stringResource(R.string.airing_this_week))
         LazyRow(contentPadding = PaddingValues(horizontal = Gutter), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(items, key = { it.id }) { a ->
                 Column(Modifier.width(240.dp).clickable { onOpen(a) }) {
@@ -356,7 +371,7 @@ private fun AiringRow(items: List<Airing>, onOpen: (Airing) -> Unit) {
                         Art(a.still ?: a.background, a.name, Modifier.fillMaxSize())
                         Box(Modifier.fillMaxSize().clip(RoundedCornerShape(6.dp)).background(bottomScrim()))
                         if (a.out) Text(
-                            "NEW EPISODE",
+                            stringResource(R.string.badge_new_episode).uppercase(),
                             color = Color.White,
                             style = MaterialTheme.typography.labelSmall,
                             modifier = Modifier.padding(6.dp).clip(RoundedCornerShape(3.dp)).background(Dx.Accent).padding(horizontal = 5.dp, vertical = 2.dp),
@@ -367,6 +382,28 @@ private fun AiringRow(items: List<Airing>, onOpen: (Airing) -> Unit) {
                     Spacer(Modifier.height(6.dp))
                     Text("S${a.season} · E${a.episode}${if (a.title.isNotEmpty()) " · ${a.title}" else ""}", color = Dx.Text, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text("${a.whenText} · ${a.countdown}", color = Dx.Muted, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+/** Your debrid cloud: each video file with its size; pressing one plays it */
+@Composable
+private fun CloudRow(name: String, files: List<CloudFile>, onPlay: (CloudFile) -> Unit) {
+    Column(Modifier.padding(bottom = 16.dp)) {
+        RowHeader(name)
+        LazyRow(contentPadding = PaddingValues(horizontal = Gutter), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(files, key = { it.id }) { f ->
+                Column(Modifier.width(200.dp).clickable { onPlay(f) }) {
+                    Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(6.dp)).background(Dx.Surface), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(40.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)).border(1.5.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.play), tint = Color.White, modifier = Modifier.size(26.dp))
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(f.name, color = Dx.Text, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    sizeText(f.size).takeIf { it.isNotEmpty() }?.let { Text(it, color = Dx.Muted, style = MaterialTheme.typography.bodySmall, maxLines = 1) }
                 }
             }
         }

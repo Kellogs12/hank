@@ -10,6 +10,8 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const source = readFileSync(join(root, "dxbi.plugin.js"), "utf8").replace(/\r\n/g, "\n");
 const from = source.indexOf("  const reminders = {");
 const to = source.indexOf("\n  };\n", from);
+// Hank's t() (English here: no saved Stremio profile), which the sliced code calls
+const i18n = source.slice(source.indexOf("  const UI_LANGS ="), source.indexOf("  // Stremio Web can drop window.core"));
 assert.ok(from > 0 && to > from, "reminders found");
 
 const saved = new Map();
@@ -46,7 +48,7 @@ const ctx = {
     body: { append: (el) => appended.push(el) },
   },
 };
-vm.runInNewContext(`${source.slice(from, to + 5)}\nthis.reminders = reminders;`, ctx);
+vm.runInNewContext(`${i18n}\n${source.slice(from, to + 5)}\nthis.reminders = reminders;`, ctx);
 const { reminders: r } = ctx;
 
 // Turned on from now: an episode out before the press isn't said

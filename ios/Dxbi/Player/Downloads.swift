@@ -59,6 +59,29 @@ final class Downloads: NSObject {
 
     nonisolated private static func folder(_ id: String) -> URL { folder.appendingPathComponent(id, isDirectory: true) }
 
+    /** A path inside Hank's Downloads (what the player may open from the phone) */
+    nonisolated static func holds(_ path: String) -> Bool {
+        path.hasPrefix("/") && URL(fileURLWithPath: path).standardizedFileURL.path.hasPrefix(folder.standardizedFileURL.path + "/")
+    }
+
+    /** Subtitle files are a few hundred KB: anything past this isn't one */
+    nonisolated private static let maxSubtitleBytes = 5 * 1024 * 1024
+
+    /** A subtitle file from an addon: over http(s), and no bigger than a subtitle */
+    nonisolated private static func subtitle(_ url: URL) async -> Data? {
+        guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
+              let (bytes, response) = try? await URLSession.shared.bytes(from: url),
+              response.expectedContentLength <= maxSubtitleBytes else { return nil }
+        var data = Data()
+        do {
+            for try await byte in bytes {
+                data.append(byte)
+                if data.count > maxSubtitleBytes { return nil }
+            }
+        } catch { return nil }
+        return data
+    }
+
     override init() {
         super.init()
         load()
@@ -106,25 +129,25 @@ final class Downloads: NSObject {
     /** A stream the page handed over (its play payload) */
     func add(_ payload: JSON) {
         guard let url = URL(string: payload.string("url")), url.scheme?.hasPrefix("http") == true else {
-            return say("Only debrid and direct streams can be downloaded")
+            return say(String(localized: "Only debrid and direct streams can be downloaded"))
         }
         // (the same stream always gets the same folder)
         let key = payload.string("hash") + "|" + payload.string("videoId")
         let id = String(key.utf8.reduce(UInt64(5381)) { ($0 &* 33) &+ UInt64($1) }, radix: 36)
         if let existing = items.first(where: { $0.id == id }), existing.state != .failed {
-            return say(existing.state == .done ? "Already downloaded" : "Already downloading")
+            return say(existing.state == .done ? String(localized: "Already downloaded") : String(localized: "Already downloading"))
         }
         try? FileManager.default.createDirectory(at: Self.folder(id), withIntermediateDirectories: true)
         let item = Item(id: id, payload: payload, state: .downloading)
         items.removeAll { $0.id == id }
         items.insert(item, at: 0)
         save(item)
-        say("Downloading \(item.title)")
+        say(String(localized: "Downloading \(item.title)"))
         Task {
             // subtitles are small: saved first (up to three, already ordered by language)
             var saved: [JSON] = []
             for (i, s) in payload.objects("subtitles").prefix(3).enumerated() {
-                guard let subURL = URL(string: s.string("url")), let (data, _) = try? await URLSession.shared.data(from: subURL) else { continue }
+                guard let subURL = URL(string: s.string("url")), let data = await Self.subtitle(subURL) else { continue }
                 let name = "sub\(i).\(subURL.pathExtension.isEmpty || subURL.pathExtension.count > 4 ? "srt" : subURL.pathExtension)"
                 guard (try? data.write(to: Self.folder(id).appendingPathComponent(name))) != nil else { continue }
                 var local = s
@@ -208,7 +231,7 @@ extension Downloads: URLSessionDownloadDelegate {
                 $0.file = ok ? name : nil
                 if ok { $0.written = max($0.written, $0.expected) }
             }
-            if let item = items.first(where: { $0.id == id }) { say(ok ? "Downloaded \(item.title)" : "\(item.title) couldn't be downloaded") }
+            if let item = items.first(where: { $0.id == id }) { say(ok ? String(localized: "Downloaded \(item.title)") : String(localized: "\(item.title) couldn't be downloaded")) }
         }
     }
 

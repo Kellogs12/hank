@@ -1,5 +1,6 @@
 package com.notdxbi.dxbi.tv.phone.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -43,11 +44,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.notdxbi.dxbi.tv.Phone
+import com.notdxbi.dxbi.tv.R
 import com.notdxbi.dxbi.tv.phone.StreamChoices
 import com.notdxbi.dxbi.tv.phone.Stremio
 import kotlinx.coroutines.delay
@@ -55,7 +59,7 @@ import kotlinx.coroutines.launch
 import org.json.JSONObject
 import com.notdxbi.dxbi.tv.phone.StreamOption
 
-private enum class Sort(val label: String) { Best("Best quality"), Seeds("Most seeds"), Largest("Largest first"), Smallest("Smallest first"), Addon("Addon order") }
+private enum class Sort(@StringRes val label: Int) { Best(R.string.sort_best), Seeds(R.string.sort_seeds), Largest(R.string.sort_largest), Smallest(R.string.sort_smallest), Addon(R.string.sort_addon) }
 
 /**
  * The streams for one film or episode, the way dx.bi's stream list shows them: dx.bi's pick at the
@@ -130,7 +134,7 @@ fun StreamPicker(
                     Icon(if (downloading) Icons.Filled.Download else Icons.Filled.PlayArrow, contentDescription = null, tint = Color.Black, modifier = Modifier.size(30.dp))
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(if (downloading) "Download the best stream" else if (choices.sameAsLastTime) "Play · same as last time" else "Play the best stream", color = Color.Black, style = MaterialTheme.typography.labelLarge)
+                        Text(stringResource(if (downloading) R.string.download_best else if (choices.sameAsLastTime) R.string.play_same_as_last else R.string.play_best), color = Color.Black, style = MaterialTheme.typography.labelLarge)
                         Text(
                             listOf(best.label, best.provider, best.sizeText).filter { !it.isNullOrBlank() }.joinToString(" · "),
                             color = Color.Black.copy(alpha = 0.65f),
@@ -140,7 +144,7 @@ fun StreamPicker(
                         )
                         if (best.filename.isNotBlank()) Text(best.filename, color = Color.Black.copy(alpha = 0.55f), style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
-                    if (best.instant) Icon(Icons.Filled.Bolt, contentDescription = "Instant", tint = Color(0xFF2E7D32))
+                    if (best.instant) Icon(Icons.Filled.Bolt, contentDescription = stringResource(R.string.instant), tint = Color(0xFF2E7D32))
                 }
             }
         }
@@ -149,11 +153,11 @@ fun StreamPicker(
             val qualities = all.map { it.quality }.distinct().sortedByDescending { q -> all.first { it.quality == q }.res }
             val providers = all.map { it.provider }.filter { it.isNotBlank() }.distinct()
             LazyRow(contentPadding = PaddingValues(horizontal = Gutter, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                item { Menu(sort.label, Sort.entries.map { it to it.label }) { sort = it } }
-                if (qualities.size > 1) item { Menu(quality ?: "Any quality", listOf<Pair<String?, String>>(null to "Any quality") + qualities.map { it to it }) { quality = it } }
-                if (providers.size > 1) item { Menu(provider ?: "Any source", listOf<Pair<String?, String>>(null to "Any source") + providers.map { it to it }) { provider = it } }
+                item { Menu(stringResource(sort.label), Sort.entries.map { it to stringResource(it.label) }) { sort = it } }
+                if (qualities.size > 1) item { Menu(quality ?: stringResource(R.string.any_quality), listOf<Pair<String?, String>>(null to stringResource(R.string.any_quality)) + qualities.map { it to it }) { quality = it } }
+                if (providers.size > 1) item { Menu(provider ?: stringResource(R.string.any_source), listOf<Pair<String?, String>>(null to stringResource(R.string.any_source)) + providers.map { it to it }) { provider = it } }
                 if (all.any { it.instant } && all.any { !it.instant }) item {
-                    Chip(if (instantOnly) "Instant only ✓" else "Instant only", selected = instantOnly) { instantOnly = !instantOnly }
+                    Chip(stringResource(R.string.instant_only) + if (instantOnly) " ✓" else "", selected = instantOnly) { instantOnly = !instantOnly }
                 }
             }
         }
@@ -162,12 +166,12 @@ fun StreamPicker(
             Row(Modifier.fillMaxWidth().padding(20.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 CircularProgressIndicator(color = Dx.Accent, modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                 Spacer(Modifier.width(10.dp))
-                Text(if (all.isEmpty()) "Finding streams…" else "More addons answering…", color = Dx.Muted)
+                Text(stringResource(if (all.isEmpty()) R.string.finding_streams else R.string.more_addons_answering), color = Dx.Muted)
             }
         } else if (all.isEmpty()) item {
-            Text("No streams found. Your addons may not have this one yet.", color = Dx.Muted, modifier = Modifier.padding(Gutter))
+            Text(stringResource(R.string.no_streams), color = Dx.Muted, modifier = Modifier.padding(Gutter))
         } else if (shown.isEmpty()) item {
-            Text("Nothing matches those filters.", color = Dx.Muted, modifier = Modifier.padding(Gutter))
+            Text(stringResource(R.string.no_filter_match), color = Dx.Muted, modifier = Modifier.padding(Gutter))
         }
     }
 }
@@ -209,22 +213,22 @@ private fun StreamRow(s: StreamOption, picked: Boolean, cache: Pair<String, Stri
             if (s.codec.isNotEmpty()) Tag(s.codec)
             Spacer(Modifier.weight(1f))
             when {
-                s.instant -> Tag("INSTANT", colour = Color(0xFF2E7D32))
-                s.pending -> Tag("NOT CACHED", colour = Color(0xFF8D6E00))
+                s.instant -> Tag(stringResource(R.string.instant).uppercase(), colour = Color(0xFF2E7D32))
+                s.pending -> Tag(stringResource(R.string.not_cached).uppercase(), colour = Color(0xFF8D6E00))
                 s.torrent -> Tag("TORRENT")
             }
             Box {
                 Icon(
                     Icons.Filled.MoreVert,
-                    contentDescription = "More ways to play",
+                    contentDescription = stringResource(R.string.more_ways_to_play),
                     tint = Dx.Muted,
                     modifier = Modifier.padding(start = 4.dp).size(22.dp).clip(CircleShape).clickable { menu = true },
                 )
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text("Play with external player") }, onClick = { menu = false; onPlayIn(Phone.Target.External) })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.play_external)) }, onClick = { menu = false; onPlayIn(Phone.Target.External) })
                     // (a torrent plays from the phone itself: a TV can't reach it)
-                    if (!s.torrent) DropdownMenuItem(text = { Text("Cast to a TV") }, onClick = { menu = false; onPlayIn(Phone.Target.Cast) })
-                    DropdownMenuItem(text = { Text("Download") }, onClick = { menu = false; onPlayIn(Phone.Target.Download) })
+                    if (!s.torrent) DropdownMenuItem(text = { Text(stringResource(R.string.cast_to_tv)) }, onClick = { menu = false; onPlayIn(Phone.Target.Cast) })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.download)) }, onClick = { menu = false; onPlayIn(Phone.Target.Download) })
                 }
             }
         }
@@ -243,12 +247,12 @@ private fun StreamRow(s: StreamOption, picked: Boolean, cache: Pair<String, Stri
         )
         val facts = listOfNotNull(
             s.sizeText,
-            s.seeds.takeIf { it >= 0 }?.let { "$it seeds" },
+            s.seeds.takeIf { it >= 0 }?.let { LocalContext.current.resources.getQuantityString(R.plurals.seeds, it, it) },
             s.langs.filterNot { it.startsWith("Not listed") }.takeIf { it.isNotEmpty() }?.joinToString(", "),
             s.addon.takeIf { it.isNotBlank() && it != s.provider },
         )
         if (facts.isNotEmpty()) Text(facts.joinToString(" · "), color = Dx.Muted, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        if (s.lesser) Text("Upscaled, high frame rate or 3D: may not look as good as it says", color = Dx.Faint, style = MaterialTheme.typography.bodySmall)
+        if (s.lesser) Text(stringResource(R.string.lesser_stream), color = Dx.Faint, style = MaterialTheme.typography.bodySmall)
     }
 }
 

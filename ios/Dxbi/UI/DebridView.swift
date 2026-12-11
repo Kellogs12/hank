@@ -45,7 +45,7 @@ struct DebridView: View {
             HStack {
                 VStack(alignment: .leading) {
                     Text(a.string("name")).font(.headline)
-                    Text(busy ? "Checking with \(a.string("name"))…" : a.string("status")).font(.footnote).foregroundStyle(Dx.muted)
+                    Text(busy ? String(localized: "Checking with \(a.string("name"))…") : a.string("status")).font(.footnote).foregroundStyle(Dx.muted)
                 }
                 Spacer()
                 if a.bool("usable") && a.bool("added") && !busy {

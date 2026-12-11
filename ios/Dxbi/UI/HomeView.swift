@@ -24,7 +24,7 @@ struct HomeView: View {
                     }
                     kinds
                     if !stremio.continueWatching.isEmpty && kind == nil {
-                        Shelf(title: "Continue Watching") {
+                        Shelf(title: String(localized: "Continue Watching")) {
                             ForEach(stremio.continueWatching) { item in
                                 ContinueTile(item: item, width: min(max(width * 0.68, 260), 360))
                             }
@@ -34,8 +34,21 @@ struct HomeView: View {
                         if kind == nil, !row.items.isEmpty { titleRow(row.name, row.items, see: .library) }
                     }
                     if kind == nil, let forYou = stremio.forYou { titleRow(forYou.name, forYou.items) }
+                    // Your debrid cloud and From your Letterboxd
+                    ForEach(Array(stremio.homeRows.enumerated()), id: \.offset) { _, row in
+                        if kind == nil, !row.files.isEmpty {
+                            Shelf(title: row.name) {
+                                ForEach(row.files) { file in
+                                    Button { stremio.play(cloud: file) } label: { CloudCard(file: file) }
+                                        .buttonStyle(.plain)
+                                }
+                            }
+                        } else if kind == nil, !row.titles.isEmpty {
+                            titleRow(row.name, row.titles)
+                        }
+                    }
                     if kind == nil, !stremio.airing.isEmpty {
-                        Shelf(title: "New Episodes This Week") {
+                        Shelf(title: String(localized: "New Episodes This Week")) {
                             ForEach(stremio.airing) { item in
                                 NavigationLink(value: Route.title(TitleRef(type: "series", id: item.id, name: item.name))) {
                                     AiringCard(item: item, width: min(max(width * 0.7, 260), 380))
@@ -89,7 +102,7 @@ struct HomeView: View {
                         withAnimation(.snappy) { kind = on ? nil : t }
                     } label: {
                         HStack(spacing: 6) {
-                            Text(t == "movie" ? "Movies" : t == "series" ? "TV Shows" : typeName(t))
+                            Text(t == "movie" ? String(localized: "Movies") : t == "series" ? String(localized: "TV Shows") : typeName(t))
                             if on { Image(systemName: "xmark").font(.caption.weight(.bold)) }
                         }
                         .font(.subheadline.weight(.semibold))
@@ -130,6 +143,29 @@ struct HomeView: View {
 }
 
 /** A titled row of cards that scrolls sideways, snapping to each */
+/** A video in Your debrid cloud: its name and size; pressing it plays it */
+private struct CloudCard: View {
+    var file: CloudFile
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            RoundedRectangle(cornerRadius: 12).fill(Dx.raised)
+                .frame(width: 220, height: 124)
+                .overlay {
+                    Image(systemName: "play.fill").font(.title2).foregroundStyle(.white)
+                        .frame(width: 44, height: 44).background(.black.opacity(0.55), in: Circle())
+                        .overlay(Circle().stroke(.white, lineWidth: 1.5))
+                }
+            Text(file.name).font(.footnote).lineLimit(2).frame(width: 220, alignment: .leading)
+            if file.size > 0 {
+                Text(ByteCountFormatter.string(fromByteCount: file.size, countStyle: .file)).font(.caption).foregroundStyle(Dx.muted)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Plays it")
+    }
+}
+
 struct Shelf<Content: View>: View {
     var title: String
     var see: Route?
@@ -275,9 +311,9 @@ private struct Billboard: View {
                 .dxGlassProminentButton()
                 .tint(.white)
                 .foregroundStyle(.black)
-                GlassCircle(icon: title.inLibrary ? "checkmark" : "plus", label: title.inLibrary ? "In your Library" : "Add to Library") {
+                GlassCircle(icon: title.inLibrary ? "checkmark" : "plus", label: title.inLibrary ? String(localized: "In your Library") : String(localized: "Add to Library")) {
                     stremio.setInLibrary(title, !title.inLibrary)
-                    stremio.show(title.inLibrary ? "Removed from your Library" : "Added to your Library")
+                    stremio.show(title.inLibrary ? String(localized: "Removed from your Library") : String(localized: "Added to your Library"))
                 }
             }
             .padding(.top, 4)

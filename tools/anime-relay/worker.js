@@ -45,9 +45,15 @@ function page(title, body, script = "") {
 }
 
 const CLEAR = "hank_signin=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Lax";
-const failed = (why) => page("Not signed in", `<h1>Not signed in</h1><p>${esc(why)} Try again from Hank.</p>`);
+// (the sign-in's cookie goes too: a failed one can't be finished later by someone else's link)
+const failed = (why) => {
+  const res = page("Not signed in", `<h1>Not signed in</h1><p>${esc(why)} Try again from Hank.</p>`);
+  res.headers.set("Set-Cookie", CLEAR);
+  return res;
+};
 
-// The sign-in in progress, in a cookie only this relay reads: the site, Hank's id, MyAnimeList's PKCE verifier
+// The sign-in in progress, in a cookie only this relay reads: the site, Hank's id, and a random secret
+// (MyAnimeList's PKCE verifier, or AniList's state, which its answer must carry back)
 function pending(request) {
   const m = /(?:^|;\s*)hank_signin=([am])\.([A-Za-z0-9_-]{16,64})\.([A-Za-z0-9._~-]{43,128})/.exec(request.headers.get("Cookie") || "");
   return m && { site: m[1], id: m[2], verifier: m[3] };
@@ -63,7 +69,9 @@ function start(request, env, url, site, id) {
   const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~";
   const verifier = Array.from(crypto.getRandomValues(new Uint8Array(64)), (b) => chars[b % chars.length]).join("");
   const to = site === "a"
-    ? `https://anilist.co/api/v2/oauth/authorize?${new URLSearchParams({ client_id: env.ANILIST_CLIENT_ID, response_type: "token" })}`
+    // state: AniList sends it back with the token, so a token someone else sends to the callback
+    // (to sign this person into their own list) doesn't match the sign-in started here
+    ? `https://anilist.co/api/v2/oauth/authorize?${new URLSearchParams({ client_id: env.ANILIST_CLIENT_ID, response_type: "token", state: verifier })}`
     : `https://myanimelist.net/v1/oauth2/authorize?${new URLSearchParams({ response_type: "code", client_id: env.MAL_CLIENT_ID, code_challenge: verifier, code_challenge_method: "plain", redirect_uri: `${url.origin}/mal/callback` })}`;
   return new Response(null, { status: 303, headers: { Location: to, "Cache-Control": "no-store", "Set-Cookie": `hank_signin=${site}.${id}.${verifier}; Max-Age=${HANDOFF_TTL}; Path=/; Secure; HttpOnly; SameSite=Lax` } });
 }
@@ -86,22 +94,27 @@ async function malCallback(request, env, url) {
   return res;
 }
 
-// AniList puts the token after the # (never sent to a server), so this page posts it back here
+// AniList puts the token after the # (never sent to a server), so this page posts it back here, with the state
 const anilistCallback = () => page("AniList", "<h1 id=t>Signing in…</h1><p id=p></p>", `
-const t=new URLSearchParams(location.hash.slice(1)).get("access_token")||"";history.replaceState(null,"",location.pathname);
-fetch("/anilist/done",{method:"POST",body:t}).then(r=>r.ok?["Signed in","Hank picks it up in a few seconds. You can close this page."]:["Not signed in","This sign-in ran out of time. Try again from Hank."],()=>["Not signed in","Try again from Hank."]).then(([a,b])=>{document.getElementById("t").textContent=a;document.getElementById("p").textContent=b});`);
+const h=new URLSearchParams(location.hash.slice(1));history.replaceState(null,"",location.pathname);
+fetch("/anilist/done",{method:"POST",body:new URLSearchParams({token:h.get("access_token")||"",state:h.get("state")||""})}).then(r=>r.ok?["Signed in","Hank picks it up in a few seconds. You can close this page."]:["Not signed in","This sign-in ran out of time. Try again from Hank."],()=>["Not signed in","Try again from Hank."]).then(([a,b])=>{document.getElementById("t").textContent=a;document.getElementById("p").textContent=b});`);
 
 async function anilistDone(request, env) {
   const p = pending(request);
-  const token = (await request.text()).trim();
-  if (!p || p.site !== "a" || !/^[\w.-]{20,4096}$/.test(token)) return new Response(null, { status: 400 });
+  const form = new URLSearchParams(await request.text());
+  const token = (form.get("token") || "").trim();
+  if (!p || p.site !== "a" || !/^[\w.-]{20,4096}$/.test(token)) return new Response(null, { status: 400, headers: { "Set-Cookie": CLEAR } });
+  // not the sign-in this browser started: a token from someone else's sign-in
+  if (form.get("state") !== p.verifier) return new Response(null, { status: 400, headers: { "Set-Cookie": CLEAR } });
   await keep(env, p.id, { site: "anilist", access_token: token });
   return new Response(null, { status: 204, headers: { "Set-Cookie": CLEAR } });
 }
 
 // Hank picking up its tokens: once
 async function handoff(request, env, id) {
-  const v = await env.HANDOFF.get(`h:${id}`);
+  // (KV keeps "not there yet" at the edge for a minute by default: 30 s, the least it takes, so Hank
+  // sees the sign-in sooner while it asks every few seconds)
+  const v = await env.HANDOFF.get(`h:${id}`, { cacheTtl: 30 });
   if (!v) return reply(request, 404, { error: "not yet" });
   await env.HANDOFF.delete(`h:${id}`);
   return reply(request, 200, JSON.parse(v));
@@ -143,6 +156,8 @@ async function api(request, path) {
     return reply(request, 404, { error: "not found" });
   }
   const r = await fetch(target, init);
+  // 204, 205 and 304 can't have a body: building one throws, and the Worker would answer with an error page
+  if (r.status === 204 || r.status === 205 || r.status === 304) return new Response(null, { status: r.status, headers: { "Cache-Control": "no-store", ...cors(request) } });
   const j = await r.json().catch(() => ({}));
   return reply(request, r.status, j);
 }

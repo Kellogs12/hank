@@ -45,7 +45,7 @@ final class SleepTimer {
 
     /** What the moon shows: minutes left, "End", or nothing */
     func label(_ now: Date) -> String? {
-        mode == -1 ? "End" : mode > 0 ? "\(max(1, Int((until.timeIntervalSince(now) / 60).rounded(.up))))m" : nil
+        mode == -1 ? String(localized: "End") : mode > 0 ? "\(max(1, Int((until.timeIntervalSince(now) / 60).rounded(.up))))m" : nil
     }
 
     /** Due on this player: the time ran out, or it was set to the end of an earlier episode */

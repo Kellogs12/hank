@@ -58,6 +58,12 @@ jobs:
       - name: Check configured metadata and banner language
         run: node tools/metadata-language-test.mjs
 
+      - name: Hank's own text in Stremio's interface language
+        run: node tools/translations-test.mjs
+
+      - name: The iPhone app's own text in every language
+        run: node tools/ios-strings-test.mjs
+
       - name: Check viewer sync
         # bash stops at the first failing test; Windows' default PowerShell only checks the last one
         shell: bash
@@ -87,6 +93,7 @@ jobs:
           node tools/stream-health-test.mjs
           node tools/debrid-accounts-test.mjs
           node tools/caching-progress-test.mjs
+          node tools/home-rows-test.mjs
           node tools/library-folders-test.mjs
           node tools/remind-me-test.mjs
           node tools/phone-debrid-test.mjs
@@ -95,10 +102,22 @@ jobs:
           node tools/anime-relay/test.mjs
       - name: Sleep timer and still watching
         run: node tools/sleep-timer-test.mjs
+      - name: dxbi.plugin.js is built from plugin/
+        run: node tools/build-plugin.mjs --check
       - name: Just press Play picks the right stream
         run: node tools/quick-play-test.mjs
+      - name: Pause info and the Live TV guide read metadata right
+        run: node tools/xray-livetv-test.mjs
+      - name: Cast to a Chromecast through the streaming server
+        run: node tools/cast-test.mjs
+      - name: VLC and mpv added to Stremio's external player menu
+        run: node tools/external-choices-test.mjs
       - name: Signed out, Hank starts with its addons (no keys)
         run: node tools/starter-addons-test.mjs
+      - name: Guided setup on a new device (no key fields)
+        run: node tools/guided-setup-test.mjs
+      - name: Shared lists carry only IMDb ids and a plain name
+        run: node tools/shared-lists-test.mjs
       - name: Times follow the device's clock
         run: node tools/device-clock-test.mjs
       - name: Anime links
@@ -127,6 +146,21 @@ jobs:
         run: curl -fsSL https://github.com/Kellogs12/hank/releases/latest/download/install.sh | bash
 
       # Then this commit's installers and plugin, served locally
+      - name: Sign this commit's plugin with a throwaway key (the installers check the signature)
+        shell: bash
+        run: |
+          # only this runner's copy of the installers takes the throwaway key; the real one stays in git
+          node -e '
+            const c = require("crypto"), fs = require("fs");
+            const { publicKey, privateKey } = c.generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+            const der = publicKey.export({ type: "spki", format: "der" }).toString("base64");
+            const pem = publicKey.export({ type: "spki", format: "pem" }).trim();
+            fs.writeFileSync("dxbi.plugin.js.sig", c.createSign("SHA256").update(fs.readFileSync("dxbi.plugin.js")).sign(privateKey).toString("base64"));
+            const sh = fs.readFileSync("install.sh", "utf8").replace(/PUBKEY=.-----BEGIN PUBLIC KEY-----[\s\S]*?-----END PUBLIC KEY-----./, "PUBKEY=\x27" + pem + "\x27");
+            const ps = fs.readFileSync("install.ps1", "utf8").replace(/\$hankKey = .[A-Za-z0-9+\/=]+./, "$hankKey = \x27" + der + "\x27");
+            if (!sh.includes(pem) || !ps.includes(der)) throw new Error("the installers key line moved: update this step");
+            fs.writeFileSync("install.sh", sh); fs.writeFileSync("install.ps1", ps);
+          '
       - name: Serve this commit
         shell: bash
         run: |
@@ -200,8 +234,16 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           mkdir -p "$RUNNER_TEMP/ss/home" && cd "$RUNNER_TEMP/ss"
-          for b in ffmpeg ffprobe; do curl -fsSL -o $b.zip "https://ffmpeg.martin-riedl.de/download/macos/arm64/1766430132_8.0.1/$b.zip" && unzip -o -q $b.zip && chmod +x $b; done
-          curl -fsSL -o server.js https://dl.strem.io/server/v4.20.17/desktop/server.js
+          # pinned files, checked before they run (the same sha256s as app/src/constants/index.ts)
+          curl -fsSL -o ffmpeg.zip "https://ffmpeg.martin-riedl.de/download/macos/arm64/1766430132_8.0.1/ffmpeg.zip"
+          curl -fsSL -o ffprobe.zip "https://ffmpeg.martin-riedl.de/download/macos/arm64/1766430132_8.0.1/ffprobe.zip"
+          curl -fsSL -o server.js https://dl.strem.io/server/v4.21.1/desktop/server.js
+          shasum -a 256 -c - <<'SUMS'
+          c56f4e2b2ce26a61becf890d8da3415347a1d7d4418cb514915f21612358b790  ffmpeg.zip
+          ad74fb26500f9a67864611856a655636d910b47a21c9ee2f2f7bc7cbaa45bbb2  ffprobe.zip
+          405eb494d6708406a30e716c3cfb5abae7a5e9c7a8b79446d64c3f821385930f  server.js
+          SUMS
+          for b in ffmpeg ffprobe; do unzip -o -q $b.zip && chmod +x $b; done
           HOME=$PWD/home APP_PATH=$PWD/home FFMPEG_BIN=$PWD/ffmpeg FFPROBE_BIN=$PWD/ffprobe nohup node server.js > server.log 2>&1 &
           for i in $(seq 1 60); do grep -q "Tests for hardware accelerated transcoding finished" server.log && break; sleep 2; done
           grep "hls-converter - Tests for hardware" server.log
@@ -239,6 +281,8 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           title="Nightly check failed: web.stremio.com may have changed"
+          # Issues are turned off on this repo: gh issue fails then, so the report goes on the run's page
+          if [ "$(gh api "repos/$GH_REPO" --jq .has_issues)" != true ]; then { echo "## $title"; echo "The nightly smoke test failed: $RUN_URL"; } >> "$GITHUB_STEP_SUMMARY"; echo "::warning::$title"; exit 0; fi
           open=$(gh issue list --state open --search "\"$title\" in:title" --json number --jq 'length')
           if [ "$open" = "0" ]; then
             gh issue create --title "$title" --body "The nightly smoke test failed: $RUN_URL"
@@ -268,10 +312,15 @@ jobs:
           fi
           modified=$(curl -fsSI https://web.stremio.com/ | grep -i '^last-modified:' | cut -d' ' -f2- | tr -d '\r')
           title="Stremio's web app changed (build $build)"
-          seen=$(gh issue list --state all --search "\"$build\" in:title" --json number --jq 'length')
-          if [ "$seen" != "0" ]; then
-            echo "Build $build already noted"
-            exit 0
+          # Issues are turned off on this repo: gh issue fails then, so the checklist goes on the run's
+          # page instead (every run, as there's no issue to say it was already noted)
+          issues=$(gh api "repos/$GH_REPO" --jq .has_issues)
+          if [ "$issues" = true ]; then
+            seen=$(gh issue list --state all --search "\"$build\" in:title" --json number --jq 'length')
+            if [ "$seen" != "0" ]; then
+              echo "Build $build already noted"
+              exit 0
+            fi
           fi
           printf '%s\n' \
             "web.stremio.com is serving a new build: \`$build\` (published $modified)." \
@@ -285,4 +334,5 @@ jobs:
             "- [ ] Browser version (notdxbi.github.io/dxbi-web) at phone and desktop sizes" \
             "- [ ] Anything new of Stremio's on screen that clashes with Hank (banners, pop-ups, settings, profiles)" \
             > body.md
+          if [ "$issues" != true ]; then { echo "## $title"; cat body.md; } >> "$GITHUB_STEP_SUMMARY"; echo "::warning::$title"; exit 0; fi
           gh issue create --title "$title" --body-file body.md

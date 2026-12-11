@@ -8,6 +8,8 @@ import vm from "node:vm";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const source = readFileSync(join(root, "dxbi.plugin.js"), "utf8").replace(/\r\n/g, "\n");
+// Hank's t(), which the sliced code calls (English: no interface language here)
+const i18n = source.slice(source.indexOf("  const UI_LANGS ="), source.indexOf("  // Stremio Web can drop window.core"));
 const start = source.indexOf("  const FLAG_LANG = {");
 const end = source.indexOf("  const streamTools = {");
 assert.ok(start > 0 && end > start && source.slice(start, end).includes("const streamHealth = {"), "stream health found");
@@ -51,7 +53,7 @@ const ctx = {
   rows,
   scrobble: { on: (fn) => { listeners.push(fn); return () => {}; } },
 };
-vm.runInNewContext(`${source.slice(start, end)}\nObject.assign(dpage, { streamPanel: () => ({}), streamList: () => ({}), streamItems: () => rows }); this.streamHealth = streamHealth; this.streamChoice = streamChoice; this.describeStream = describeStream;`, ctx);
+vm.runInNewContext(`${i18n}\n${source.slice(start, end)}\nObject.assign(dpage, { streamPanel: () => ({}), streamList: () => ({}), streamItems: () => rows }); this.streamHealth = streamHealth; this.streamChoice = streamChoice; this.describeStream = describeStream;`, ctx);
 const { streamHealth, streamChoice, describeStream } = ctx;
 const settle = async () => { for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r)); };
 // A season pack: each file of the torrent is its own release, so one bad episode doesn't mark the rest

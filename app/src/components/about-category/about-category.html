@@ -57,23 +57,7 @@
 <p class="dxbi-note">Note: The Window transparency option has to be enabled for themes that support window transparency to work. However, <b>this is still experimental and also uses more resources</b>, so don't enable it unless you're using a theme that utilizes it.</p>
 
 <h5 style="margin: 1.6rem 0 0.9rem; font-size: 0.8em; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #8d8d96;">Playback</h5>
-<div class="option-vFOAS">
-    <div class="heading-dYMDt">
-        <div class="label-qI6Vh">
-            External Player
-        </div>
-    </div>
-
-    <div class="content-P2T0i">
-        <select data-key="externalPlayer" id="external-player-dropdown" class="search-input-bAgAh text-input-hnLiz plugin-setting-select" style="width: 100%; padding: 0 15px; cursor: pointer; background-color: rgba(255, 255, 255, 0.08); color: white; border: 1px solid transparent; border-radius: 20px; outline: none; appearance: auto; box-sizing: border-box; height: 42px;">
-            <option value="disabled" {{ selected_disabled }} style="background-color: #1a1a1a; color: white;">Disabled (Default)</option>
-            <option value="vlc" {{ selected_vlc }} style="background-color: #1a1a1a; color: white;">VLC</option>
-            <option value="mpv" {{ selected_mpv }} style="background-color: #1a1a1a; color: white;">MPV</option>
-        </select>
-    </div>
-</div>
-
-<div class="option-vFOAS" id="vlc-path-option" style="display: {{ vlc_path_display }};">
+<div class="option-vFOAS" id="vlc-path-option">
     <div class="heading-dYMDt">
         <div class="label-qI6Vh">VLC Path (optional)</div>
     </div>
@@ -82,7 +66,7 @@
     </div>
 </div>
 
-<div class="option-vFOAS" id="mpv-path-option" style="display: {{ mpv_path_display }};">
+<div class="option-vFOAS" id="mpv-path-option">
     <div class="heading-dYMDt">
         <div class="label-qI6Vh">MPV Path (optional)</div>
     </div>
@@ -91,7 +75,7 @@
     </div>
 </div>
 
-<p class="dxbi-note">Note: When enabled, streams will always open in the selected external player instead of the built-in player. The player must be installed on your system. You can optionally set a custom path to the player executable.</p>
+<p class="dxbi-note">Note: Pick VLC or mpv in Settings → Player → Play in external player. Set a path here only if Hank doesn't find the player on its own.</p>
 
 <h5 style="margin: 1.6rem 0 0.9rem; font-size: 0.8em; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #8d8d96;">Graphics</h5>
 <div class="option-vFOAS">
