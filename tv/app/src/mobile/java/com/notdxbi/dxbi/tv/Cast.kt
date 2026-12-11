@@ -48,9 +48,9 @@ object Cast {
     fun connected(context: Context): Boolean = context(context)?.sessionManager?.currentCastSession?.isConnected == true
 
     fun play(activity: MainActivity, json: String) {
-        val cast = context(activity) ?: return fail(activity, "Casting needs Google Play services, which this device doesn't have")
+        val cast = context(activity) ?: return fail(activity, activity.getString(R.string.cast_no_play_services))
         val stream = JSONObject(json)
-        if (stream.optBoolean("torrent") || stream.optString("url").isEmpty()) return fail(activity, "Torrents can't be cast. Pick a debrid or direct stream.")
+        if (stream.optBoolean("torrent") || stream.optString("url").isEmpty()) return fail(activity, activity.getString(R.string.cast_no_torrents))
         val session = cast.sessionManager.currentCastSession
         if (session?.isConnected == true) {
             load(activity, session, stream)
@@ -66,7 +66,7 @@ object Cast {
             }
             override fun onSessionStartFailed(session: CastSession, error: Int) {
                 cast.sessionManager.removeSessionManagerListener(this, CastSession::class.java)
-                if (pending != null) fail(activity, "Couldn't connect to that device")
+                if (pending != null) fail(activity, activity.getString(R.string.cast_cant_connect))
                 pending = null
             }
             override fun onSessionStarting(session: CastSession) {}
@@ -79,7 +79,7 @@ object Cast {
         }
         cast.sessionManager.addSessionManagerListener(listener, CastSession::class.java)
         MediaRouteChooserDialog(activity).apply {
-            routeSelector = cast.mergedSelector ?: return fail(activity, "No cast devices found")
+            routeSelector = cast.mergedSelector ?: return fail(activity, activity.getString(R.string.cast_no_devices))
             setOnDismissListener {
                 // closed without choosing: back to where they were
                 activity.window.decorView.postDelayed({
@@ -96,7 +96,7 @@ object Cast {
     }
 
     private fun load(context: Context, session: CastSession, stream: JSONObject) {
-        val remote = session.remoteMediaClient ?: return fail(context, "That device can't play videos")
+        val remote = session.remoteMediaClient ?: return fail(context, context.getString(R.string.cast_cant_play_videos))
         val url = stream.optString("url")
         val path = Uri.parse(url).lastPathSegment.orEmpty().lowercase()
         val type = when {
@@ -132,7 +132,7 @@ object Cast {
                 if (status.mediaInfo?.contentId.let { it != null && it != url }) return
                 if (casting && status.playerState == MediaStatus.PLAYER_STATE_IDLE && status.idleReason != MediaStatus.IDLE_REASON_NONE) {
                     remote.unregisterCallback(this)
-                    finish(ended = status.idleReason == MediaStatus.IDLE_REASON_FINISHED, error = if (status.idleReason == MediaStatus.IDLE_REASON_ERROR) "the cast device couldn't play it (it may not support this file's format)" else null)
+                    finish(ended = status.idleReason == MediaStatus.IDLE_REASON_FINISHED, error = if (status.idleReason == MediaStatus.IDLE_REASON_ERROR) context.getString(R.string.cast_error) else null)
                 }
             }
         }

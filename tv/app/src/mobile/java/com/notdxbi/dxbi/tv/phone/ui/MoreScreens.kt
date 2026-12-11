@@ -1,6 +1,8 @@
 package com.notdxbi.dxbi.tv.phone.ui
 
 import android.content.Intent
+import androidx.compose.ui.res.stringResource
+import com.notdxbi.dxbi.tv.R
 import com.notdxbi.dxbi.tv.phone.openLink
 import android.net.Uri
 import android.widget.Toast
@@ -83,7 +85,7 @@ import java.util.Locale
 @Composable
 fun ScreenTitle(title: String, onBack: (() -> Unit)? = null, actions: @Composable () -> Unit = {}) {
     Row(Modifier.fillMaxWidth().height(60.dp).padding(start = if (onBack == null) Gutter else 0.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Dx.Text) }
+        if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.player_back), tint = Dx.Text) }
         Text(title, style = if (onBack == null) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge, color = Dx.Text, modifier = Modifier.weight(1f))
         actions()
     }
@@ -126,7 +128,7 @@ fun AddonsScreen(stremio: Stremio) {
         scope.launch {
             val problem = if (install) stremio.install(addon) else stremio.uninstall(addon)
             busy = null
-            say(problem ?: if (install) "${addon.name} installed" else "${addon.name} removed")
+            say(problem ?: context.getString(if (install) R.string.addon_installed_name else R.string.addon_removed_name, addon.name))
             if (list != 0) stremio.loadRemoteAddons(if (list == 1) "official" else "community")
         }
     }
@@ -138,12 +140,12 @@ fun AddonsScreen(stremio: Stremio) {
     val loading = list != 0 && (remote == null || remote?.optString("state") == "Loading")
 
     Column(Modifier.fillMaxSize().background(Dx.Background).windowInsetsPadding(WindowInsets.safeDrawing)) {
-        ScreenTitle("Addons") {
-            IconButton(onClick = { adding = true }) { Icon(Icons.Filled.Add, contentDescription = "Add from a link", tint = Dx.Text) }
+        ScreenTitle(stringResource(R.string.tab_addons)) {
+            IconButton(onClick = { adding = true }) { Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.add_from_link), tint = Dx.Text) }
         }
-        Choices(listOf("Installed", "Official", "Community"), list) { list = it }
+        Choices(listOf(stringResource(R.string.installed), stringResource(R.string.official), stringResource(R.string.community)), list) { list = it }
         Spacer(Modifier.height(8.dp))
-        Choices(listOf("All", "Films", "Series"), type) { type = it }
+        Choices(listOf(stringResource(R.string.all), stringResource(R.string.films), stringResource(R.string.series)), type) { type = it }
         Spacer(Modifier.height(8.dp))
         LazyColumn(contentPadding = PaddingValues(start = Gutter, end = Gutter, top = 4.dp, bottom = 24.dp + LocalBarSpace.current), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (loading) item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Dx.Accent) } }
@@ -166,10 +168,10 @@ fun AddonsScreen(stremio: Stremio) {
         AlertDialog(
             onDismissRequest = { if (!working) adding = false },
             containerColor = Dx.Surface,
-            title = { Text("Add an addon") },
+            title = { Text(stringResource(R.string.add_addon)) },
             text = {
                 Column {
-                    Text("Paste the addon's link (it usually ends in manifest.json).", color = Dx.Muted, style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.add_addon_note), color = Dx.Muted, style = MaterialTheme.typography.bodySmall)
                     Spacer(Modifier.height(10.dp))
                     OutlinedTextField(link, { link = it }, singleLine = true, placeholder = { Text("https://…/manifest.json") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth())
@@ -183,11 +185,11 @@ fun AddonsScreen(stremio: Stremio) {
                     scope.launch {
                         val failed = stremio.installFromLink(link)
                         working = false
-                        if (failed == null) { adding = false; say("Addon installed") } else problem = failed
+                        if (failed == null) { adding = false; say(context.getString(R.string.addon_installed)) } else problem = failed
                     }
-                }) { Text(if (working) "Installing…" else "Install") }
+                }) { Text(stringResource(if (working) R.string.installing else R.string.install)) }
             },
-            dismissButton = { TextButton(enabled = !working, onClick = { adding = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(enabled = !working, onClick = { adding = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 
@@ -195,10 +197,10 @@ fun AddonsScreen(stremio: Stremio) {
         AlertDialog(
             onDismissRequest = { removing = null },
             containerColor = Dx.Surface,
-            title = { Text("Uninstall ${a.name}?") },
-            text = { Text("Its catalogs and streams will be gone from Hank on all your devices.", color = Dx.Muted) },
-            confirmButton = { TextButton(onClick = { removing = null; act(a, install = false) }) { Text("Uninstall", color = Dx.Accent) } },
-            dismissButton = { TextButton(onClick = { removing = null }) { Text("Cancel") } },
+            title = { Text(stringResource(R.string.uninstall_addon_title, a.name)) },
+            text = { Text(stringResource(R.string.uninstall_addon_note), color = Dx.Muted) },
+            confirmButton = { TextButton(onClick = { removing = null; act(a, install = false) }) { Text(stringResource(R.string.uninstall), color = Dx.Accent) } },
+            dismissButton = { TextButton(onClick = { removing = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }
@@ -223,9 +225,9 @@ private fun AddonCard(a: Addon, busy: Boolean, onConfigure: () -> Unit, onInstal
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(a.name, color = Dx.Text, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                    if (a.installed) Icon(Icons.Filled.Check, contentDescription = "Installed", tint = Dx.Accent, modifier = Modifier.padding(start = 6.dp).size(18.dp))
+                    if (a.installed) Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.installed), tint = Dx.Accent, modifier = Modifier.padding(start = 6.dp).size(18.dp))
                 }
-                Text(a.types.joinToString(", ") { typeName(it) }, color = Dx.Muted, style = MaterialTheme.typography.bodySmall)
+                Text(a.types.map { typeName(it) }.joinToString(", "), color = Dx.Muted, style = MaterialTheme.typography.bodySmall)
             }
             if (a.version.isNotEmpty()) Text("v${a.version}", color = Dx.Faint, style = MaterialTheme.typography.labelMedium)
         }
@@ -237,22 +239,23 @@ private fun AddonCard(a: Addon, busy: Boolean, onConfigure: () -> Unit, onInstal
         if (a.configurable || canRemove || !a.installed) {
             Spacer(Modifier.height(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (a.configurable) OutlineButton("Configure", Modifier.weight(1f), onClick = onConfigure)
+                if (a.configurable) OutlineButton(stringResource(R.string.configure), Modifier.weight(1f), onClick = onConfigure)
                 when {
                     busy -> Box(Modifier.weight(1f).height(42.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Dx.Accent, modifier = Modifier.size(20.dp), strokeWidth = 2.dp) }
-                    canRemove -> OutlineButton("Uninstall", Modifier.weight(1f), onClick = onUninstall)
-                    !a.installed && !a.configurationRequired -> OutlineButton("Install", Modifier.weight(1f), filled = true, onClick = onInstall)
+                    canRemove -> OutlineButton(stringResource(R.string.uninstall), Modifier.weight(1f), onClick = onUninstall)
+                    !a.installed && !a.configurationRequired -> OutlineButton(stringResource(R.string.install), Modifier.weight(1f), filled = true, onClick = onInstall)
                 }
             }
         }
     }
 }
 
+@Composable
 private fun typeName(t: String) = when (t) {
-    "movie" -> "Films"
-    "series" -> "Series"
+    "movie" -> stringResource(R.string.films)
+    "series" -> stringResource(R.string.series)
     "tv" -> "TV"
-    "channel" -> "Channels"
+    "channel" -> stringResource(R.string.channels)
     else -> t.replaceFirstChar { it.uppercase() }
 }
 
@@ -270,15 +273,17 @@ fun OutlineButton(label: String, modifier: Modifier = Modifier, filled: Boolean 
 
 private val LANGUAGES: List<Pair<String, String>> by lazy {
     Locale.getAvailableLocales()
-        .mapNotNull { l -> runCatching { l.isO3Language }.getOrNull()?.takeIf { it.length == 3 }?.let { it to l.getDisplayLanguage(Locale.ENGLISH) } }
+        .mapNotNull { l -> runCatching { l.isO3Language }.getOrNull()?.takeIf { it.length == 3 }?.let { it to l.getDisplayLanguage(Locale.getDefault()).replaceFirstChar { c -> c.titlecase(Locale.getDefault()) } } }
         .filter { it.second.isNotBlank() }
         .distinctBy { it.first }
         .sortedBy { it.second }
 }
 
-private fun languageName(code: String?) = code?.let { c -> LANGUAGES.firstOrNull { it.first == c }?.second ?: c } ?: "None"
+@Composable
+private fun languageName(code: String?) = code?.let { c -> LANGUAGES.firstOrNull { it.first == c }?.second ?: c } ?: stringResource(R.string.none)
 
-private val COLOURS = listOf("#FFFFFFFF" to "White", "#FFFF00FF" to "Yellow", "#000000FF" to "Black", "#808080FF" to "Grey", "#00000000" to "None")
+@Composable
+private fun colours() = listOf("#FFFFFFFF" to stringResource(R.string.white), "#FFFF00FF" to stringResource(R.string.yellow), "#000000FF" to stringResource(R.string.black), "#808080FF" to stringResource(R.string.grey), "#00000000" to stringResource(R.string.none))
 
 @Composable
 fun PlaybackSettingsScreen(stremio: Stremio, onBack: () -> Unit) {
@@ -289,37 +294,37 @@ fun PlaybackSettingsScreen(stremio: Stremio, onBack: () -> Unit) {
     fun str(key: String) = settings.takeUnless { it.isNull(key) }?.optString(key)
 
     Column(Modifier.fillMaxSize().background(Dx.Background).windowInsetsPadding(WindowInsets.safeDrawing)) {
-        ScreenTitle("Playback & subtitles", onBack)
+        ScreenTitle(stringResource(R.string.playback_subtitles), onBack)
         LazyColumn(contentPadding = PaddingValues(bottom = 32.dp)) {
-            item { Group("Playback") }
-            item { Toggle("Play the next episode by itself", "When an episode ends, the next one starts", settings.optBoolean("bingeWatching", true)) { set("bingeWatching", it) } }
+            item { Group(stringResource(R.string.playback)) }
+            item { Toggle(stringResource(R.string.binge), stringResource(R.string.binge_note), settings.optBoolean("bingeWatching", true)) { set("bingeWatching", it) } }
             item {
-                Pick("Next episode card", "How long before the end it shows", "${settings.optLong("nextVideoNotificationDuration", 35000) / 1000} s",
-                    listOf(0L, 10000L, 20000L, 35000L, 60000L).map { it to if (it == 0L) "Off" else "${it / 1000} s" }) { set("nextVideoNotificationDuration", it) }
+                Pick(stringResource(R.string.next_episode_card), stringResource(R.string.next_episode_card_note), "${settings.optLong("nextVideoNotificationDuration", 35000) / 1000} s",
+                    listOf(0L, 10000L, 20000L, 35000L, 60000L).map { it to if (it == 0L) stringResource(R.string.off) else "${it / 1000} s" }) { set("nextVideoNotificationDuration", it) }
             }
             item {
-                Pick("Skip forward and back by", null, "${settings.optLong("seekTimeDuration", 10000) / 1000} s",
+                Pick(stringResource(R.string.seek_by), null, "${settings.optLong("seekTimeDuration", 10000) / 1000} s",
                     listOf(5000L, 10000L, 15000L, 30000L).map { it to "${it / 1000} s" }) { set("seekTimeDuration", it) }
             }
-            item { Group("Audio") }
-            item { Pick("Audio language", "Played first when a video has several", languageName(str("audioLanguage")), LANGUAGES) { set("audioLanguage", it) } }
-            item { Group("Subtitles") }
-            item { Pick("Subtitle language", null, languageName(str("subtitlesLanguage")), listOf<Pair<String?, String>>(null to "None") + LANGUAGES) { set("subtitlesLanguage", it) } }
-            item { Pick("Second subtitle language", "When the first isn't there", languageName(str("secondarySubtitlesLanguage")), listOf<Pair<String?, String>>(null to "None") + LANGUAGES) { set("secondarySubtitlesLanguage", it) } }
+            item { Group(stringResource(R.string.player_audio)) }
+            item { Pick(stringResource(R.string.audio_language), stringResource(R.string.audio_language_note), languageName(str("audioLanguage")), LANGUAGES) { set("audioLanguage", it) } }
+            item { Group(stringResource(R.string.player_subtitles)) }
+            item { Pick(stringResource(R.string.subtitle_language), null, languageName(str("subtitlesLanguage")), listOf<Pair<String?, String>>(null to stringResource(R.string.none)) + LANGUAGES) { set("subtitlesLanguage", it) } }
+            item { Pick(stringResource(R.string.second_subtitle_language), stringResource(R.string.second_subtitle_language_note), languageName(str("secondarySubtitlesLanguage")), listOf<Pair<String?, String>>(null to stringResource(R.string.none)) + LANGUAGES) { set("secondarySubtitlesLanguage", it) } }
             item {
-                Pick("Size", null, "${settings.optInt("subtitlesSize", 100)}%", listOf(75, 100, 125, 150, 175, 200, 250).map { it to "$it%" }) { set("subtitlesSize", it) }
+                Pick(stringResource(R.string.size), null, "${settings.optInt("subtitlesSize", 100)}%", listOf(75, 100, 125, 150, 175, 200, 250).map { it to "$it%" }) { set("subtitlesSize", it) }
             }
-            item { Toggle("Bold", null, settings.optBoolean("subtitlesBold")) { set("subtitlesBold", it) } }
-            item { Pick("Text colour", null, COLOURS.firstOrNull { it.first.equals(str("subtitlesTextColor"), true) }?.second ?: "Custom", COLOURS.dropLast(1)) { set("subtitlesTextColor", it) } }
-            item { Pick("Background", null, COLOURS.firstOrNull { it.first.equals(str("subtitlesBackgroundColor"), true) }?.second ?: "Custom", COLOURS) { set("subtitlesBackgroundColor", it) } }
-            item { Pick("Outline", null, COLOURS.firstOrNull { it.first.take(7).equals(str("subtitlesOutlineColor")?.take(7), true) }?.second ?: "Custom", COLOURS) { set("subtitlesOutlineColor", it) } }
-            item { Group("Streaming server") }
+            item { Toggle(stringResource(R.string.bold), null, settings.optBoolean("subtitlesBold")) { set("subtitlesBold", it) } }
+            item { Pick(stringResource(R.string.text_colour), null, colours().firstOrNull { it.first.equals(str("subtitlesTextColor"), true) }?.second ?: stringResource(R.string.custom), colours().dropLast(1)) { set("subtitlesTextColor", it) } }
+            item { Pick(stringResource(R.string.background), null, colours().firstOrNull { it.first.equals(str("subtitlesBackgroundColor"), true) }?.second ?: stringResource(R.string.custom), colours()) { set("subtitlesBackgroundColor", it) } }
+            item { Pick(stringResource(R.string.outline), null, colours().firstOrNull { it.first.take(7).equals(str("subtitlesOutlineColor")?.take(7), true) }?.second ?: stringResource(R.string.custom), colours()) { set("subtitlesOutlineColor", it) } }
+            item { Group(stringResource(R.string.streaming_server)) }
             item {
                 val up = server?.optString("state") == "Ready"
                 Line(
                     if (up) Icons.Filled.Check else Icons.Filled.Extension,
-                    "Server for torrents",
-                    (str("streamingServerUrl") ?: "Not set") + if (up) " · connected" else " · not answering (debrid streams don't need one)",
+                    stringResource(R.string.server_for_torrents),
+                    (str("streamingServerUrl") ?: stringResource(R.string.not_set)) + " · " + stringResource(if (up) R.string.server_connected else R.string.server_not_answering),
                 ) { editingServer = true }
             }
         }
@@ -330,16 +335,16 @@ fun PlaybackSettingsScreen(stremio: Stremio, onBack: () -> Unit) {
         AlertDialog(
             onDismissRequest = { editingServer = false },
             containerColor = Dx.Surface,
-            title = { Text("Streaming server") },
+            title = { Text(stringResource(R.string.streaming_server)) },
             text = {
                 Column {
-                    Text("Hank on a computer on your network runs one, at http://<its address>:11470/", color = Dx.Muted, style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.streaming_server_note), color = Dx.Muted, style = MaterialTheme.typography.bodySmall)
                     Spacer(Modifier.height(10.dp))
                     OutlinedTextField(url, { url = it }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth())
                 }
             },
-            confirmButton = { TextButton(onClick = { set("streamingServerUrl", url.trim()); editingServer = false }) { Text("Save") } },
-            dismissButton = { TextButton(onClick = { editingServer = false }) { Text("Cancel") } },
+            confirmButton = { TextButton(onClick = { set("streamingServerUrl", url.trim()); editingServer = false }) { Text(stringResource(R.string.save)) } },
+            dismissButton = { TextButton(onClick = { editingServer = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }
@@ -402,10 +407,10 @@ fun CustomiseHomeScreen(stremio: Stremio, onBack: () -> Unit) {
     }
 
     Column(Modifier.fillMaxSize().background(Dx.Background).windowInsetsPadding(WindowInsets.safeDrawing)) {
-        ScreenTitle("Customise Home", onBack) {
-            TextButton(onClick = { save(HomeLayout.NONE) }) { Text("Reset", color = Dx.Muted) }
+        ScreenTitle(stringResource(R.string.customise_home), onBack) {
+            TextButton(onClick = { save(HomeLayout.NONE) }) { Text(stringResource(R.string.reset), color = Dx.Muted) }
         }
-        Text("Move rows up and down, or hide them. Continue Watching and My List always come first.", color = Dx.Faint, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = Gutter))
+        Text(stringResource(R.string.customise_note), color = Dx.Faint, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = Gutter))
         Spacer(Modifier.height(8.dp))
         LazyColumn(contentPadding = PaddingValues(bottom = 32.dp)) {
             itemsIndexed(rows, key = { _, r -> r.key }) { i, r ->
@@ -415,10 +420,10 @@ fun CustomiseHomeScreen(stremio: Stremio, onBack: () -> Unit) {
                         Text(layout.names[r.key] ?: r.name, color = if (hidden) Dx.Faint else Dx.Text, style = MaterialTheme.typography.titleSmall)
                         Text("${typeName(r.type)} · ${r.addon}", color = Dx.Faint, style = MaterialTheme.typography.bodySmall)
                     }
-                    IconButton(onClick = { move(i, i - 1) }, enabled = i > 0) { Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Up", tint = if (i > 0) Dx.Muted else Dx.Line) }
-                    IconButton(onClick = { move(i, i + 1) }, enabled = i < rows.size - 1) { Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Down", tint = if (i < rows.size - 1) Dx.Muted else Dx.Line) }
+                    IconButton(onClick = { move(i, i - 1) }, enabled = i > 0) { Icon(Icons.Filled.KeyboardArrowUp, contentDescription = stringResource(R.string.move_up), tint = if (i > 0) Dx.Muted else Dx.Line) }
+                    IconButton(onClick = { move(i, i + 1) }, enabled = i < rows.size - 1) { Icon(Icons.Filled.KeyboardArrowDown, contentDescription = stringResource(R.string.move_down), tint = if (i < rows.size - 1) Dx.Muted else Dx.Line) }
                     IconButton(onClick = { save(layout.copy(hidden = if (hidden) layout.hidden - r.key else layout.hidden + r.key)) }) {
-                        Icon(if (hidden) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, contentDescription = if (hidden) "Show" else "Hide", tint = if (hidden) Dx.Faint else Dx.Text)
+                        Icon(if (hidden) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, contentDescription = stringResource(if (hidden) R.string.show else R.string.hide), tint = if (hidden) Dx.Faint else Dx.Text)
                     }
                 }
             }
@@ -435,10 +440,10 @@ fun LibraryScreen(stremio: Stremio, onBack: (() -> Unit)?, onOpen: (Title) -> Un
     val items by stremio.library.collectAsState()
     LaunchedEffect(type) { stremio.loadLibrary(listOf(null, "movie", "series")[type]) }
     Column(Modifier.fillMaxSize().background(Dx.Background).windowInsetsPadding(WindowInsets.safeDrawing)) {
-        ScreenTitle("Library", onBack)
-        Choices(listOf("All", "Films", "Series"), type) { type = it }
+        ScreenTitle(stringResource(R.string.tab_library), onBack)
+        Choices(listOf(stringResource(R.string.all), stringResource(R.string.films), stringResource(R.string.series)), type) { type = it }
         Spacer(Modifier.height(10.dp))
-        if (items.isEmpty()) Text("Nothing here yet. Add titles with My List on a title's page.", color = Dx.Muted, modifier = Modifier.padding(Gutter))
+        if (items.isEmpty()) Text(stringResource(R.string.library_empty), color = Dx.Muted, modifier = Modifier.padding(Gutter))
         else PosterGrid(items, loading = false, onEnd = { stremio.libraryMore() }, onOpen = onOpen)
     }
 }

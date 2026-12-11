@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import com.notdxbi.dxbi.tv.Downloads
+import com.notdxbi.dxbi.tv.R
 
 /** A link from an addon or a page: web links only, and a link no app opens says so instead of crashing */
 fun openLink(context: Context, url: String?) {
@@ -12,6 +13,6 @@ fun openLink(context: Context, url: String?) {
     try {
         context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     } catch (_: Exception) {
-        Downloads.toast(context, "No app on this phone can open that link")
+        Downloads.toast(context, context.getString(R.string.no_app_for_link_phone))
     }
 }

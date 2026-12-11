@@ -36,7 +36,7 @@
             style="@style/PlayerButton"
             android:layout_marginStart="44dp"
             android:layout_marginTop="28dp"
-            android:contentDescription="Back"
+            android:contentDescription="@string/player_back"
             android:src="@drawable/ic_back" />
 
         <LinearLayout
@@ -67,7 +67,7 @@
                     android:layout_marginStart="16dp"
                     android:layout_marginEnd="16dp"
                     android:layout_weight="1"
-                    android:contentDescription="Seek bar"
+                    android:contentDescription="@string/player_seek_bar"
                     android:focusable="true" />
 
                 <TextView
@@ -91,22 +91,22 @@
                 <ImageButton
                     android:id="@+id/ctl_play"
                     style="@style/PlayerButton"
-                    android:contentDescription="Play or pause"
+                    android:contentDescription="@string/player_play_pause"
                     android:src="@drawable/ic_pause" />
                 <ImageButton
                     android:id="@+id/ctl_rewind"
                     style="@style/PlayerButton"
-                    android:contentDescription="Back 10 seconds"
+                    android:contentDescription="@string/player_back_10"
                     android:src="@drawable/ic_rewind" />
                 <ImageButton
                     android:id="@+id/ctl_forward"
                     style="@style/PlayerButton"
-                    android:contentDescription="Forward 10 seconds"
+                    android:contentDescription="@string/player_forward_10"
                     android:src="@drawable/ic_forward" />
                 <ImageButton
                     android:id="@+id/ctl_next"
                     style="@style/PlayerButton"
-                    android:contentDescription="Next episode"
+                    android:contentDescription="@string/player_next_episode"
                     android:src="@drawable/ic_next" />
                 </LinearLayout>
 
@@ -148,32 +148,32 @@
                 <ImageButton
                     android:id="@+id/ctl_stats"
                     style="@style/PlayerButton"
-                    android:contentDescription="Stream stats"
+                    android:contentDescription="@string/player_stream_stats"
                     android:src="@drawable/ic_stats" />
                 <ImageButton
                     android:id="@+id/ctl_picture"
                     style="@style/PlayerButton"
-                    android:contentDescription="Picture"
+                    android:contentDescription="@string/player_picture"
                     android:src="@drawable/ic_picture" />
                 <ImageButton
                     android:id="@+id/ctl_speed"
                     style="@style/PlayerButton"
-                    android:contentDescription="Playback speed"
+                    android:contentDescription="@string/player_speed"
                     android:src="@drawable/ic_speed" />
                 <ImageButton
                     android:id="@+id/ctl_subtitles"
                     style="@style/PlayerButton"
-                    android:contentDescription="Subtitles"
+                    android:contentDescription="@string/player_subtitles"
                     android:src="@drawable/ic_subtitles" />
                 <ImageButton
                     android:id="@+id/ctl_audio"
                     style="@style/PlayerButton"
-                    android:contentDescription="Audio"
+                    android:contentDescription="@string/player_audio"
                     android:src="@drawable/ic_audio" />
                 <ImageButton
                     android:id="@+id/ctl_party"
                     style="@style/PlayerButton"
-                    android:contentDescription="Watch party"
+                    android:contentDescription="@string/player_watch_party"
                     android:src="@drawable/ic_party"
                     android:visibility="gone" />
                 </LinearLayout>
@@ -278,7 +278,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Next episode"
+                android:text="@string/player_next_episode"
                 android:textColor="#B3FFFFFF"
                 android:textSize="13sp" />
 
@@ -301,13 +301,13 @@
                 <TextView
                     android:id="@+id/up_next_play"
                     style="@style/PanelButton"
-                    android:text="Play now" />
+                    android:text="@string/player_play_now" />
 
                 <TextView
                     android:id="@+id/up_next_cancel"
                     style="@style/PanelButton"
                     android:layout_marginStart="8dp"
-                    android:text="Watch credits" />
+                    android:text="@string/player_watch_credits" />
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>

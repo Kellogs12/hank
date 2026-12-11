@@ -3,6 +3,7 @@ package com.notdxbi.dxbi.tv.phone
 import android.content.Context
 import com.notdxbi.dxbi.tv.Cast
 import com.notdxbi.dxbi.tv.Phone
+import com.notdxbi.dxbi.tv.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -237,7 +238,7 @@ class Stremio(context: Context, val engine: Engine, private val scope: Coroutine
             }.getOrNull()
             val stream = answer?.optJSONObject("stream")
             if (stream != null) com.notdxbi.dxbi.tv.Downloads.add(app, stream.toString())
-            else com.notdxbi.dxbi.tv.Downloads.toast(app, answer?.optString("error")?.ifEmpty { null } ?: "Couldn't download that one. Try again.", long = true)
+            else com.notdxbi.dxbi.tv.Downloads.toast(app, answer?.optString("error")?.ifEmpty { null } ?: app.getString(R.string.download_failed_try_again), long = true)
             return@launch
         }
         // the Cast SDK only answers on the main thread (elsewhere it throws, which read as "not connected")
@@ -286,8 +287,8 @@ class Stremio(context: Context, val engine: Engine, private val scope: Coroutine
      */
     suspend fun downloadStream(type: String, metaId: String, videoId: String, quality: String): Result<JSONObject> = runCatching {
         val args = JSONObject().put("method", "phone.download").put("args", JSONArray(listOf(type, metaId, videoId, quality)))
-        val answer = engine.call("dx", args, 60_000) as? JSONObject ?: error("Hank didn't answer. Try again.")
-        answer.optJSONObject("stream") ?: error(answer.optString("error").ifEmpty { "Couldn't find a stream to download." })
+        val answer = engine.call("dx", args, 60_000) as? JSONObject ?: error(app.getString(R.string.hank_no_answer))
+        answer.optJSONObject("stream") ?: error(answer.optString("error").ifEmpty { app.getString(R.string.download_no_stream) })
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -338,9 +339,9 @@ class Stremio(context: Context, val engine: Engine, private val scope: Coroutine
         ask("signIn", JSONObject().put("email", email).put("password", password))
         val answer = withTimeoutOrNull(20_000) {
             engine.events.filter { it.first == "UserAuthenticated" || it.first == "Error" }.first()
-        } ?: return "Hank couldn't connect. Check your connection and try again."
+        } ?: return app.getString(R.string.sign_in_no_connection)
         if (answer.first == "UserAuthenticated") return null
-        return answer.second?.optJSONObject("error")?.text("message") ?: "That email and password didn't work."
+        return answer.second?.optJSONObject("error")?.text("message") ?: app.getString(R.string.sign_in_wrong)
     }
 
     fun signOut() = scope.launch {
@@ -405,7 +406,7 @@ class Stremio(context: Context, val engine: Engine, private val scope: Coroutine
         after()
         null
     } catch (e: Exception) {
-        e.message ?: "That didn't work"
+        e.message ?: app.getString(R.string.didnt_work)
     }
 
     // ---------------------------------------------------------------------------------------------

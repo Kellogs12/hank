@@ -116,7 +116,7 @@ object Phone {
                     activity, id, Intent(activity, UpdateReceiver::class.java),
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
                 )
-                activity.runOnUiThread { Toast.makeText(activity, "Installing the update: Hank will close and open as the new version", Toast.LENGTH_LONG).show() }
+                activity.runOnUiThread { Toast.makeText(activity, R.string.update_installing, Toast.LENGTH_LONG).show() }
                 session.commit(done.intentSender)
             }
             true
@@ -137,7 +137,7 @@ class UpdateReceiver : BroadcastReceiver() {
             }
             PackageInstaller.STATUS_SUCCESS -> Unit // (the new version is starting)
             PackageInstaller.STATUS_FAILURE_ABORTED -> Unit // they said no
-            else -> Toast.makeText(context, "The update didn't install: ${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "try again later"}", Toast.LENGTH_LONG).show()
+            else -> Toast.makeText(context, context.getString(R.string.update_not_installed, intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: context.getString(R.string.update_try_later)), Toast.LENGTH_LONG).show()
         }
     }
 }

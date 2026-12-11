@@ -97,11 +97,11 @@ class Bridge(private val activity: MainActivity) {
                 }
             }
             android.app.AlertDialog.Builder(activity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                .setTitle("Play this torrent on your phone?")
-                .setMessage("There's no streaming server, so this phone can download it itself while it plays (it connects to other people sharing the file).\n\nDebrid streams (Real-Debrid, TorBox…) play without this.")
-                .setPositiveButton("Play") { _, _ -> answer(0) }
-                .setNeutralButton("Always") { _, _ -> answer(1) }
-                .setNegativeButton("Cancel") { _, _ -> answer(2) }
+                .setTitle(R.string.torrent_ask_title)
+                .setMessage(R.string.torrent_ask_message)
+                .setPositiveButton(R.string.play) { _, _ -> answer(0) }
+                .setNeutralButton(R.string.always) { _, _ -> answer(1) }
+                .setNegativeButton(R.string.cancel) { _, _ -> answer(2) }
                 .setOnDismissListener { answer(2) }
                 .show()
         }

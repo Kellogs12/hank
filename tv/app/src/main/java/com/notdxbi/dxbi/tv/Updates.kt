@@ -133,14 +133,13 @@ object Updates {
                 if (activity.isFinishing || offering) return@runOnUiThread
                 offering = true
                 val dialog = AlertDialog.Builder(activity)
-                    .setTitle("Hank $latest is out")
+                    .setTitle(activity.getString(R.string.update_title, latest))
                     .setMessage(
-                        if (BuildConfig.PHONE_UI) "You have $current. Update now? It downloads in the background and installs (Android may ask you to confirm)."
-                        else "You have $current. Update now? It downloads in the background, then Android asks you to install it.",
+                        activity.getString(if (BuildConfig.PHONE_UI) R.string.update_message_phone else R.string.update_message_tv, current),
                     )
-                    .setPositiveButton("Update") { _, _ -> download(activity, found.url, found.size, latest) }
-                    .setNegativeButton("Not now", null)
-                    .setNeutralButton("Skip this version") { _, _ -> prefs.edit().putString("skipped", latest).apply() }
+                    .setPositiveButton(R.string.update) { _, _ -> download(activity, found.url, found.size, latest) }
+                    .setNegativeButton(R.string.not_now, null)
+                    .setNeutralButton(R.string.update_skip_version) { _, _ -> prefs.edit().putString("skipped", latest).apply() }
                     .setOnDismissListener { offering = false }
                     .show()
                 // Android selects the first button on a remote: OK must never mean Skip
@@ -158,20 +157,20 @@ object Updates {
             pendingInstall = { download(it, url, size, version) }
             try {
                 activity.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${activity.packageName}")))
-                Toast.makeText(activity, "Allow Hank to install apps, then come back", Toast.LENGTH_LONG).show()
+                Toast.makeText(activity, R.string.update_allow_install, Toast.LENGTH_LONG).show()
             } catch (_: Exception) {
                 // Some TVs (Fire OS among them) have no such screen to open directly
-                Toast.makeText(activity, "Allow Hank to install apps in the TV's settings (on Fire TV: My Fire TV → Developer options → Install unknown apps), then come back", Toast.LENGTH_LONG).show()
+                Toast.makeText(activity, R.string.update_allow_install_tv, Toast.LENGTH_LONG).show()
             }
             return
         }
         // One download at a time: pressing Update twice had two downloads writing the same file, and
         // Android then said "There was a problem parsing the package"
         if (!downloading.compareAndSet(false, true)) {
-            Toast.makeText(activity, "The update is already downloading…", Toast.LENGTH_SHORT).show()
+            Toast.makeText(activity, R.string.update_already_downloading, Toast.LENGTH_SHORT).show()
             return
         }
-        Toast.makeText(activity, "Downloading the update…", Toast.LENGTH_SHORT).show()
+        Toast.makeText(activity, R.string.update_downloading, Toast.LENGTH_SHORT).show()
         thread(name = "dxbi-apk-download") {
             try {
                 val dir = File(activity.cacheDir, "updates").apply { deleteRecursively(); mkdirs() }
@@ -188,9 +187,9 @@ object Updates {
                 activity.runOnUiThread {
                     if (activity.isFinishing) return@runOnUiThread
                     AlertDialog.Builder(activity)
-                        .setTitle("The update didn't download")
-                        .setMessage("${e.message}\n\nTry again later, or install it with the Downloader app from:\ngithub.com/$REPO/releases/latest/download/$APK_ASSET")
-                        .setPositiveButton("OK", null)
+                        .setTitle(R.string.update_failed_title)
+                        .setMessage(activity.getString(R.string.update_failed_message, e.message, "github.com/$REPO/releases/latest/download/$APK_ASSET"))
+                        .setPositiveButton(R.string.ok, null)
                         .show()
                 }
             } finally {
@@ -218,26 +217,26 @@ object Updates {
         val partial = File(apk.parentFile, apk.name + ".part")
         try {
             http.newCall(Request.Builder().url(url).build()).execute().use { response ->
-                if (!response.isSuccessful) return "the server answered ${response.code}"
+                if (!response.isSuccessful) return activity.getString(R.string.update_error_server, response.code)
                 partial.outputStream().use { out -> response.body!!.byteStream().copyTo(out) }
             }
         } catch (e: Exception) {
             partial.delete()
-            return "the download was interrupted (${e.message ?: e.javaClass.simpleName})"
+            return activity.getString(R.string.update_error_interrupted, e.message ?: e.javaClass.simpleName)
         }
         if (size > 0 && partial.length() != size) {
             val got = partial.length()
             partial.delete()
-            return "the download was incomplete ($got of $size bytes)"
+            return activity.getString(R.string.update_error_incomplete, got, size)
         }
         @Suppress("DEPRECATION")
         val info = activity.packageManager.getPackageArchiveInfo(partial.path, 0)
         if (info == null || info.packageName != activity.packageName || info.versionName != version) {
             partial.delete()
-            return "the downloaded file isn't a Hank $version app"
+            return activity.getString(R.string.update_error_not_hank, version)
         }
         apk.delete()
-        if (!partial.renameTo(apk)) return "the update couldn't be saved"
+        if (!partial.renameTo(apk)) return activity.getString(R.string.update_error_not_saved)
         return null
     }
 

@@ -31,9 +31,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.notdxbi.dxbi.tv.R
 import com.notdxbi.dxbi.tv.phone.Stremio
 import com.notdxbi.dxbi.tv.phone.objects
 import com.notdxbi.dxbi.tv.phone.text
@@ -51,11 +54,11 @@ fun StatsScreen(stremio: Stremio, onBack: () -> Unit) {
         loaded = true
     }
     Column(Modifier.fillMaxSize().background(Dx.Background).windowInsetsPadding(WindowInsets.safeDrawing)) {
-        ScreenTitle("Your stats", onBack)
+        ScreenTitle(stringResource(R.string.your_stats), onBack)
         val s = stats
         when {
             s != null -> StatsList(s)
-            loaded -> Text("Watch stats are off. Turn them on in Hank settings to count how long you watch.", color = Dx.Muted, modifier = Modifier.padding(Gutter))
+            loaded -> Text(stringResource(R.string.stats_off), color = Dx.Muted, modifier = Modifier.padding(Gutter))
             else -> Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Dx.Accent) }
         }
     }
@@ -67,12 +70,12 @@ private fun StatsList(s: JSONObject) {
     LazyColumn(contentPadding = PaddingValues(Gutter, 4.dp, Gutter, 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             val since = DateFormat.getDateInstance(DateFormat.LONG).format(Date(s.optLong("since")))
-            Text("${hours(s.optDouble("total"))} in total · since $since", color = Dx.Muted, style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.stats_total_since, hours(s.optDouble("total")), since), color = Dx.Muted, style = MaterialTheme.typography.bodyMedium)
         }
         item {
             val tiles = s.optJSONArray("tiles").objects().map { it.optString("label") to hours(it.optDouble("sec")) }
             val streak = s.optJSONObject("streak")
-            val all = tiles + ("Streak" to "${streak?.optInt("current") ?: 0} days · best ${streak?.optInt("best") ?: 0}")
+            val all = tiles + (stringResource(R.string.stats_streak) to LocalContext.current.resources.getQuantityString(R.plurals.stats_streak_days, streak?.optInt("current") ?: 0, streak?.optInt("current") ?: 0, streak?.optInt("best") ?: 0))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 all.chunked(2).forEach { pair ->
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -82,7 +85,7 @@ private fun StatsList(s: JSONObject) {
                 }
             }
         }
-        item { Heading("Last 30 days") }
+        item { Heading(stringResource(R.string.stats_last_30)) }
         item {
             val days = s.optJSONArray("days").objects().map { it.optDouble("sec") }
             val peak = (days.maxOrNull() ?: 0.0).coerceAtLeast(1.0)
@@ -95,9 +98,9 @@ private fun StatsList(s: JSONObject) {
                 }
             }
         }
-        item { Heading("Most watched in $year") }
+        item { Heading(stringResource(R.string.stats_most_watched, year)) }
         val top = s.optJSONArray("top").objects()
-        if (top.isEmpty()) item { Text("Nothing yet this year. Start watching and it shows up here.", color = Dx.Muted) }
+        if (top.isEmpty()) item { Text(stringResource(R.string.stats_nothing_yet), color = Dx.Muted) }
         top.forEachIndexed { i, t ->
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -106,15 +109,15 @@ private fun StatsList(s: JSONObject) {
                     Spacer(Modifier.width(12.dp))
                     Column {
                         Text(t.optString("name"), color = Dx.Text, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text("${if (t.optString("type") == "series") "Series" else "Film"} · ${hours(t.optDouble("sec"))}", color = Dx.Muted, style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(if (t.optString("type") == "series") R.string.series else R.string.film) + " · " + hours(t.optDouble("sec")), color = Dx.Muted, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
         }
-        item { Heading("Top genres in $year") }
+        item { Heading(stringResource(R.string.stats_top_genres, year)) }
         val genres = s.optJSONArray("genres").objects()
         val genreTotal = genres.sumOf { it.optDouble("sec") }.coerceAtLeast(1.0)
-        if (genres.isEmpty()) item { Text("Genres appear once you've watched a few titles.", color = Dx.Muted) }
+        if (genres.isEmpty()) item { Text(stringResource(R.string.stats_genres_later), color = Dx.Muted) }
         genres.forEach { g ->
             item {
                 val share = (g.optDouble("sec") / genreTotal).toFloat()
@@ -127,15 +130,16 @@ private fun StatsList(s: JSONObject) {
                 }
             }
         }
-        item { Heading("Habits") }
+        item { Heading(stringResource(R.string.stats_habits)) }
         item {
             val hour = if (s.isNull("hour")) null else s.optInt("hour")
-            Fact("Favourite time", hour?.let { "%02d:00–%02d:00".format(it, (it + 1) % 24) } ?: "–")
-            Fact("Busiest day", s.text("day") ?: "–")
-            Fact("In your Library", "${s.optInt("movies")} films · ${s.optInt("series")} series")
+            Fact(stringResource(R.string.stats_favourite_time), hour?.let { "%02d:00–%02d:00".format(it, (it + 1) % 24) } ?: "–")
+            Fact(stringResource(R.string.stats_busiest_day), s.text("day") ?: "–")
+            val res = LocalContext.current.resources
+            Fact(stringResource(R.string.stats_in_library), res.getQuantityString(R.plurals.films_count, s.optInt("movies"), s.optInt("movies")) + " · " + res.getQuantityString(R.plurals.series_count, s.optInt("series"), s.optInt("series")))
         }
         item {
-            Text("Stats stay on this phone (saved with Hank's data). Only time spent actually playing counts.", color = Dx.Faint, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 12.dp))
+            Text(stringResource(R.string.stats_privacy), color = Dx.Faint, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 12.dp))
         }
     }
 }

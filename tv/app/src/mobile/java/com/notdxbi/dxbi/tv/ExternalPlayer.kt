@@ -21,7 +21,7 @@ object ExternalPlayer {
     class Result(val positionMs: Long, val durationMs: Long, val ended: Boolean)
 
     /** The "Play with" chooser for [stream] (the details the page hands the player), from [startMs]; null with no address */
-    fun chooser(stream: JSONObject, startMs: Long = stream.optLong("startMs", 0L)): Intent? {
+    fun chooser(context: Context, stream: JSONObject, startMs: Long = stream.optLong("startMs", 0L)): Intent? {
         val url = stream.optString("url").ifEmpty { return null }
         val title = listOf(stream.optString("title"), stream.optString("subtitle")).filter { it.isNotEmpty() }.joinToString(" · ")
         val headers = stream.optJSONObject("headers")?.let { h -> h.keys().asSequence().flatMap { sequenceOf(it, h.optString(it)) }.toList() } ?: emptyList()
@@ -41,7 +41,7 @@ object ExternalPlayer {
             view.putExtra("subs.name", subs.map { it.optString("label") }.toTypedArray())
             view.putExtra("subtitles_location", subs.first().optString("url"))
         }
-        return Intent.createChooser(view, "Play with")
+        return Intent.createChooser(view, context.getString(R.string.play_with))
     }
 
     /**
@@ -70,12 +70,12 @@ object ExternalPlayer {
     }
 
     fun noApp(context: Context) =
-        Toast.makeText(context, "No app on this phone can play videos from a link. VLC or mpv can.", Toast.LENGTH_LONG).show()
+        Toast.makeText(context, R.string.no_video_app, Toast.LENGTH_LONG).show()
 
     /** A stream the page handed over, straight to another app */
     fun open(activity: MainActivity, json: String, launcher: ActivityResultLauncher<Intent>) {
         val stream = JSONObject(json)
-        val intent = chooser(stream) ?: return PlaybackBus.closed(0, 0, ended = false, error = "no stream address")
+        val intent = chooser(activity, stream) ?: return PlaybackBus.closed(0, 0, ended = false, error = activity.getString(R.string.error_no_address))
         torrent = stream.optBoolean("torrent")
         try {
             launcher.launch(intent)
