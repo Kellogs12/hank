@@ -146,6 +146,21 @@ jobs:
         run: curl -fsSL https://github.com/Kellogs12/hank/releases/latest/download/install.sh | bash
 
       # Then this commit's installers and plugin, served locally
+      - name: Sign this commit's plugin with a throwaway key (the installers check the signature)
+        shell: bash
+        run: |
+          # only this runner's copy of the installers takes the throwaway key; the real one stays in git
+          node -e '
+            const c = require("crypto"), fs = require("fs");
+            const { publicKey, privateKey } = c.generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+            const der = publicKey.export({ type: "spki", format: "der" }).toString("base64");
+            const pem = publicKey.export({ type: "spki", format: "pem" }).trim();
+            fs.writeFileSync("dxbi.plugin.js.sig", c.createSign("SHA256").update(fs.readFileSync("dxbi.plugin.js")).sign(privateKey).toString("base64"));
+            const sh = fs.readFileSync("install.sh", "utf8").replace(/PUBKEY=.-----BEGIN PUBLIC KEY-----[\s\S]*?-----END PUBLIC KEY-----./, "PUBKEY=\x27" + pem + "\x27");
+            const ps = fs.readFileSync("install.ps1", "utf8").replace(/\$hankKey = .[A-Za-z0-9+\/=]+./, "$hankKey = \x27" + der + "\x27");
+            if (!sh.includes(pem) || !ps.includes(der)) throw new Error("the installers key line moved: update this step");
+            fs.writeFileSync("install.sh", sh); fs.writeFileSync("install.ps1", ps);
+          '
       - name: Serve this commit
         shell: bash
         run: |
