@@ -227,8 +227,11 @@
     .dxtv-row { display: flex; align-items: center; justify-content: space-between; gap: 18px; width: 100%; margin: 0 0 8px; padding: 14px 16px; border: 0; border-radius: 10px; background: rgba(255,255,255,.06); color: #fff; text-align: left; font: 500 16px Inter, system-ui, sans-serif; cursor: pointer; }
     .dxtv-group { margin: 22px 0 8px; font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #8d8d96; }
     .dxtv-sheet h2 + .dxtv-group { margin-top: 6px; }
-    .dxtv-row:focus { outline: none; background: rgba(255,255,255,.18); transform: scale(1.015); }
+    .dxtv-row:focus { outline: none; background: #fff; color: #111; transform: scale(1.015); }
     .dxtv-row small { display: block; margin-top: 4px; color: #9a9a9a; font-size: 13px; line-height: 1.4; }
+    .dxtv-row:focus small { color: #555; }
+    .dxtv-row[data-type="select"]:focus b::before { content: "‹"; margin-right: 10px; }
+    .dxtv-row[data-type="select"]:focus b::after { content: "›"; margin-left: 10px; }
     .dxtv-row b { flex: none; color: #e50914; font-weight: 700; }
     .dxtv-settings-entry { margin: 0 0 24px; }
     .dxtv-qr { display: block; width: 220px; height: 220px; margin: 0 auto 18px; border-radius: 8px; background: #fff; }
@@ -290,6 +293,18 @@
   function closeModal() {
     if (openModal) openModal.dismiss();
   }
+
+  // Left and Right on a row of Hank settings change it (settingsSheet). Here on window, before the
+  // plugin's arrow keys (on document), which would move the selection off the row instead
+  window.addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    const row = e.target.closest && e.target.closest(".dxtv-modal .dxtv-row[data-type]");
+    const sheet = row && row.closest(".dxtv-modal");
+    if (!sheet || !sheet.step || !/^(toggle|select)$/.test(row.dataset.type)) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    sheet.step(row, e.key === "ArrowRight" ? 1 : -1);
+  }, true);
 
   function toast(text, ms = 4500) {
     // Behind the phone app's own screens the page can't be seen: the app shows it
@@ -418,25 +433,28 @@
           const v = current[o.key] === undefined ? o.defaultValue : current[o.key];
           // a heading wherever a new group of settings starts
           const heading = o.group && o.group !== (schema[i - 1] || {}).group ? `<h3 class="dxtv-group">${esc(o.group)}</h3>` : "";
-          return `${heading}<button class="dxtv-row" data-key="${esc(o.key)}"><span>${esc(o.label)}${o.description ? `<small>${esc(o.description)}</small>` : ""}</span><b>${esc(shown(o, v))}</b></button>`;
+          return `${heading}<button class="dxtv-row" data-key="${esc(o.key)}" data-type="${esc(o.type)}"><span>${esc(o.label)}${o.description ? `<small>${esc(o.description)}</small>` : ""}</span><b>${esc(shown(o, v))}</b></button>`;
         }).join("")}
         <div class="dxtv-buttons"><button class="dxtv-btn" data-close>${esc(t("Done"))}</button></div></div>`;
       const target = (focusKey && el.querySelector(`[data-key="${CSS.escape(focusKey)}"]`)) || el.querySelector(".dxtv-row, .dxtv-btn");
       if (target) target.focus();
     };
-    el.addEventListener("click", async (e) => {
-      if (e.target.closest("[data-close]")) { closeModal(); return; }
-      const row = e.target.closest("[data-key]");
-      if (!row) return;
+    // OK moves a choice on one place and flips a switch; Left and Right go either way (with OK
+    // alone, one place back meant going round every option). step: 0 for OK, -1 or 1 for the arrows
+    const change = async (row, step) => {
       const o = schema.find((x) => x.key === row.dataset.key);
       const current = values();
       const v = current[o.key] === undefined ? o.defaultValue : current[o.key];
       if (o.type === "toggle") {
-        await api.saveSetting(plugin, o.key, !v);
+        const on = step ? step > 0 : !v;
+        if (on === !!v) return;
+        await api.saveSetting(plugin, o.key, on);
       } else if (o.type === "select") {
         const options = o.options || [];
-        const next = options[(options.findIndex((x) => x.value === v) + 1) % options.length];
+        const next = options[(options.findIndex((x) => x.value === v) + (step || 1) + options.length) % options.length];
         if (next) await api.saveSetting(plugin, o.key, next.value);
+      } else if (step) {
+        return; // text: only OK opens it
       } else {
         el.style.display = "none";
         openModal = null;
@@ -446,6 +464,12 @@
         if (r && r.button === 0) await api.saveSetting(plugin, o.key, r.value.trim());
       }
       render(o.key);
+    };
+    el.step = change;
+    el.addEventListener("click", (e) => {
+      if (e.target.closest("[data-close]")) { closeModal(); return; }
+      const row = e.target.closest("[data-key]");
+      if (row) change(row, 0);
     });
     document.body.append(el);
     openModal = { el, dismiss: () => { el.remove(); openModal = null; } };
