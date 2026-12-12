@@ -30,7 +30,7 @@ The intro is rendered from code, so you can change it and re-render.
 | File | What it does |
 |---|---|
 | `render_intro.py` | Renders the picture (1920×1080, 60 fps) as a PNG sequence: a red thread drawn across the dark, pulled taut and plucked, HANK rising out of it and sinking back, with motion blur and bloom. |
-| `intro_audio.py` | Renders the matching stereo sound (the draw of air, a plucked low string, a soft fall), synced to the same timeline. |
+| `intro_audio.py` | Renders the matching stereo sound (the draw of air, a plucked low string mixed to carry on TV speakers, a falling breath), synced to the same timeline. |
 
 Requirements: Python 3 with `numpy` and `Pillow`, `ffmpeg` with `libsvtav1` and `libopus`, and the
 [Bebas Neue](https://github.com/google/fonts/tree/main/ofl/bebasneue) font in `tools/fonts/BebasNeue-Regular.ttf`.

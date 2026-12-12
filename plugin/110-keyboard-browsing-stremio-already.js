@@ -6,6 +6,10 @@
   // ---------------------------------------------------------------------------
 
   const NAV_KEYS = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Tab"];
+  // Stremio's top bar: its tabs (the vertical nav bar, drawn along the top) and its header. Not
+  // any <nav>: Settings' own menu is one, and counted as the bar it sent Right from the menu up to
+  // the tabs instead of into the settings beside it
+  const TOP_BAR = '[class*="vertical-nav-bar"], [class*="horizontal-nav-bar"]';
 
   // The billboard's first button on the picture showing (the others' slides are hidden and can't be
   // focused, though they can count as visible while they fade)
@@ -191,7 +195,7 @@
         const seen = this.onScreen(document.body);
         const pick = seen.find((n) => n.matches(".dx-hero .dx-btn"))
           || seen.find((n) => n.closest('[class*="meta-item-container"]'))
-          || seen.filter((n) => !n.closest('nav, [class*="horizontal-nav-bar"]'))
+          || seen.filter((n) => !n.closest(TOP_BAR))
             .sort((a, b) => { const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect(); return (ra.top + ra.left / 4) - (rb.top + rb.left / 4); })[0]
           || seen[0];
         if (!pick) return;
@@ -201,12 +205,28 @@
         return;
       }
       // Left and right stay out of the top bar (Up reaches it), and stay in it once there
-      const bar = 'nav, [class*="horizontal-nav-bar"]';
+      const bar = TOP_BAR;
       const inBar = !!focused.closest(bar);
-      const look = (within) => this.nearestSeen(focused, e, (n) => (!this.DIRS[e.key][0] || !!n.closest(bar) === inBar) && (!within || within.contains(n)));
+      // Settings, two columns (the menu, and the page beside it): up and down stay in theirs or go up
+      // to the top bar, and left and right stay in the row or cross to the other column. Down past a
+      // page's last setting had dropped into the menu, and Left from a switch went to a control in
+      // another row up the page
+      const column = currentRoute() === "settings" && focused.closest('[class*="settings-content"] > *');
+      const a0 = focused.getBoundingClientRect();
+      const inColumn = (n) => {
+        if (!column || !column.contains(n)) return !column || !!n.closest(bar) || !!this.DIRS[e.key][0];
+        if (!this.DIRS[e.key][0]) return true;
+        const r = n.getBoundingClientRect();
+        return r.bottom > a0.top && r.top < a0.bottom;
+      };
+      const look = (within) => this.nearestSeen(focused, e, (n) => (!this.DIRS[e.key][0] || !!n.closest(bar) === inBar) && inColumn(n) && (!within || within.contains(n)));
       let next = this.listStep(focused, e);
       const listed = next !== undefined;
       if (!listed) next = look();
+      // ...and Left back to the menu lands on the page it's showing
+      if (column && e.key === "ArrowLeft" && next && !column.contains(next) && next.closest("nav")) {
+        next = next.closest("nav").querySelector('a[class*="selected"]') || next;
+      }
       // TV: the top bar is only for the top of the page. Lower rows can be off screen above, where
       // the search above can't see them
       if (IN_TV && next && !inBar && next.closest(bar) && this.DIRS[e.key][1] && this.scroller(focused, e)) next = null;
@@ -230,7 +250,7 @@
       next.focus({ preventScroll: true });
       // the billboard stays put; anything else slides into view only as far as needed
       // (a long list keeps its selection in the middle, so what comes next is always in sight)
-      if (next.closest(".dx-hero, nav")) return;
+      if (next.closest(".dx-hero") || next.closest(bar)) return;
       // TV, up or down into a row of titles: the whole row, its heading too, settles just under the
       // top bar (scroll-margin-top in the theme), so no heading is left half under the bar
       const row = IN_TV && this.DIRS[e.key][1] && !listed ? next.closest('[class*="board-row"], [class*="search-row"], .dxe-airing') : null;

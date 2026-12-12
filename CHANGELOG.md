@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### All apps
+- The intro's sound is new. On a TV's speakers the old one came out as a thin, high whine: TVs play almost none of a low string's weight, and what was left was one bright overtone ringing for two seconds. The pluck is now a warm low string whose brightness dies away in a moment, a soft knock and a breath, with its body in the range TV speakers can play. It sounds fuller on a computer too, at the same loudness.
+
+### TV
+- Settings are easier with the remote. Left from any setting goes back to the menu, on the page you're looking at; Right goes into the page; Down at the bottom of a page stays there instead of dropping into the menu. Right from the menu used to jump up to the top bar.
+- In Hank settings, Left and Right change a choice or switch where it is (OK alone went round every option to get back one place), and the row you're on is white, so it can be seen from across the room.
+
 ## 3.7.0
 
 ### All apps
