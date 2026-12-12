@@ -38,10 +38,12 @@ function reply(request, status, body) {
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
+// Referrer-Policy same-origin, not no-referrer: with no-referrer the browser sends "Origin: null" on
+// the page's own Sign in form, start() takes that for another site's form, and the button only reloads the page
 function page(title, body, script = "") {
   return new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hank · ${esc(title)}</title>
 <style>body{font:16px system-ui,sans-serif;background:#111;color:#eee;max-width:32rem;margin:3rem auto;padding:0 1rem}.b{display:inline-block;border:0;font:inherit;cursor:pointer;margin-top:.6rem;padding:.7rem 1.4rem;border-radius:.4rem;background:#e50914;color:#fff;font-weight:700;text-decoration:none}</style>${body}${script ? `<script>${script}</script>` : ""}`,
-  { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'" } });
+  { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "same-origin", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'" } });
 }
 
 const CLEAR = "hank_signin=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Lax";
