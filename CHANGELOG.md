@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.7.1
 
 ### All apps
 - The intro's sound is new. On a TV's speakers the old one came out as a thin, high whine: TVs play almost none of a low string's weight, and what was left was one bright overtone ringing for two seconds. The pluck is now a warm low string whose brightness dies away in a moment, a soft knock and a breath, with its body in the range TV speakers can play. It sounds fuller on a computer too, at the same loudness.
