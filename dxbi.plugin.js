@@ -1,7 +1,7 @@
 /**
  * @name Hank
  * @description Netflix-style Stremio: billboard, carousels and hover previews, reviews and ratings, skip intro and up next, a better player, watch parties and more. The Hank look is built in.
- * @version 3.7.0
+ * @version 3.7.1
  * @author dx.bi
  * @updateUrl https://github.com/Kellogs12/hank/releases/latest/download/dxbi.plugin.js
  */
@@ -19,7 +19,7 @@
   // Stremio Enhanced loads each plugin as <script id="<file name>">, which tells us our settings key
   const SCRIPT_ID = (document.currentScript && document.currentScript.id) || "dxbi.plugin.js";
   const PLUGIN_KEY = SCRIPT_ID.replace(/\.plugin\.js$/, "");
-  const PLUGIN_VERSION = "3.7.0"; // kept in step with @version by tools/bundle-theme.mjs
+  const PLUGIN_VERSION = "3.7.1"; // kept in step with @version by tools/bundle-theme.mjs
   // Recent messages and errors, kept for problem reports (see `report`)
   const recent = { logs: [], errors: [] };
   const remember = (list, text) => {
