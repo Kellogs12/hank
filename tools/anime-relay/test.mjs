@@ -17,6 +17,8 @@ const call = (path, init = {}) => worker.fetch(new Request(`https://relay.test${
 const id = "abcdefghijklmnop";
 let r = await call(`/a/${id}`);
 assert.match(await r.text(), /Only go on if this came from your own Hank screen/);
+// no-referrer would make the browser send "Origin: null" on this page's form, and Sign in would do nothing
+assert.equal(r.headers.get("Referrer-Policy"), "same-origin");
 // going on is a POST from the relay's own page: a link or another site's form only shows the question again
 const go = (path) => call(path, { method: "POST", headers: { Origin: "https://relay.test" } });
 assert.match(await (await call(`/a/${id}?go=1`)).text(), /Only go on/, "a link can't skip the question");
