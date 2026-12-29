@@ -142,6 +142,22 @@ await new Promise((r) => setTimeout(r, 20));
 assert.equal(label(0), "Key refused: see Debrid accounts");
 console.log("PASS others' torrents are left as they are; a refused key says so");
 
+// The service is down, or turns the key down: the row says that before anyone picks it, and recovers
+c.lists.clear();
+c.errors.clear();
+replies = [["/torrents?limit", 503, null]];
+await c.tick();
+assert.equal(label(0), "Real-Debrid isn't answering");
+c.lists.clear();
+replies = [["/torrents?limit", 401, { error: "bad_token" }]];
+await c.tick();
+assert.equal(label(0), "Key refused: see Debrid accounts");
+c.lists.clear();
+replies = [["/torrents?limit", 200, []]];
+await c.tick();
+assert.equal(label(0), "Add to my debrid");
+console.log("PASS a service that's down says so instead of Add to my debrid");
+
 // Without a key nothing changes: the addon's own behaviour
 saved.set("dxbi.debrid", "{}");
 await c.refresh();

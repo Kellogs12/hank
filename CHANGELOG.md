@@ -8,6 +8,11 @@ From dx.bi 2.38.10 and 2.38.11:
 - **One clock in the player.** Stremio 6.2 has its own player clock. With Hank's on as well, two clocks stacked in the corner; Stremio's now steps aside.
 - **Sign in with Facebook.** Stremio accounts made with Facebook have no password, so they couldn't sign in to the phone apps. Android and iPhone now have **Continue with Facebook**: sign in there in your browser, come back to Hank, and you're signed in. On Stremio's own sign-in page (desktop, TV, plugin), the Facebook button waits 5 minutes for you instead of 25 seconds, says what it's waiting for, and can be cancelled.
 
+Debrid:
+
+- **A service that's down says so.** When Real-Debrid, TorBox, AllDebrid or Premiumize doesn't answer, its streams say "Real-Debrid isn't answering" instead of "Add to my debrid". A key it refuses says that too, before you pick anything.
+- **A warning about Real-Debrid away from home.** Debrid accounts now says that Real-Debrid can suspend an account that looks shared, so don't play from two internet connections at once.
+
 ## 3.7.1
 
 ### All apps

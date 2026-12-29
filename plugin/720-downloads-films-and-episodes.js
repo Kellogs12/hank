@@ -1070,7 +1070,7 @@
             added: !!(a[id] && !a[id].refused),
             busy: debridAccounts.busy === id,
             status: debridAccounts.status(id, a[id]),
-            note: debridAccounts.notes[id] || "",
+            note: debridAccounts.notes[id] || DEBRID_ACCOUNTS[id].caution?.() || "",
           }));
         },
         async add(id, key) { await debridAccounts.add(id, key); return this.state(); },
