@@ -56,6 +56,10 @@
     <string name="download_no_stream">Aucun flux à télécharger n\'a été trouvé.</string>
     <string name="sign_in_no_connection">Hank n\'a pas pu se connecter. Vérifiez votre connexion et réessayez.</string>
     <string name="sign_in_wrong">Cette adresse e-mail et ce mot de passe ne fonctionnent pas.</string>
+    <string name="continue_with_facebook">Continuer avec Facebook</string>
+    <string name="facebook_finish">Terminez la connexion à Facebook dans votre navigateur, puis revenez ici.</string>
+    <string name="facebook_not_signed_in">Facebook a accepté, mais Stremio ne vous a pas connecté. Réessayez.</string>
+    <string name="facebook_not_finished">La connexion avec Facebook n’a pas abouti. Réessayez.</string>
     <string name="didnt_work">Ça n\'a pas marché</string>
     <string name="download_failed_try_again">Impossible de le télécharger. Réessayez.</string>
     <string name="tab_home">Accueil</string>

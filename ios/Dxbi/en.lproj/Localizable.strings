@@ -15,6 +15,10 @@
 "Couldn't reach Stremio. Try again." = "Couldn't reach Stremio. Try again.";
 "Stremio didn't answer. Check your connection and try again." = "Stremio didn't answer. Check your connection and try again.";
 "That email and password didn't work." = "That email and password didn't work.";
+"Continue with Facebook" = "Continue with Facebook";
+"Finish signing in to Facebook in your browser, then come back here." = "Finish signing in to Facebook in your browser, then come back here.";
+"Facebook said yes, but Stremio didn't sign you in. Try again." = "Facebook said yes, but Stremio didn't sign you in. Try again.";
+"Facebook didn't finish signing in. Try again." = "Facebook didn't finish signing in. Try again.";
 "No external player found: install Infuse, VLC, Outplayer or SenPlayer. Playing it here." = "No external player found: install Infuse, VLC, Outplayer or SenPlayer. Playing it here.";
 "No external player found: install Infuse, VLC, Outplayer or SenPlayer." = "No external player found: install Infuse, VLC, Outplayer or SenPlayer.";
 

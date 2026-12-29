@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+From dx.bi 2.38.10 and 2.38.11:
+
+- **Stream filters hide what they should.** With clean stream rows on, picking 1080p changed the count ("12 of 22") but 4K, HDR and Dolby Vision streams stayed in the list. Filtered streams now go, for every filter. Thanks to 2rakam9harf for the fix and its test (dx.bi #135).
+- **One clock in the player.** Stremio 6.2 has its own player clock. With Hank's on as well, two clocks stacked in the corner; Stremio's now steps aside.
+- **Sign in with Facebook.** Stremio accounts made with Facebook have no password, so they couldn't sign in to the phone apps. Android and iPhone now have **Continue with Facebook**: sign in there in your browser, come back to Hank, and you're signed in. On Stremio's own sign-in page (desktop, TV, plugin), the Facebook button waits 5 minutes for you instead of 25 seconds, says what it's waiting for, and can be cancelled.
+
 ## 3.7.1
 
 ### All apps

@@ -824,6 +824,79 @@
     return line || null;
   }
 
+  // ---------------------------------------------------------------------------
+  // Facebook sign-in. Stremio's login page opens strem.io's Facebook page in the browser, then stops
+  // waiting after 25 seconds: too soon to type a Facebook login there, so accounts made with Facebook
+  // (no password) couldn't sign in. Same flow (strem.io/login-fb/<code>, then login-fb-get-acc/<code>
+  // answers once Facebook is done), but it waits 5 minutes and says what it's waiting for.
+  // ---------------------------------------------------------------------------
+  const facebookLogin = {
+    run: null,
+
+    onClick(e) {
+      if (!/^#\/intro/.test(location.hash)) return;
+      const button = e.target && e.target.closest && e.target.closest('[class*="options-container-"] [class*="facebook-button-"]');
+      if (!button) return;
+      const { dispatch } = core();
+      if (!dispatch) return; // Stremio's own way, then
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      facebookLogin.start(dispatch);
+    },
+
+    start(dispatch) {
+      this.stop();
+      const code = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+      window.open(`https://www.strem.io/login-fb/${code}`, "_blank");
+      const run = { tries: 0, timer: 0, box: this.show(t("Finish signing in to Facebook in your browser, then come back here."), true) };
+      this.run = run;
+      const tick = async () => {
+        if (this.run !== run) return;
+        if (++run.tries > 150) return this.stop(t("Facebook didn't finish signing in. Try again."));
+        let user = null;
+        try {
+          const r = await fetch(`https://www.strem.io/login-fb-get-acc/${code}`, { cache: "no-store" });
+          if (r.ok) user = (await r.json()).user;
+        } catch (_) { /* not done yet */ }
+        if (this.run !== run) return;
+        if (!user || !user.email || !user.fbLoginToken) { run.timer = setTimeout(tick, 2000); return; }
+        this.stop();
+        // Stremio's login page goes Home by itself once the core says UserAuthenticated
+        dispatch({ action: "Ctx", args: { action: "Authenticate", args: { type: "Login", email: user.email, password: user.fbLoginToken, facebook: true } } });
+      };
+      run.timer = setTimeout(tick, 2000);
+    },
+
+    // Ends the wait; with [why], says so for a few seconds
+    stop(why) {
+      const run = this.run;
+      this.run = null;
+      if (run) { clearTimeout(run.timer); run.box.remove(); }
+      if (why) { const box = this.show(why, false); setTimeout(() => box.remove(), 6000); }
+    },
+
+    show(text, cancel) {
+      const box = document.createElement("div");
+      box.className = "dx-fb-wait";
+      box.setAttribute("role", "status");
+      box.style.cssText = "position:fixed;left:50%;bottom:32px;transform:translateX(-50%);z-index:100000;display:flex;align-items:center;gap:14px;" +
+        "max-width:min(92vw,560px);padding:12px 16px;border-radius:10px;background:rgba(20,20,20,.96);color:#fff;font:500 14px/1.4 system-ui,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.5)";
+      const label = document.createElement("span");
+      label.textContent = text;
+      box.append(label);
+      if (cancel) {
+        const button = document.createElement("button");
+        button.textContent = t("Cancel");
+        button.tabIndex = 0;
+        button.style.cssText = "flex:none;padding:6px 12px;border:1px solid rgba(255,255,255,.3);border-radius:6px;background:none;color:inherit;font:inherit;cursor:pointer";
+        button.addEventListener("click", () => this.stop());
+        box.append(button);
+      }
+      document.body.append(box);
+      return box;
+    },
+  };
+
   // Stremio's Settings → Player → "Play in external player" (VLC on Windows, mpv or IINA on Mac) only
   // works in Stremio's own apps. In Stremio Enhanced, stream links become vlc:// addresses that nothing
   // opens, and Play / Continue Watching still use the built-in player, so people waited for an error

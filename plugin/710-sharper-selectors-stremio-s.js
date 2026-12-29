@@ -274,6 +274,7 @@
     document.addEventListener("keydown", onDiscoverPick, true);
     document.addEventListener("click", onStreamDocClick, true);
     document.addEventListener("click", externalDefault.onClick, true);
+    document.addEventListener("click", facebookLogin.onClick, true);
     document.addEventListener("keydown", onSoundKey, true);
     document.addEventListener("focusin", onSoundFocus, true);
     document.addEventListener("keydown", keyNav.onKey, true);

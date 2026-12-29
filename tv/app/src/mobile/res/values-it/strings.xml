@@ -56,6 +56,10 @@
     <string name="download_no_stream">Nessuno stream da scaricare trovato.</string>
     <string name="sign_in_no_connection">Hank non è riuscito a connettersi. Controlla la connessione e riprova.</string>
     <string name="sign_in_wrong">Questa email e questa password non funzionano.</string>
+    <string name="continue_with_facebook">Continua con Facebook</string>
+    <string name="facebook_finish">Completa l’accesso a Facebook nel browser, poi torna qui.</string>
+    <string name="facebook_not_signed_in">Facebook ha accettato, ma Stremio non ha effettuato l’accesso. Riprova.</string>
+    <string name="facebook_not_finished">L’accesso con Facebook non è stato completato. Riprova.</string>
     <string name="didnt_work">Non ha funzionato</string>
     <string name="download_failed_try_again">Impossibile scaricarlo. Riprova.</string>
     <string name="tab_home">Home</string>
