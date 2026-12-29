@@ -3,6 +3,7 @@ name: Android apps
 # Publishing a release builds dx.bi TV (Android TV) and dx.bi for Android phones, and attaches
 # hank-tv.apk and hank-mobile.apk to that release.
 # Running it by hand just builds them (kept as a workflow artifact).
+# A pull request compiles them and runs the unit tests, never with the signing key.
 #
 # Release builds are signed with dx.bi TV's key, kept in the repository's secrets:
 #   DXBI_TV_KEYSTORE_B64       the keystore, base64-encoded
@@ -12,6 +13,7 @@ name: Android apps
 on:
   release:
     types: [published]
+  pull_request:
   workflow_dispatch:
 
 # Read-only by default: the build runs Gradle and its plugins (other people's code), so it never holds
@@ -26,12 +28,12 @@ jobs:
       run:
         working-directory: tv
     env:
-      HAS_KEY: ${{ secrets.DXBI_TV_KEYSTORE_B64 != '' }}
+      HAS_KEY: ${{ github.event_name != 'pull_request' && secrets.DXBI_TV_KEYSTORE_B64 != '' }}
     steps:
       # A release without the key would go out with no apps, and the Discord post would wait for them
       # for two hours: it fails here instead, where it shows. A run by hand only compiles.
       - name: Signing key needed
-        if: env.HAS_KEY != 'true'
+        if: env.HAS_KEY != 'true' && github.event_name != 'pull_request'
         working-directory: .
         run: |
           if [ "$GITHUB_EVENT_NAME" = release ]; then
