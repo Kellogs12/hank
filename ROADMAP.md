@@ -97,19 +97,9 @@ What's left from the 17 weeks, plus the gaps 3.0 and 3.1 left behind. Same colum
 | 4 | 3.5.0 | Remind me while closed | On Android and iPhone, schedule the OS notification for the air time when Remind me is set, so it fires with Hank closed. On desktop, a "Keep Hank in the tray" setting starts Hank at login, hidden, and keeps it running when the window is closed. | M | P2 | none | Week 16 gap: **shipped (phones in 3.2.0, desktop tray in 3.3.0)** |
 | 5 | 3.5.0 | Screenshots | The five images in `screenshots/`, taken on real devices with an account that shows nothing personal. **You do this.** | S | P2 | none | Week 17 (not done) |
 
-### Real-device checks (you do these)
+### Real-device checks
 
-These have never been seen on a real device. Tick them off before the release that depends on them:
-
-- still watching, on TV and iPhone;
-- Cast;
-- the iPhone page restart;
-- an old PIN upgrading to PBKDF2;
-- debrid caching progress;
-- Real-Debrid or TorBox on a TV (needed before 2 and 3);
-- a Trakt or Simkl scrobble (writes to your real lists);
-- Remind-me notifications (needed before 4);
-- a real stream failure.
+The checklist, with steps and results, and the test matrix are in [TESTING.md](TESTING.md).
 
 ## Backlog (after 3.0)
 
@@ -117,19 +107,19 @@ These come from the same research but don't fit in 17 weeks:
 
 | Item | Basis |
 |---|---|
-| ~~Debrid cloud row~~ (unreleased: *Your debrid cloud* Home row, Real-Debrid and TorBox) | R-Kodi, unverified |
-| ~~Progress back from external players (IINA, VLC, MX, Infuse)~~ (unreleased: desktop VLC, mpv and IINA; Android phone VLC, MX Player, Just Player and mpv; Infuse on iPhone. VLC for iOS sends nothing back, so it records nothing) | R-Stremio26 |
-| ~~AirPlay on iPhone~~ (unreleased: AirPlay button in the player) | `Page.swift:55` |
-| ~~Chromecast from desktop~~ (unreleased: Cast button in the player, through the streaming server) | Android phone only today |
-| ~~Live TV guide~~ (unreleased: profile menu → Live TV) | R-Stremio26 |
-| ~~Translations~~ (unreleased: all of Hank's own text in Spanish, French, German, Portuguese (Brazil) and Italian: the plugin and dx.bi TV's screens follow Stremio's language, the Android and iPhone apps' screens the phone's) | No locale files today |
-| ~~X-Ray-style pause info~~ (unreleased: Settings → Player → Info when paused) | Prime Video X-Ray |
-| ~~Shared lists~~ (unreleased: Share on a library folder, and Open a shared list) | R-Plex |
-| ~~Self-hostable sync~~ (unreleased: *your own server* setting) | R-Nuvio |
-| ~~Splitting `dxbi.plugin.js` (18k lines)~~ (unreleased: 76 parts in `plugin/`, built into the one file by `tools/build-plugin.mjs`) | Codebase |
-| ~~Letterboxd rows~~ (unreleased: *From your Letterboxd* Home row, desktop) | Stremboxd |
-| ~~Low-end TV pass~~ (unreleased: lighter Home passes, Lite mode from Android's memory) | #56 |
-| ~~Guided setup~~ (unreleased: first-run steps, again from Settings) | `tools/starter-addons-test.mjs` |
+| ~~Debrid cloud row~~ (shipped in 3.7.0: *Your debrid cloud* Home row, Real-Debrid and TorBox) | R-Kodi, unverified |
+| ~~Progress back from external players (IINA, VLC, MX, Infuse)~~ (shipped in 3.7.0: desktop VLC, mpv and IINA; Android phone VLC, MX Player, Just Player and mpv; Infuse on iPhone. VLC for iOS sends nothing back, so it records nothing) | R-Stremio26 |
+| ~~AirPlay on iPhone~~ (shipped in 3.5.0: AirPlay button in the player) | `Page.swift:55` |
+| ~~Chromecast from desktop~~ (shipped in 3.7.0: Cast button in the player, through the streaming server) | Android phone only today |
+| ~~Live TV guide~~ (shipped in 3.7.0: profile menu → Live TV) | R-Stremio26 |
+| ~~Translations~~ (shipped in 3.7.0: all of Hank's own text in Spanish, French, German, Portuguese (Brazil) and Italian: the plugin and dx.bi TV's screens follow Stremio's language, the Android and iPhone apps' screens the phone's) | No locale files today |
+| ~~X-Ray-style pause info~~ (shipped in 3.7.0: Settings → Player → Info when paused) | Prime Video X-Ray |
+| ~~Shared lists~~ (shipped in 3.7.0: Share on a library folder, and Open a shared list) | R-Plex |
+| ~~Self-hostable sync~~ (shipped in 3.5.0: *your own server* setting) | R-Nuvio |
+| ~~Splitting `dxbi.plugin.js` (18k lines)~~ (shipped in 3.7.0: 76 parts in `plugin/`, built into the one file by `tools/build-plugin.mjs`) | Codebase |
+| ~~Letterboxd rows~~ (shipped in 3.7.0: *From your Letterboxd* Home row, desktop) | Stremboxd |
+| ~~Low-end TV pass~~ (shipped in 3.7.0: lighter Home passes, Lite mode from Android's memory) | #56 |
+| ~~Guided setup~~ (shipped in 3.7.0: first-run steps, again from Settings) | `tools/starter-addons-test.mjs` |
 
 ## Next: feature ideas (after 3.7)
 
@@ -139,7 +129,7 @@ The Backlog above is done. These are new ideas, roughly in the order they'd pay 
 |---|---|---|---|---|
 | 1 | Fast start | Pick, and warn about, streams the connection can't keep up with: measure the first seconds of a play, then prefer a cached 1080p over a slow 4K next time, and say "this stream is slower than your connection" instead of a silent spinner | M | 3.7 fixed the resolve-link part; a 4K remux still needs 25–60 Mbit/s held from the debrid server, and the Mac player reads the source twice (sound and picture) |
 | 2 | Quality preference per device | "Prefer 1080p on this TV / phone", applied to stream sorting, with a separate cap on mobile data | S | Builds on the stream badges |
-| 3 | Up next on every platform | One "next episode" card with a countdown in the desktop, TV and phone players alike, with skip-credits from TheIntroDB | S | Desktop has parts of it |
+| 3 | Up next on every platform | One "next episode" card with a countdown in the desktop, TV and phone players alike, with skip-credits from TheIntroDB | S | Desktop, TV and iPhone have the card; what's left is making them the same |
 | 4 | Home screen widgets | Android and iPhone widgets for Continue Watching and new episodes | M | Uses the phone apps' native rows |
 | 5 | Apple TV app | A tvOS build of the iPhone app (mpv through MPVKit, focus engine for the remote) | L | Most asked-for missing platform |
 | 6 | Year in review | A yearly "what you watched" page per viewer, from local progress; nothing leaves the device | S | |
@@ -149,11 +139,11 @@ The Backlog above is done. These are new ideas, roughly in the order they'd pay 
 | 10 | Offline downloads on iPhone and TV | Bring Downloads (desktop, Android phone today) to iPhone and Android TV | L | Storage limits on TVs |
 | 11 | Voice search on TV | The remote's mic button searches, through Android's speech input | S | |
 | 12 | In-app About and legal | An About page in every app with the version, licence, [terms](TERMS.md) and [privacy](PRIVACY.md) | S | Today they're only in the repository |
-| 13 | Signed auto-update for desktop | Updates downloaded and checked against the release's signature, then installed on restart | M | Follows the 3.7 security pass |
+| 13 | Signed auto-update for desktop | The Windows installer and Linux AppImage already download updates and install them on restart. Left: check them against the release's signature, and Mac, which needs Apple signing | M | Follows the 3.7 security pass |
 | 14 | Self-hosted relays | Run the anime and report relays yourself, as sync already allows | S | |
 
 ### Security follow-ups
 
-- Turn on GitHub's private vulnerability reporting, so [SECURITY.md](SECURITY.md)'s link works.
-- Move the desktop app towards `contextIsolation` with a small preload API, and `webSecurity` on, so a page script can't reach Node at all.
+- ~~Turn on GitHub's private vulnerability reporting, so [SECURITY.md](SECURITY.md)'s link works.~~ (on)
+- The desktop app's main window has `contextIsolation` on. Still to do: `nodeIntegration` off (with a small preload API) and `webSecurity` on, so a page script can't reach Node at all.
 - Have a lawyer review TERMS.md, PRIVACY.md and COPYRIGHT.md before any wider launch.

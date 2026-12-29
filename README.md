@@ -33,14 +33,14 @@
 > Hank doesn't provide any movies, shows or streams. Everything comes from the Stremio addons you install, and what you watch is your responsibility. Hank isn't affiliated with Netflix, Stremio, Stremio Enhanced or dx.bi.
 
 > [!NOTE]
-> **Hank 3.0 is the first Hank release.** It brings everything from the 17-week [roadmap](ROADMAP.md) on top of dx.bi 2.38.9. Until it's published, the download links below won't find a release.
+> **Hank 3.0 is the first Hank release.** It brings everything from the 17-week [roadmap](ROADMAP.md) on top of dx.bi 2.38.9.
 
 ## Highlights
 
 | | |
 |---|---|
 | 🎬 **Browsing** | A rotating billboard, Netflix-style rows, and hover previews with trailers. Ratings from IMDb, Rotten Tomatoes and Metacritic. Each viewer can customise their own Home. |
-| ▶️ **Player** | The mpv player: HEVC, 10-bit, Dolby Vision, AV1, DTS and TrueHD. Seek-bar thumbnails, Skip Intro, Up Next, Anime4K upscaling, dialogue boost and night mode, one-click subtitle sync, and dual subtitles. |
+| ▶️ **Player** | On Windows and phones, the mpv player: HEVC, 10-bit, Dolby Vision, AV1, DTS and TrueHD. Seek-bar thumbnails, Skip Intro, Up Next, Anime4K upscaling, dialogue boost and night mode, one-click subtitle sync, and dual subtitles. |
 | 📺 **TV** | Made for the remote on Android TV, Google TV and Fire TV. A native player, and torrents play on the TV itself. |
 | 📱 **Phones** | Native Android and iPhone apps with a touch player, downloads, picture-in-picture, and Chromecast on Android. |
 | 🎌 **Anime** | Filler guide, Kitsu and AniList scores, AniSkip, and an "Airing this week" row. |
@@ -201,6 +201,7 @@ Viewer sync across devices is **off by default**, and uses Hank's own server. Th
 - **Bugs and ideas:** use **Report a problem** in Hank's settings.
 - **Security:** report privately: see [SECURITY.md](SECURITY.md).
 - **Roadmap:** [ROADMAP.md](ROADMAP.md) says what's next.
+- **Testing:** [TESTING.md](TESTING.md) says what has been tested, on which devices.
 - **Changes:** see the [CHANGELOG](CHANGELOG.md).
 
 ## Legal
