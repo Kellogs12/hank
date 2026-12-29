@@ -4,7 +4,7 @@ What has been tested, on what. A box says **untested** until someone has really 
 
 ## Real-device checks
 
-Run these before a release that touches the platform. Put the device, OS version, Hank version and date in **Result**, then ✓ or ✗. A ✗ becomes an issue (or a line under [Failures](#failures) while issues are off), not a note here.
+Run these before a release that touches the platform. Put the device, OS version, Hank version and date in **Result**, then ✓ or ✗. A ✗ becomes an issue, not a note here.
 
 Use Real-Debrid from one internet connection at a time: it can suspend an account that looks shared.
 
@@ -13,7 +13,7 @@ Use Real-Debrid from one internet connection at a time: it can suspend an accoun
 | # | Check | How | It passes when | Result |
 |---|---|---|---|---|
 | T1 | Intro sound (3.7.1) | Close Hank fully, open it, listen on the TV's own speakers | A warm pluck, no thin whine | untested |
-| T2 | Settings with the remote (3.7.1) | Settings: Left from a setting, Right into the page, Down at the bottom | Left goes to the menu, Down stays put, the row you're on is white and easy to see | untested |
+| T2 | Settings with the remote (3.7.1) | Settings: Left from a setting, Right into the page, Down at the bottom | Left goes to the menu, Down stays put, the row you're on is white and easy to see | ✓ Fire TV Stick 4K Max, Fire OS 8.1.8.5, 3.8 test build, 29 Dec 2026 (arrows sent over adb) |
 | T3 | Still watching | Settings → Player → *Ask "Are you still watching?"* on. Play a series and leave the remote alone past 90 minutes, until the next episode starts | It asks, and waits for you before playing on | untested |
 | T4 | Debrid playback | Debrid accounts: add a Real-Debrid or TorBox key, then play a cached release | It plays | untested |
 | T5 | Caching progress | Pick a release marked *Add to my debrid* | *Caching …%* goes up, then *Cached: play* | untested |
@@ -47,10 +47,6 @@ Use Real-Debrid from one internet connection at a time: it can suspend an accoun
 | C5 | Old parental PIN | In dx.bi 2.38 set a parental PIN, then install Hank over it and leave a kids profile | The same PIN works, twice in a row | untested |
 | C6 | Stream filters (dx.bi 2.38.11) | On a title with many streams, filter to 1080p | Only 1080p streams stay in the list | untested |
 
-### Failures
-
-None recorded yet.
-
 ## Test matrix
 
 - **CI**: an automated check runs on that system.
@@ -60,7 +56,7 @@ None recorded yet.
 | | Windows | Mac (Apple) | Mac (Intel) | Linux | Android TV | Fire TV | Android phone | iPhone | Stremio Enhanced plugin |
 |---|---|---|---|---|---|---|---|---|---|
 | Builds | CI | on release | on release | on release | CI | CI | CI | CI | CI |
-| Opens, main screens | CI (mpv test) | untested | untested | untested | untested | untested | untested | untested | CI: Windows, Mac (Apple), Linux |
+| Opens, main screens | CI (mpv test) | untested | untested | untested | untested | ✓ Home, Settings (T2) | untested | untested | CI: Windows, Mac (Apple), Linux |
 | Playback | CI (mpv) | untested | untested | untested | untested | untested | untested | untested | untested |
 | Debrid keys and caching | untested | untested | untested | untested | untested | untested | untested | untested | untested |
 | Trakt, Simkl, AniList, MyAnimeList | untested | untested | untested | untested | untested | untested | untested | untested | untested |
