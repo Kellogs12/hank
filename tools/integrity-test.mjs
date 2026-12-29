@@ -85,6 +85,31 @@ check("scripts parse (plugin, Hank TV, phone engine)", () => {
   }
 });
 
+// Hank is a fork: an address left on dx.bi's repository would update people back into dx.bi
+check("every app updates from Kellogs12/hank", () => {
+  const publish = JSON.parse(read("app/package.json")).build.publish;
+  assert.equal(`${publish.owner}/${publish.repo}`, "Kellogs12/hank", "desktop auto-update (app/package.json)");
+  const has = (file, ...lines) => { for (const l of lines) assert.ok(read(file).includes(l), `${file} should have: ${l}`); };
+  const latest = "https://github.com/Kellogs12/hank/releases/latest";
+  has("app/src/constants/index.ts",
+    "VERSION_CHECK: 'https://github.com/Kellogs12/hank/raw/main/app/version'",
+    "RELEASES_API: 'https://api.github.com/repos/Kellogs12/hank/releases/latest'",
+    `RELEASES_PAGE: '${latest}'`);
+  has("app/src/core/PluginSignature.ts", `BUILT_IN_UPDATE_URL = "${latest}/download/dxbi.plugin.js"`);
+  has("app/src/components/update-modal/update-modal.html", `window.open('${latest}'`);
+  // Android phone and TV
+  has("tv/app/build.gradle.kts", '?: "Kellogs12/hank"', '"UPDATE_REPO", "\\"$updateRepo\\""');
+  has("tv/app/src/main/java/com/notdxbi/dxbi/tv/Updates.kt", "REPO = BuildConfig.UPDATE_REPO",
+    'PLUGIN_URL = "https://github.com/$REPO/', 'RELEASES_URL = "https://api.github.com/repos/$REPO/', 'LATEST_PAGE = "https://github.com/$REPO/');
+  // iPhone
+  has("ios/project.yml", "DXBI_UPDATE_REPO: Kellogs12/hank\n", "DxbiUpdateRepo: $(DXBI_UPDATE_REPO)");
+  has("ios/Dxbi/Info.plist", "<key>DxbiUpdateRepo</key>\n\t<string>$(DXBI_UPDATE_REPO)</string>");
+  has("ios/Dxbi/Engine/Updates.swift", '?? "Kellogs12/hank"', "https://api.github.com/repos/\\(repo)/releases/latest", "https://github.com/\\(repo)/releases/latest");
+  // the one-line installers
+  has("install.sh", `:-${latest}/download}`);
+  has("install.ps1", `'${latest}/download'`);
+});
+
 if (failures) {
   console.error(`\n${failures} check(s) failed`);
   process.exit(1);
