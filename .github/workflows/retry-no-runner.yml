@@ -4,7 +4,7 @@ name: Retry when GitHub had no machine free
 # nothing was tested. This runs that job again, up to three times.
 on:
   workflow_run:
-    workflows: ["Cross-platform test"]
+    workflows: ["Cross-platform test", "iPhone app"]
     types: [completed]
 
 permissions:
