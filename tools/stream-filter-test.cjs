@@ -105,7 +105,9 @@ app.whenReady().then(async () => {
   const win = new BrowserWindow({ show: false });
   try {
     await win.loadURL("data:text/html,<!doctype html><meta charset=utf-8>");
-    await win.webContents.insertCSS(theme.replace(/@import[^;]+;/g, ""));
+    // (with reduced motion on, as on GitHub's Windows machines, the theme gives everything a 0.01 ms
+    // transition, `order` too: measured in the same moment, rows were still in their old places)
+    await win.webContents.insertCSS(theme.replace(/@import[^;]+;/g, "") + "\n*, *::before, *::after { transition: none !important; }");
     const prelude = `const settings = { streamTools: true };
       const sfx = { play() {} };
       const webTorrents = { norm: (h) => String(h || "") };
