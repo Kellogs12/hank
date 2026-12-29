@@ -5,15 +5,15 @@
 <h1 align="center">Hank</h1>
 
 <p align="center">
-  <b>A Netflix-style streaming app for Windows, macOS, Linux, TVs, phones and the web: works with your Stremio addons.</b><br>
+  <b>A Netflix-style streaming app for Windows, macOS, Linux, TVs and phones: works with your Stremio addons.</b><br>
   <sub>Hank is a fork of <a href="https://github.com/notdxbi/dxbi-stremio">dx.bi</a> by notdxbi, with its own roadmap.</sub>
 </p>
 
 <p align="center">
   <a href="https://github.com/Kellogs12/hank/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Kellogs12/hank?label=release&color=e50914&style=flat-square"></a>
-  <img alt="Platforms" src="https://img.shields.io/badge/Windows%20·%20macOS%20·%20Linux%20·%20Android%20TV%20·%20Fire%20TV%20·%20Android%20·%20iPhone%20·%20Web-222?style=flat-square">
+  <img alt="Platforms" src="https://img.shields.io/badge/Windows%20·%20macOS%20·%20Linux%20·%20Android%20TV%20·%20Fire%20TV%20·%20Android%20·%20iPhone-222?style=flat-square">
   <a href="LICENSE"><img alt="GPL-3.0-or-later" src="https://img.shields.io/badge/license-GPL--3.0--or--later-222?style=flat-square"></a>
-  <a href="ROADMAP.md"><img alt="Roadmap" src="https://img.shields.io/badge/roadmap-17%20weekly%20releases-0a7?style=flat-square"></a>
+  <a href="ROADMAP.md"><img alt="Roadmap" src="https://img.shields.io/badge/roadmap-3.8%20to%203.14-0a7?style=flat-square"></a>
 </p>
 
 <p align="center">
@@ -149,7 +149,20 @@ Hank 3.0 is the result of 17 weekly steps on top of dx.bi. What each one added i
 | 12–16 | Debrid and library | Debrid caching progress, library folders, Remind me |
 | 17 | **Hank 3.0** | Full regression and refresh |
 
-What's next, after 3.0, is in the roadmap's [backlog](ROADMAP.md#backlog-after-30).
+### What's next
+
+No big new features until what has shipped is tested, fast and finished:
+
+| Release | Focus |
+|---|---|
+| 3.8 | Testing, and clear messages when something fails |
+| 3.9 | Desktop security, then faster and smoother streams |
+| 3.10 | TV navigation, error screens and ease of use |
+| 3.11–3.12 | The look: Home first, then title pages, profiles, player and search |
+| 3.13 | Gaps between platforms |
+| 3.14 | Stabilise |
+
+Details, and what's waiting until later, are in the [roadmap](ROADMAP.md#next-38-to-314).
 
 ## FAQ
 

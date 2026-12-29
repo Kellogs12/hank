@@ -1,4 +1,8 @@
-# Hank: 17-week release plan
+# Hank roadmap
+
+**What's next is in [3.8 to 3.14](#next-38-to-314).** The first part of this page is the 17-week plan that led to Hank 3.0, kept for the record.
+
+## The 17-week plan (done)
 
 Hank builds on everything already in this fork: dx.bi 2.38.8's full feature set on every platform. Nothing gets rebuilt. Versions carry on from what's there (2.39.0 → 3.0.0), and the app IDs and settings keys stay the same, so nothing resets for users.
 
@@ -95,7 +99,7 @@ What's left from the 17 weeks, plus the gaps 3.0 and 3.1 left behind. Same colum
 | 2 | 3.3.0 | Debrid on Android phones | The Debrid accounts and caching screens in the native phone app, reusing `DebridFetch.kt`. | M | P1 | none | Week 12 gap: **shipped in 3.2.0** |
 | 3 | 3.4.0 | Debrid on iPhone | A native fetch through `messageHandlers` (like `DebridFetch.kt`), so Real-Debrid and TorBox work on iPhone, plus the screens. | M | P1 | 2 | Week 12 gap: **shipped in 3.2.0** |
 | 4 | 3.5.0 | Remind me while closed | On Android and iPhone, schedule the OS notification for the air time when Remind me is set, so it fires with Hank closed. On desktop, a "Keep Hank in the tray" setting starts Hank at login, hidden, and keeps it running when the window is closed. | M | P2 | none | Week 16 gap: **shipped (phones in 3.2.0, desktop tray in 3.3.0)** |
-| 5 | 3.5.0 | Screenshots | The five images in `screenshots/`, taken on real devices with an account that shows nothing personal. **You do this.** | S | P2 | none | Week 17 (not done) |
+| 5 | 3.5.0 | Screenshots | The five images in `screenshots/`, taken on real devices with an account that shows nothing personal. | S | P2 | none | Week 17: moved to 3.12.0 |
 
 ### Real-device checks
 
@@ -121,29 +125,43 @@ These come from the same research but don't fit in 17 weeks:
 | ~~Low-end TV pass~~ (shipped in 3.7.0: lighter Home passes, Lite mode from Android's memory) | #56 |
 | ~~Guided setup~~ (shipped in 3.7.0: first-run steps, again from Settings) | `tools/starter-addons-test.mjs` |
 
-## Next: feature ideas (after 3.7)
+## Next: 3.8 to 3.14
 
-The Backlog above is done. These are new ideas, roughly in the order they'd pay off. Effort: S (days), M (a week or two), L (more).
+No big new features until what has shipped is tested, fast and finished. The order below is the plan; there are no dates.
 
-| # | Feature | What it does | Effort | Notes |
-|---|---|---|---|---|
-| 1 | Fast start | Pick, and warn about, streams the connection can't keep up with: measure the first seconds of a play, then prefer a cached 1080p over a slow 4K next time, and say "this stream is slower than your connection" instead of a silent spinner | M | 3.7 fixed the resolve-link part; a 4K remux still needs 25–60 Mbit/s held from the debrid server, and the Mac player reads the source twice (sound and picture) |
-| 2 | Quality preference per device | "Prefer 1080p on this TV / phone", applied to stream sorting, with a separate cap on mobile data | S | Builds on the stream badges |
-| 3 | Up next on every platform | One "next episode" card with a countdown in the desktop, TV and phone players alike, with skip-credits from TheIntroDB | S | Desktop, TV and iPhone have the card; what's left is making them the same |
-| 4 | Home screen widgets | Android and iPhone widgets for Continue Watching and new episodes | M | Uses the phone apps' native rows |
-| 5 | Apple TV app | A tvOS build of the iPhone app (mpv through MPVKit, focus engine for the remote) | L | Most asked-for missing platform |
-| 6 | Year in review | A yearly "what you watched" page per viewer, from local progress; nothing leaves the device | S | |
-| 7 | Smarter search | Search people, collections and "films like X" across addons, with recent searches per viewer | M | |
-| 8 | Per-viewer subtitle style and language | Each viewer keeps their own subtitle size, colour and languages | S | |
-| 9 | Watch party chat and reactions | Text and emoji alongside the existing party sync | M | Needs a relay; keep it ephemeral |
-| 10 | Offline downloads on iPhone and TV | Bring Downloads (desktop, Android phone today) to iPhone and Android TV | L | Storage limits on TVs |
-| 11 | Voice search on TV | The remote's mic button searches, through Android's speech input | S | |
-| 12 | In-app About and legal | An About page in every app with the version, licence, [terms](TERMS.md) and [privacy](PRIVACY.md) | S | Today they're only in the repository |
-| 13 | Signed auto-update for desktop | The Windows installer and Linux AppImage already download updates and install them on restart. Left: check them against the release's signature, and Mac, which needs Apple signing | M | Follows the 3.7 security pass |
-| 14 | Self-hosted relays | Run the anime and report relays yourself, as sync already allows | S | |
+| Ver | Theme | What ships |
+|---|---|---|
+| 3.8.0 | Test and trust | Mac checks that say "not tested" when GitHub has no Mac free. dx.bi 2.38.11. Plain messages when a debrid service is down or refuses a key. The device checklist in [TESTING.md](TESTING.md) |
+| 3.9.0 | Security and speed | The desktop window closed off from Node (see [Security follow-ups](#security-follow-ups)). Startup, Home and stream start measured. **Fast start**: spot a stream your connection can't keep up with, say so, and prefer a cached 1080p next time. A quality preference per device, with its own limit on mobile data |
+| 3.10.0 | TV navigation and usability | Every TV screen works with only a remote, and the highlight is always visible. Every empty or failed screen offers a next step. The same settings names everywhere, subtitle style per viewer, accessibility, and About and legal pages in every app |
+| 3.11.0 | Look, part 1 | Home: billboard, rows, previews and Top 10. One set of text sizes, spacing and motion |
+| 3.12.0 | Look, part 2 | Title pages, profiles, player and search, with the same next-episode card in every player. New screenshots at the end |
+| 3.13.0 | Platform gaps | AniList and MyAnimeList past season 1, Remind me on TV, and desktop updates checked against the release's signature |
+| 3.14.0 | Stabilise | No new features: everything tested and measured again |
+
+### How we work
+
+- **Speed targets** are set after the first measurements, not before.
+- **Devices nobody can test** are marked "automated checks only".
+- **Mac:** if GitHub has no Mac free when a release is due, the Mac check runs on a maintainer's Mac first.
+- **dx.bi changes** are checked every week and merged once per Hank release. Security and playback fixes come in sooner.
+- **mpv** is the player on Windows and iPhone only for now. Android uses ExoPlayer; Mac and Linux use the built-in player.
+
+### Later, not in 3.8 to 3.14
+
+| Feature | Why it waits |
+|---|---|
+| Downloads on iPhone and TV | A large job, and TV sticks have little storage. iPhone first |
+| Apple TV app | A new app, which would take over the whole plan |
+| Mac auto-update | Needs paid Apple signing |
+| Home screen widgets | Not part of finishing the main app |
+| Year in review | New screen. Better timed for a December |
+| Search for people, collections and "films like X" | Basic search comes first |
+| Voice search on TV | Small. Goes in if 3.10 finishes early |
+| Running the anime and report relays yourself | Sync can already be self-hosted |
 
 ### Security follow-ups
 
 - ~~Turn on GitHub's private vulnerability reporting, so [SECURITY.md](SECURITY.md)'s link works.~~ (on)
-- The desktop app's main window has `contextIsolation` on. Still to do: `nodeIntegration` off (with a small preload API) and `webSecurity` on, so a page script can't reach Node at all.
-- Have a lawyer review TERMS.md, PRIVACY.md and COPYRIGHT.md before any wider launch.
+- **3.9.0:** the desktop app's main window has `contextIsolation` on. Still to do: `nodeIntegration` off (with a small preload API) and `webSecurity` on, so a page script can't reach Node at all.
+- Have a lawyer review TERMS.md, PRIVACY.md and COPYRIGHT.md before promoting Hank widely or taking money beyond the current "buy a coffee" link.
