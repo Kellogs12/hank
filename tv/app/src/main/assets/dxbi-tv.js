@@ -418,8 +418,14 @@
       .map((o) => ({ ...o, label: forDevice(o.label), description: forDevice(o.description) }));
     ensureStyle();
     closeModal();
+    const before = document.activeElement; // the remote goes back there on closing, as with dialog()
     const el = document.createElement("div");
     el.className = "dxtv-modal";
+    const dismiss = () => {
+      el.remove();
+      openModal = null;
+      if (before && before !== document.body && before.isConnected) before.focus({ preventScroll: true });
+    };
     const values = () => readSettings(plugin);
     const shown = (o, v) => {
       if (o.type === "toggle") return v ? t("On") : t("Off");
@@ -460,7 +466,7 @@
         openModal = null;
         const r = await dialog({ title: o.label, message: o.description || "", buttons: [t("Save"), t("Cancel")], input: v || "" });
         el.style.display = "";
-        openModal = { el, dismiss: () => { el.remove(); openModal = null; } };
+        openModal = { el, dismiss };
         if (r && r.button === 0) await api.saveSetting(plugin, o.key, r.value.trim());
       }
       render(o.key);
@@ -472,7 +478,7 @@
       if (row) change(row, 0);
     });
     document.body.append(el);
-    openModal = { el, dismiss: () => { el.remove(); openModal = null; } };
+    openModal = { el, dismiss };
     render();
   }
 
