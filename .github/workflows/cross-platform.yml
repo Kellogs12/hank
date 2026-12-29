@@ -62,6 +62,9 @@ jobs:
       - name: Hank's own text in Stremio's interface language
         run: node tools/translations-test.mjs
 
+      - name: The TV remote goes back where it was
+        run: node tools/tv-highlight-test.mjs
+
       - name: The iPhone app's own text in every language
         run: node tools/ios-strings-test.mjs
 

@@ -4893,8 +4893,9 @@ html.dx-tv {
 }
 
 /* TV: what the remote is on must be plain to see from the sofa. A white ring on everything but
-   titles (they lift and open their card). See All always shows: it's at the end of each row. */
-.dx-tv #app :is(a, button, input, [tabindex]):not([class*="meta-item-link"]):focus-visible {
+   titles (they lift and open their card). See All always shows: it's at the end of each row.
+   (Hank's own panels sit outside #app.) */
+.dx-tv :is(#app, body > [class^="dxe-"], body > [class^="dxp-"], body > [class^="dxt-"]) :is(a, button, input, [tabindex]):not([class*="meta-item-link"]):focus-visible {
     outline: 3px solid var(--dx-focus, #fff) !important;
     outline-offset: 3px;
     /* the ring follows each control's own shape (pills stay pills) and shows at once: the controls'
@@ -4907,13 +4908,13 @@ html.dx-tv {
 
 /* A dark band between the ring and the control: the white ring stays plain to see on white
    buttons and on bright artwork */
-.dx-tv #app :is(a, button, input, [tabindex]):not([class*="meta-item-link"]):focus-visible {
+.dx-tv :is(#app, body > [class^="dxe-"], body > [class^="dxp-"], body > [class^="dxt-"]) :is(a, button, input, [tabindex]):not([class*="meta-item-link"]):focus-visible {
     box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.85) !important;
 }
 
 /* Where a box around it would cut the ring off (the plugin's ringRoom marks those), the ring is
    drawn just inside the control, with the dark band inside it */
-.dx-tv #app [data-dx-ring-in]:focus-visible {
+.dx-tv :is(#app, body > [class^="dxe-"], body > [class^="dxp-"], body > [class^="dxt-"]) [data-dx-ring-in]:focus-visible {
     outline-offset: -3px !important;
     box-shadow: inset 0 0 0 6px rgba(0, 0, 0, 0.7) !important;
 }

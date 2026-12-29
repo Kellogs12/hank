@@ -13,6 +13,11 @@ Debrid:
 - **A service that's down says so.** When Real-Debrid, TorBox, AllDebrid or Premiumize doesn't answer, its streams say "Real-Debrid isn't answering" instead of "Add to my debrid". A key it refuses says that too, before you pick anything.
 - **A warning about Real-Debrid away from home.** Debrid accounts now says that Real-Debrid can suspend an account that looks shared, so don't play from two internet connections at once.
 
+TV:
+
+- **The highlight shows in Hank's own panels.** In Debrid accounts, Tracking, Customise Home and Hank's other panels, nothing showed where the remote was. They now have the same ring as the rest of the app.
+- **Closing Hank settings keeps your place.** The highlight goes back to the row you opened, not to the top of the page.
+
 ## 3.7.1
 
 ### All apps
