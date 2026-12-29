@@ -125,7 +125,7 @@
           this.lists.set(site, { at: Date.now(), map });
           for (const k of [...this.adding]) if (k.startsWith(`${site}|`) && map.has(k.slice(site.length + 1))) this.adding.delete(k);
         } catch (err) {
-          this.lists.set(site, { at: Date.now(), map: (had && had.map) || new Map(), failed: true });
+          this.lists.set(site, { at: Date.now(), map: (had && had.map) || new Map(), failed: err.status === 401 || err.status === 403 ? t("Key refused: see Debrid accounts") : t("{name} isn't answering", { name: DEBRID_ACCOUNTS[site].name }) });
         }
       }));
     },
@@ -146,7 +146,7 @@
       if (x) return { state: "caching", label: t("Caching {pct}%", { pct: x.progress }) };
       if (this.adding.has(k)) return { state: "caching", label: t("Adding…") };
       if (this.errors.has(k)) return { state: "add", label: this.errors.get(k) };
-      return { state: "add", label: t("Add to my debrid") };
+      return { state: "add", label: this.lists.get(r.site)?.failed || t("Add to my debrid") };
     },
 
     mark() {

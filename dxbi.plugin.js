@@ -13631,6 +13631,8 @@
   const DEBRID_ACCOUNTS = {
     realdebrid: {
       name: "Real-Debrid", page: "https://real-debrid.com/apitoken",
+      // (its terms: connections are recorded to detect sharing, which gets the account suspended)
+      caution: () => t("Real-Debrid can suspend an account that looks shared. Don't play from two internet connections (home and away) at the same time."),
       // (it sends no CORS headers: only the desktop app, whose page skips that check, or the Android
       // TV app, which asks it itself (debridFetch), can read its answers)
       appOnly: true,
@@ -13814,7 +13816,7 @@
           ? `<button class="dxe-btn" data-act="debrid-remove" data-site="${id}">${esc(t("Remove"))}</button>`
           : `<input class="dxe-input" type="password" autocomplete="off" spellcheck="false" data-debrid="${id}" aria-label="${esc(t("{name} API key", { name: p.name }))}" placeholder="${esc(t("API key"))}"><button class="dxe-btn is-primary" data-act="debrid-add" data-site="${id}">${esc(t("Add"))}</button>`;
         const link = this.usable(id) && !acc ? ` · <a class="dxe-debrid-link" href="${p.page}" target="_blank" rel="noopener">${esc(t("Get your key"))}</a>` : "";
-        return `<div class="dxe-anime-row"><b>${p.name}<small>${esc(this.status(id, acc))}${link}</small></b>${field}</div>${note}`;
+        return `<div class="dxe-anime-row"><b>${p.name}<small>${esc(this.status(id, acc))}${link}</small></b>${field}</div>${note}${p.caution ? `<p class="dxe-anime-note">${esc(p.caution())}</p>` : ""}`;
       };
       const sheet = this.el.querySelector(".dxe-sheet") || this.el.appendChild(Object.assign(document.createElement("div"), { className: "dxe-sheet" }));
       sheet.setAttribute("role", "dialog");
@@ -13955,7 +13957,7 @@
           this.lists.set(site, { at: Date.now(), map });
           for (const k of [...this.adding]) if (k.startsWith(`${site}|`) && map.has(k.slice(site.length + 1))) this.adding.delete(k);
         } catch (err) {
-          this.lists.set(site, { at: Date.now(), map: (had && had.map) || new Map(), failed: true });
+          this.lists.set(site, { at: Date.now(), map: (had && had.map) || new Map(), failed: err.status === 401 || err.status === 403 ? t("Key refused: see Debrid accounts") : t("{name} isn't answering", { name: DEBRID_ACCOUNTS[site].name }) });
         }
       }));
     },
@@ -13976,7 +13978,7 @@
       if (x) return { state: "caching", label: t("Caching {pct}%", { pct: x.progress }) };
       if (this.adding.has(k)) return { state: "caching", label: t("Adding…") };
       if (this.errors.has(k)) return { state: "add", label: this.errors.get(k) };
-      return { state: "add", label: t("Add to my debrid") };
+      return { state: "add", label: this.lists.get(r.site)?.failed || t("Add to my debrid") };
     },
 
     mark() {
@@ -21164,7 +21166,7 @@
             added: !!(a[id] && !a[id].refused),
             busy: debridAccounts.busy === id,
             status: debridAccounts.status(id, a[id]),
-            note: debridAccounts.notes[id] || "",
+            note: debridAccounts.notes[id] || DEBRID_ACCOUNTS[id].caution?.() || "",
           }));
         },
         async add(id, key) { await debridAccounts.add(id, key); return this.state(); },
@@ -22210,6 +22212,8 @@ vec4 hook() {
       "Turn on": ["Activar", "Activer", "Einschalten", "Ativar", "Attiva"],
       "Finish signing in to Facebook in your browser, then come back here.": ["Termina de iniciar sesión en Facebook en tu navegador y vuelve aquí.", "Terminez la connexion à Facebook dans votre navigateur, puis revenez ici.", "Schließe die Anmeldung bei Facebook im Browser ab und komm dann hierher zurück.", "Termine de entrar no Facebook no navegador e volte aqui.", "Completa l’accesso a Facebook nel browser, poi torna qui."],
       "Facebook didn't finish signing in. Try again.": ["Facebook no terminó de iniciar sesión. Inténtalo de nuevo.", "La connexion avec Facebook n’a pas abouti. Réessayez.", "Die Anmeldung bei Facebook wurde nicht abgeschlossen. Versuche es erneut.", "O login com o Facebook não foi concluído. Tente de novo.", "L’accesso con Facebook non è stato completato. Riprova."],
+      "Real-Debrid can suspend an account that looks shared. Don't play from two internet connections (home and away) at the same time.": ["Real-Debrid puede suspender una cuenta que parezca compartida. No reproduzcas desde dos conexiones a internet (en casa y fuera) al mismo tiempo.", "Real-Debrid peut suspendre un compte qui semble partagé. Ne lisez pas depuis deux connexions internet (à la maison et ailleurs) en même temps.", "Real-Debrid kann ein Konto sperren, das geteilt wirkt. Spiele nicht gleichzeitig über zwei Internetanschlüsse (zu Hause und unterwegs) ab.", "O Real-Debrid pode suspender uma conta que pareça compartilhada. Não reproduza por duas conexões de internet (em casa e fora) ao mesmo tempo.", "Real-Debrid può sospendere un account che sembra condiviso. Non riprodurre da due connessioni internet (a casa e fuori) contemporaneamente."],
+      "{name} isn't answering": ["{name} no responde", "{name} ne répond pas", "{name} antwortet nicht", "{name} não está respondendo", "{name} non risponde"],
       "Cancel": ["Cancelar", "Annuler", "Abbrechen", "Cancelar", "Annulla"],
       "Featured": ["Destacado", "À l’affiche", "Im Fokus", "Em destaque", "In evidenza"],
       "Play": ["Reproducir", "Lire", "Abspielen", "Assistir", "Riproduci"],

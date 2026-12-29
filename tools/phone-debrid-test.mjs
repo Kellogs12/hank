@@ -17,7 +17,7 @@ const saved = { realdebrid: { key: KEY, name: "me", until: 0 } };
 const added = [];
 const ctx = {
   Object,
-  DEBRID_ACCOUNTS: { realdebrid: { name: "Real-Debrid", page: "https://real-debrid.com/apitoken" }, torbox: { name: "TorBox", page: "https://torbox.app/settings" } },
+  DEBRID_ACCOUNTS: { realdebrid: { name: "Real-Debrid", page: "https://real-debrid.com/apitoken", caution: () => "Not from two places" }, torbox: { name: "TorBox", page: "https://torbox.app/settings" } },
   debridAccounts: {
     busy: "", notes: {},
     all: () => saved, keys: () => Object.values(saved).map((x) => x.key), usable: () => true,
@@ -40,6 +40,10 @@ const debrid = vm.runInNewContext(`({${source.slice(from, to)}\n      }\n})`, ct
 const state = debrid.state();
 assert.equal(JSON.stringify(state).includes(KEY), false);
 assert.deepEqual(state.map((s) => [s.id, s.added, s.status]), [["realdebrid", true, "Added · me"], ["torbox", false, "Not added"]]);
+assert.deepEqual(state.map((s) => s.note), ["Not from two places", ""], "Real-Debrid's caution shows with its row");
+ctx.debridAccounts.notes.realdebrid = "Real-Debrid didn't accept that key.";
+assert.equal(debrid.state()[0].note, "Real-Debrid didn't accept that key.", "a problem comes first");
+ctx.debridAccounts.notes = {};
 console.log("PASS the phone sees each service's status, never its key");
 
 assert.deepEqual(JSON.parse(JSON.stringify(await debrid.cache())), { "#/player/1": { state: "add", label: "Add to my debrid" } });

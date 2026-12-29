@@ -6,6 +6,8 @@
   const DEBRID_ACCOUNTS = {
     realdebrid: {
       name: "Real-Debrid", page: "https://real-debrid.com/apitoken",
+      // (its terms: connections are recorded to detect sharing, which gets the account suspended)
+      caution: () => t("Real-Debrid can suspend an account that looks shared. Don't play from two internet connections (home and away) at the same time."),
       // (it sends no CORS headers: only the desktop app, whose page skips that check, or the Android
       // TV app, which asks it itself (debridFetch), can read its answers)
       appOnly: true,
@@ -189,7 +191,7 @@
           ? `<button class="dxe-btn" data-act="debrid-remove" data-site="${id}">${esc(t("Remove"))}</button>`
           : `<input class="dxe-input" type="password" autocomplete="off" spellcheck="false" data-debrid="${id}" aria-label="${esc(t("{name} API key", { name: p.name }))}" placeholder="${esc(t("API key"))}"><button class="dxe-btn is-primary" data-act="debrid-add" data-site="${id}">${esc(t("Add"))}</button>`;
         const link = this.usable(id) && !acc ? ` · <a class="dxe-debrid-link" href="${p.page}" target="_blank" rel="noopener">${esc(t("Get your key"))}</a>` : "";
-        return `<div class="dxe-anime-row"><b>${p.name}<small>${esc(this.status(id, acc))}${link}</small></b>${field}</div>${note}`;
+        return `<div class="dxe-anime-row"><b>${p.name}<small>${esc(this.status(id, acc))}${link}</small></b>${field}</div>${note}${p.caution ? `<p class="dxe-anime-note">${esc(p.caution())}</p>` : ""}`;
       };
       const sheet = this.el.querySelector(".dxe-sheet") || this.el.appendChild(Object.assign(document.createElement("div"), { className: "dxe-sheet" }));
       sheet.setAttribute("role", "dialog");
