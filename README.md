@@ -40,7 +40,7 @@
 | | |
 |---|---|
 | 🎬 **Browsing** | A rotating billboard, Netflix-style rows, and hover previews with trailers. Ratings from IMDb, Rotten Tomatoes and Metacritic. Each viewer can customise their own Home. |
-| ▶️ **Player** | On Windows and phones, the mpv player: HEVC, 10-bit, Dolby Vision, AV1, DTS and TrueHD. Seek-bar thumbnails, Skip Intro, Up Next, Anime4K upscaling, dialogue boost and night mode, one-click subtitle sync, and dual subtitles. |
+| ▶️ **Player** | On Windows and iPhone, the mpv player: HEVC, 10-bit, Dolby Vision, AV1, DTS and TrueHD. Seek-bar thumbnails, Skip Intro, Up Next, Anime4K upscaling, dialogue boost and night mode, one-click subtitle sync, and dual subtitles. |
 | 📺 **TV** | Made for the remote on Android TV, Google TV and Fire TV. A native player, and torrents play on the TV itself. |
 | 📱 **Phones** | Native Android and iPhone apps with a touch player, downloads, picture-in-picture, and Chromecast on Android. |
 | 🎌 **Anime** | Filler guide, Kitsu and AniList scores, AniSkip, and an "Airing this week" row. |
