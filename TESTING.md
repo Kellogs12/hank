@@ -55,10 +55,12 @@ None recorded yet.
 
 - **CI**: an automated check runs on that system.
 - **untested**: nobody has recorded a real-device check since this file began (29 December 2026).
+- **automated checks only**: nobody has this device to test on yet. The tests cover the code it shares with the others, not the device itself.
 - **n/a**: the feature isn't on that platform.
 
 | | Windows | Mac (Apple) | Mac (Intel) | Linux | Android TV | Fire TV | Android phone | iPhone | Stremio Enhanced plugin |
 |---|---|---|---|---|---|---|---|---|---|
+| Tester | automated checks only | automated checks only | automated checks only | automated checks only | automated checks only | yes | automated checks only | automated checks only | automated checks only |
 | Builds | CI | on release | on release | on release | CI | CI | CI | CI | CI |
 | Opens, main screens | CI (mpv test) | untested | untested | untested | untested | untested | untested | untested | CI: Windows, Mac (Apple), Linux |
 | Playback | CI (mpv) | untested | untested | untested | untested | untested | untested | untested | untested |
