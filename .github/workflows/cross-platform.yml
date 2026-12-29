@@ -24,7 +24,8 @@ jobs:
   smoke:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    # (up to 15 of these wait for a new release's downloads, below)
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
@@ -134,7 +135,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           code=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" https://api.github.com/repos/${{ github.repository }}/releases/latest)
-          if [ "$code" = 404 ]; then echo "No release yet: the published installers are skipped"; else echo "published=yes" >> "$GITHUB_OUTPUT"; fi
+          if [ "$code" = 404 ]; then echo "No release yet: the published installers are skipped"; exit 0; fi
+          echo "published=yes" >> "$GITHUB_OUTPUT"
+          # A new release gets the plugin's signature last, about 10 minutes after it's published (tv.yml)
+          for i in $(seq 1 60); do
+            curl -fsSL -o /dev/null https://github.com/${{ github.repository }}/releases/latest/download/dxbi.plugin.js.sig && exit 0
+            sleep 15
+          done
+          echo "::error::the latest release still has no dxbi.plugin.js.sig: the installers refuse it"
+          exit 1
       - name: Published installer (Windows PowerShell 5.1)
         if: runner.os == 'Windows' && steps.release.outputs.published == 'yes'
         shell: powershell
@@ -266,6 +275,25 @@ jobs:
           name: screenshots-${{ runner.os }}
           path: smoke-shots
           if-no-files-found: ignore
+
+  # A job GitHub never found a machine for shows as cancelled: say it wasn't tested, so nobody reads the
+  # other systems' ticks as a pass (retry-no-runner.yml runs it again)
+  not-tested:
+    needs: smoke
+    if: always() && needs.smoke.result != 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" \
+            --jq '.jobs[] | select(.conclusion == "cancelled" and (.runner_id // 0) == 0 and (.steps | length) == 0) | .name' |
+          while read -r name; do
+            echo "## $name not tested: GitHub had no machine free" >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning::$name not tested: GitHub had no machine free"
+          done
 
   # A failed night means Stremio may have changed: open one issue, not one a night
   report-break:
