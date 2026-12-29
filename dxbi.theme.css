@@ -202,6 +202,20 @@ body #app [class*="main-nav-bars-container"] > nav[class*="horizontal-nav-bar"][
     transform: translateY(2px);
 }
 
+/* Stremio's seasonal themes (New Year…) hang garlands in this bar, which pushed the wordmark out of
+   place and covered the tabs, and draw a scene behind Settings and sign-in */
+html[data-seasonal] nav[class*="horizontal-nav-bar"]::before,
+html[data-seasonal] nav[class*="horizontal-nav-bar"]::after,
+html[data-seasonal] [class*="intro-container"]::before,
+html[data-seasonal] [class*="intro-container"]::after {
+    content: none !important;
+}
+
+html[data-seasonal] [class*="settings-content"],
+html[data-seasonal] [class*="intro-container"] [class*="background-container"] {
+    background-image: none !important;
+}
+
 /* Tabs: the stock vertical bar becomes a row of text links beside the logo */
 #app [class*="main-nav-bars-container"] > nav[class*="vertical-nav-bar"] {
     top: 0;

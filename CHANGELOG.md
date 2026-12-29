@@ -13,6 +13,10 @@ Debrid:
 - **A service that's down says so.** When Real-Debrid, TorBox, AllDebrid or Premiumize doesn't answer, its streams say "Real-Debrid isn't answering" instead of "Add to my debrid". A key it refuses says that too, before you pick anything.
 - **A warning about Real-Debrid away from home.** Debrid accounts now says that Real-Debrid can suspend an account that looks shared, so don't play from two internet connections at once.
 
+Look:
+
+- **Stremio's New Year theme no longer breaks the menu.** Since Stremio's update of 29 December, garlands covered Home and Discover and pushed the HANK logo out of place. Hank now leaves out Stremio's seasonal decorations.
+
 TV:
 
 - **The highlight shows in Hank's own panels.** In Debrid accounts, Tracking, Customise Home and Hank's other panels, nothing showed where the remote was. They now have the same ring as the rest of the app.
