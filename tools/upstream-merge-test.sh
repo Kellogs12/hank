@@ -25,4 +25,9 @@ echo fork > "$t/fork/f" && g -C "$t/fork" commit -qam fork
 echo up > "$t/up/f" && g -C "$t/up" commit -qam up
 expect "2 new commits (conflict)"
 grep -q '`f`' <<<"$out" || { echo "FAIL: conflicted file not listed"; exit 1; }
+# with issues off, a conflict fails the run
+mkdir "$t/bin" && printf '#!/bin/sh\necho false\n' > "$t/bin/gh" && chmod +x "$t/bin/gh"
+if (cd "$t/fork" && PATH="$t/bin:$PATH" UPSTREAM_URL="$t/up" GITHUB_STEP_SUMMARY=/dev/null bash "$script" >/dev/null 2>&1); then echo "FAIL: a conflict with issues off passed"; exit 1; fi
+g -C "$t/fork" checkout -q main && g -C "$t/fork" reset -q --hard upstream/main && echo c > "$t/up/c" && g -C "$t/up" add c && g -C "$t/up" commit -qm c
+(cd "$t/fork" && PATH="$t/bin:$PATH" UPSTREAM_URL="$t/up" GITHUB_STEP_SUMMARY=/dev/null bash "$script" >/dev/null 2>&1) || { echo "FAIL: a clean merge with issues off failed"; exit 1; }
 echo "upstream-merge: OK"
