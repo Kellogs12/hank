@@ -102,6 +102,10 @@ class PlayerActivity : AppCompatActivity() {
     }
     private val sound = SoundMode()
     @Volatile private var subtitleDelayMs = 0L
+    // Fast start (the plugin's fastStart): stops to load, apart from seeks and the first load
+    private var playedOnce = false
+    private var waiting = false
+    private var soughtAt = 0L
     private val refreshSubtitles = Runnable { player?.let { it.seekTo(it.currentPosition) } }
     // Up next: what's after this episode, how long the card counts down (0: never), the card's state
     private var nextTitle = ""
@@ -343,7 +347,14 @@ class PlayerActivity : AppCompatActivity() {
         exo.setMediaItem(item, stream.optLong("startMs", 0L).coerceAtLeast(0L))
         exo.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
+                val stopped = state == Player.STATE_BUFFERING && playedOnce && exo.playWhenReady && SystemClock.elapsedRealtime() - soughtAt > 3000
+                if (stopped != waiting) { waiting = stopped; PlaybackBus.listener?.onWait(stopped) }
+                if (state == Player.STATE_READY) playedOnce = true
                 if (state == Player.STATE_ENDED) finishWith(ended = true, next = upNextSeconds > 0 && !upNextDismissed)
+            }
+
+            override fun onPositionDiscontinuity(old: Player.PositionInfo, new: Player.PositionInfo, reason: Int) {
+                if (reason == Player.DISCONTINUITY_REASON_SEEK) soughtAt = SystemClock.elapsedRealtime()
             }
 
             // A subtitle switched on mid-line only shows from its next line: a seek to where we are

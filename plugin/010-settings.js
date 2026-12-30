@@ -57,6 +57,8 @@
     quickPlay: false,
     quickPlayMemory: "series",
     quickPlayQuality: "best",
+    mobileDataQuality: "same",
+    fastStart: true,
     quickPlayFallback: "best",
     streamRows: true,
     watchedTitles: "show",
@@ -127,7 +129,9 @@
     { key: "forYou", type: "toggle", label: t("Because you watched"), description: t("A Home row based on what you watched last, skipped for kids viewers. Popular titles in the same genres, or real recommendations if you add a TMDB key below."), defaultValue: DEFAULTS.forYou },
     { key: "quickPlay", type: "toggle", label: t("Just press Play"), description: t("Play and episode clicks start the best stream straight away, and Hank remembers what you choose. Skips streams that would start a new debrid download."), defaultValue: DEFAULTS.quickPlay },
     { key: "quickPlayMemory", type: "select", label: t("Remember my stream choice"), defaultValue: DEFAULTS.quickPlayMemory, options: [{ label: t("For each series"), value: "series" }, { label: t("Everywhere"), value: "global" }] },
-    { key: "quickPlayQuality", type: "select", label: t("Highest quality to pick"), defaultValue: DEFAULTS.quickPlayQuality, options: [{ label: t("Best available"), value: "best" }, { label: "4K", value: "2160" }, { label: "1080p", value: "1080" }, { label: "720p", value: "720" }] },
+    { key: "quickPlayQuality", type: "select", label: t("Highest quality to pick"), description: t("For this device only: each TV, phone and computer keeps its own."), defaultValue: DEFAULTS.quickPlayQuality, options: [{ label: t("Best available"), value: "best" }, { label: "4K", value: "2160" }, { label: "1080p", value: "1080" }, { label: "720p", value: "720" }] },
+    { key: "mobileDataQuality", type: "select", label: t("Highest quality on mobile data"), description: t("Hank never picks a stream above this by itself on mobile data or a phone's hotspot. You can still choose one from the list."), defaultValue: DEFAULTS.mobileDataQuality, phoneOnly: true, options: [{ label: t("Same as on Wi-Fi"), value: "same" }, { label: "1080p", value: "1080" }, { label: "720p", value: "720" }, { label: "480p", value: "480" }] },
+    { key: "fastStart", type: "toggle", label: t("Fast start"), description: t("When a stream keeps stopping to load, Hank says so. For a week after, it picks a ready-to-play 1080p or lower first on this device."), defaultValue: DEFAULTS.fastStart },
     { key: "quickPlayFallback", type: "select", label: t("If my usual stream is missing"), defaultValue: DEFAULTS.quickPlayFallback, options: [{ label: t("Play the next best"), value: "best" }, { label: t("Show me the list"), value: "ask" }] },
     { key: "streamRows", type: "toggle", label: t("Clean stream list"), description: t("Shows each stream as a simple row: quality, source, size and whether it's ready to play."), defaultValue: DEFAULTS.streamRows },
     { key: "builtInTheme", type: "toggle", label: t("Hank look built in"), description: t("Use the Hank theme without installing it separately. Steps aside by itself when you apply another theme in Settings → {section} → Themes.", { section: SETTINGS_SECTION }), defaultValue: DEFAULTS.builtInTheme },
@@ -373,7 +377,7 @@
     [t("Home"), ["topTen", "myList", "forYou", "videoRowsOnly", "billboard", "billboardSource", "billboardInterval", "newEpisodes", "airingRow", "debridCloud", "letterboxdUser", "whoIsWatching"]],
     [t("Hover cards & trailers"), ["previews", "trailers", "trailerDelay"]],
     [t("Browsing & library"), ["watchedTitles", "librarySort", "streamRows", "streamTools", "addonTools", "watchStats", "reviews", "tmdbKey", "mdblistKey", "profileSync", "syncServer"]],
-    [t("Player"), ["quickPlay", "quickPlayMemory", "quickPlayQuality", "quickPlayFallback", "tvTorrents", "playerExtras", "remainingTime", "playerClock", "seekPreviews", "enhance", "pictureSound", "streamStats", "rememberPlayback", "sleepTimer", "stillWatching", "pauseInfo", "playerKeys", "pip", "externalPlayer", "convertVideo"]],
+    [t("Player"), ["quickPlay", "quickPlayMemory", "quickPlayQuality", "mobileDataQuality", "fastStart", "quickPlayFallback", "tvTorrents", "playerExtras", "remainingTime", "playerClock", "seekPreviews", "enhance", "pictureSound", "streamStats", "rememberPlayback", "sleepTimer", "stillWatching", "pauseInfo", "playerKeys", "pip", "externalPlayer", "convertVideo"]],
     [t("Subtitles"), ["subtitleStyle", "subtitleFont", "subtitleCustomFont", "subtitlesStart", "hdrSubtitles"]],
     [t("Episodes & skipping"), ["skipButtons", "autoSkip", "upNext", "preloadNext", "fillerGuide", "skipFiller"]],
     [t("Watch party"), ["watchParty", "partyFollow", "partyActivity", "partySounds"]],
@@ -436,7 +440,7 @@
     } catch (_) { /* nothing registered yet */ }
     // dx.bi TV's own options stay out of the app's and Stremio Enhanced's settings
     // …and viewer sync only once there is a sync server to send to
-    Promise.resolve(API.registerSettings(SCHEMA.filter((o) => (IN_TV || !o.tvOnly) && (o.key !== "profileSync" || SYNC_ENDPOINT)))).catch((err) => log("settings not registered", err));
+    Promise.resolve(API.registerSettings(SCHEMA.filter((o) => (IN_TV || !o.tvOnly) && (!o.phoneOnly || window.__dxbiTv?.phone) && (o.key !== "profileSync" || SYNC_ENDPOINT)))).catch((err) => log("settings not registered", err));
     const values = await Promise.all(
       Object.keys(DEFAULTS).map((key) => API.getSetting(key).then((v) => [key, v]).catch(() => [key, null]))
     );

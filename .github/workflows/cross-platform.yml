@@ -21,6 +21,36 @@ permissions:
   contents: read
 
 jobs:
+  # Not a pass or fail on speed: the numbers are in the log and on the run's page, to compare over time
+  speed:
+    name: Speed (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: cd app && npm ci && npm run dist
+      - name: Start, Home and stream list, three times
+        run: |
+          run=(app/node_modules/.bin/electron)
+          if [ "$RUNNER_OS" = Linux ]; then run=(xvfb-run -a app/node_modules/.bin/electron --no-sandbox); fi
+          for i in 1 2 3; do "${run[@]}" tools/speed-test.cjs 2>&1 | grep '^SPEED' | tee -a speed.txt; done
+          { echo '```'; cat speed.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          grep -q '"rows":[0-9]' speed.txt
+
   smoke:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
@@ -110,6 +140,8 @@ jobs:
         run: node tools/build-plugin.mjs --check
       - name: Just press Play picks the right stream
         run: node tools/quick-play-test.mjs
+      - name: Fast start and the quality limits on each device
+        run: node tools/fast-start-test.mjs
       - name: Pause info and the Live TV guide read metadata right
         run: node tools/xray-livetv-test.mjs
       - name: Cast to a Chromecast through the streaming server

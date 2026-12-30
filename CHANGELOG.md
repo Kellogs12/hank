@@ -2,8 +2,14 @@
 
 ## Unreleased
 
-Desktop:
+### All apps
+- **Fast start.** When a stream stops to load three times in five minutes, or for 12 seconds in all, Hank tells you it's too big for your connection. For a week after, it picks a ready-to-play 1080p first on that device (720p if it was a 1080p that struggled), for the next episode too. Choosing a bigger stream yourself lifts it. Torrents don't count: they're as fast as the people sharing them. Settings → Player → Fast start turns it off.
+- **Highest quality to pick** now says it's for this device only, so a TV can take 4K and a laptop 1080p.
 
+### Phones
+- **Highest quality on mobile data.** A separate limit for mobile data and hotspots: 1080p, 720p or 480p. Hank never goes over it by itself, not even to play what you chose last time; with nothing small enough, it shows you the list.
+
+### Desktop
 - **The app's window is sandboxed.** The page can no longer reach files or programs on your computer, even if something in it goes wrong. Plugins, themes, updates and the Discord status now go through the app itself, which checks every request.
 - **The page can't read your files.** A script in Hank's window could open files on the computer, because the browser's cross-site rules were off. They're on now. Debrid services, Trakt, Letterboxd, addons, themes and the picture and sound tools work as before.
 - **Mac and portable Windows hear about updates again.** The update popup looked for its place on the page before Stremio had drawn it, so it often never showed at startup. It now waits. *Check for updates* in Settings → Hank → App always worked.

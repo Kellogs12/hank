@@ -58,6 +58,7 @@ final class Playback: Identifiable {
     var duration: Double = 0
     var paused = false
     var buffering = true
+    private var stalled = false
     var speed: Double = 1
     var tracks: [MPV.Track] = []
     var fit = Fit.fit {
@@ -162,6 +163,7 @@ final class Playback: Identifiable {
         if duration != mpv.duration { duration = mpv.duration }
         if paused != mpv.paused { paused = mpv.paused; nowPlaying() }
         if buffering != mpv.buffering { buffering = mpv.buffering }
+        if stalled != mpv.stalled { stalled = mpv.stalled; stremio?.streamWait(stalled) }
         if speed != mpv.speed { speed = mpv.speed; nowPlaying() }
         if tracks != mpv.tracks { settleTracks() }
         pip.refresh()

@@ -1,4 +1,5 @@
 import Foundation
+import Network
 import Security
 import UIKit
 import WebKit
@@ -28,6 +29,7 @@ final class Page: NSObject {
     }
 
     let webView: WKWebView
+    private let network = NWPathMonitor()
     private var ids = 0
     private var pending: [Int: CheckedContinuation<Any?, Error>] = [:]
     private var watched: [String] = []
@@ -78,6 +80,14 @@ final class Page: NSObject {
         NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.js("window.__dxbiIos && (window.__dxbiIos.utcOffset = \(Self.utcOffset))") }
         }
+        network.pathUpdateHandler = { [weak self] path in
+            let expensive = path.isExpensive
+            MainActor.assumeIsolated {
+                self?.js("window.__dxbiIos && (window.__dxbiIos.mobileData = \(expensive))")
+                self?.installStartScript() // (a page loaded later starts with it)
+            }
+        }
+        network.start(queue: .main)
     }
 
     static var utcOffset: Int { TimeZone.current.secondsFromGMT() / 60 }
@@ -158,7 +168,7 @@ final class Page: NSObject {
             try { Object.defineProperty(window, name, { value: undefined, configurable: false, writable: false }); } catch (_) {}
           }
           const post = (message) => { try { window.webkit.messageHandlers.dxbi.postMessage(message); } catch (_) {} };
-          const ios = (window.__dxbiIos = { settings: \(Json.encode(savedSettings)), plugin: \(Json.quote(resource("dxbi.plugin.js"))), active: "", pendingClose: "", utcOffset: \(Self.utcOffset) });
+          const ios = (window.__dxbiIos = { settings: \(Json.encode(savedSettings)), plugin: \(Json.quote(resource("dxbi.plugin.js"))), active: "", pendingClose: "", utcOffset: \(Self.utcOffset), mobileData: \(network.currentPath.isExpensive) });
           window.DxbiTV = {
             pluginSource: () => ios.plugin,
             getSettings: (t, plugin) => JSON.stringify(ios.settings[plugin] || {}),
@@ -186,6 +196,8 @@ final class Page: NSObject {
             // minutes ahead of UTC on the phone's own clock (the plugin's deviceClock: times as the phone shows them)
             utcOffset: () => ios.utcOffset,
             isPhone: () => true,
+            // mobile data or a hotspot (the plugin's fastStart)
+            onMobileData: () => ios.mobileData === true,
             // Real-Debrid and TorBox, which the page can't read itself (DebridFetch.swift): dxbi-tv.js sets up __dxbiTv.fetched
             debridFetch: (t, id, json) => post({ op: "debridFetch", id, json }),
             // (no torrentUrl: an iPhone can't download torrents itself; a streaming server plays them)

@@ -118,11 +118,13 @@
     },
 
     // items: [{ hint, d, torrent }]. memory: what this viewer chose last. Returns { item, how } or null.
-    choose(items, memory, { limit = Infinity, fallback = "best", torrents = true } = {}) {
-      let usable = items.filter((x) => x.d.source !== "CAM" && !x.d.pending && (torrents || !x.torrent));
+    choose(items, memory, { limit = Infinity, fallback = "best", torrents = true, hard = Infinity, slow = Infinity } = {}) {
+      // (hard: the limit on mobile data, which nothing goes over by itself, last time's choice included)
+      let usable = items.filter((x) => x.d.source !== "CAM" && !x.d.pending && (torrents || !x.torrent) && x.d.res <= hard);
       if (!usable.length) return null;
       const working = usable.filter((x) => !streamHealth.failedItem(x));
       if (working.length) usable = working; // (all failed here before: one may play this time)
+      usable = this.light(usable, slow);
       const m = memory || null;
       if (m) {
         const same = usable.find((x) => m.infoHash && x.hint.infoHash === m.infoHash) ||
@@ -146,11 +148,18 @@
       return { item: this.best(pool), how: "best" };
     },
 
+    // Fast start: this connection was too slow lately, so what's ready to play up to [slow] comes first
+    light(list, slow) {
+      const small = list.filter((x) => x.d.res && x.d.res <= slow && !x.torrent);
+      return slow < Infinity && small.length ? small : list;
+    },
+
     // What to try if the pick won't play: at most two, each a different release
-    spares(items, picked, { limit = Infinity, torrents = true } = {}) {
-      let rest = items.filter((x) => x !== picked && x.d.source !== "CAM" && !x.d.pending && (torrents || !x.torrent) && x.d.res <= limit);
+    spares(items, picked, { limit = Infinity, torrents = true, hard = Infinity, slow = Infinity } = {}) {
+      let rest = items.filter((x) => x !== picked && x.d.source !== "CAM" && !x.d.pending && (torrents || !x.torrent) && x.d.res <= Math.min(limit, hard));
       const working = rest.filter((x) => !streamHealth.failedItem(x));
       if (working.length) rest = working;
+      rest = this.light(rest, slow);
       const out = [];
       while (rest.length && out.length < 2) {
         // A stream that wouldn't play is often one this device can't decode: Dolby Vision (the hardest

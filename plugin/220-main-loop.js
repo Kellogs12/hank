@@ -61,7 +61,7 @@
       html += `<div class="dxw-row"><div class="dxw-text"><div class="dxw-label">${esc(t("Guided setup"))}</div><div class="dxw-desc">${esc(t("The first-run steps again: who's watching, Home rows, debrid and the look."))}</div></div><button type="button" class="dxw-select dxw-setup">${esc(t("Start"))}</button></div>`;
       for (const o of SCHEMA) {
         // (Stremio Enhanced can do what a browser can't: there every option is shown)
-        if (o.tvOnly || (!API && this.HIDDEN.has(o.key)) || (o.key === "profileSync" && !SYNC_ENDPOINT)) continue;
+        if (o.tvOnly || o.phoneOnly || (!API && this.HIDDEN.has(o.key)) || (o.key === "profileSync" && !SYNC_ENDPOINT)) continue;
         if (o.group !== group) { group = o.group; html += `<h3 class="dxw-group">${esc(group)}</h3>`; }
         const v = settings[o.key];
         const id = `dxw-${o.key}`;

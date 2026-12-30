@@ -172,7 +172,8 @@
       this.going = true;
       const n = this.next;
       this.hide();
-      if (!n.skipped) {
+      // (Stremio would carry on with the same release, even one this connection can't keep up with)
+      if (!n.skipped && !(fastStart.tooBig(this.current.hints) && !watchParty.party.active)) {
         pressNextEpisode();
         return;
       }

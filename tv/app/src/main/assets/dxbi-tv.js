@@ -37,6 +37,8 @@
   tv.deviceInfo = () => native.deviceInfo();
   // the device clock's offset from UTC in minutes (the plugin's deviceClock)
   tv.utcOffset = () => native.utcOffset();
+  // mobile data or a hotspot (the plugin's fastStart)
+  tv.onMobileData = () => { try { return !!(bridge.onMobileData && bridge.onMobileData(TOKEN)); } catch (_) { return false; } };
   // the app plays the intro film itself (Intro.kt): the plugin's splash stays out of the way
   tv.nativeIntro = true;
   // Real-Debrid and TorBox calls, made by the app (they send no CORS headers): { status, body },

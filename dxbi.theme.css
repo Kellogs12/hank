@@ -4336,7 +4336,7 @@ html[data-dx-rows] [class*="streams-list-container"] [class*="stream-placeholder
     border-radius: var(--dx-radius);
     background: rgba(0, 0, 0, 0.72);
     color: #fff;
-    font: 600 0.9rem/1 Inter, system-ui, sans-serif;
+    font: 600 0.9rem/1.3 Inter, system-ui, sans-serif;
 }
 
 .dxq-pill button {
