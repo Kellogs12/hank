@@ -88,3 +88,19 @@ export const downloadsFolder = (folder: unknown, picked: boolean, fallback: stri
     const f = typeof folder === "string" ? folder.trim() : "";
     return f && (picked || f === fallback) ? f : null;
 };
+
+// A response the page may read although its site doesn't say so. One that already allows it is left alone.
+// "*" never covers a request sent with cookies: the browser refuses those.
+export function readableHeaders(method: string, headers: Record<string, string[]>, home: string): { responseHeaders?: Record<string, string[]>; statusLine?: string } {
+    const get = (name: string) => Object.entries(headers).find(([k]) => k.toLowerCase() === name)?.[1]?.[0]?.trim();
+    const preflight = method === "OPTIONS";
+    if (!preflight && ["*", home].includes(get("access-control-allow-origin") ?? "")) return {};
+    const kept = Object.fromEntries(Object.entries(headers).filter(([k]) => !/^access-control-allow-(origin|credentials)$|^access-control-expose-headers$/i.test(k)));
+    if (!preflight) return { responseHeaders: { ...kept, "Access-Control-Allow-Origin": ["*"], "Access-Control-Expose-Headers": ["*"] } };
+    // The question the browser asks first: many sites answer it with an error
+    if (["*", home].includes(get("access-control-allow-origin") ?? "") && get("access-control-allow-headers")) return {};
+    return {
+        statusLine: "HTTP/1.1 204 No Content",
+        responseHeaders: { "Access-Control-Allow-Origin": ["*"], "Access-Control-Allow-Headers": ["*, Authorization"], "Access-Control-Allow-Methods": ["GET, HEAD, POST, PUT, PATCH, DELETE"], "Access-Control-Max-Age": ["600"] },
+    };
+}

@@ -62,6 +62,17 @@ webFrame.executeJavaScript(`
     });
 `);
 
+// Hank reads a video's picture and sound (Remove black bars, the sound modes), which the browser only allows
+// for a video asked for this way. Every site's answer allows it (core/CrossSite.ts).
+webFrame.executeJavaScript(`{
+    const src = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "src");
+    Object.defineProperty(HTMLVideoElement.prototype, "src", { ...src, set(url) {
+        if (this.crossOrigin === null && /^https?:/i.test(url)) this.crossOrigin = "anonymous";
+        src.set.call(this, url);
+    } });
+    undefined; // (or the prototype would be copied back here)
+}`);
+
 // For some reason with the new Stremio Web version they made it so window.core functions aren't available when the user watches a stream. This caches the functions permanently so we can still use them in our injected code.
 const PermanentCore = {
     getState: null as Function | null,

@@ -1,7 +1,6 @@
 import { readFileSync, writeFileSync, readdirSync, statSync, existsSync, mkdirSync, unlinkSync, renameSync } from "fs";
 import { net, shell } from "electron";
 import { join } from "path";
-import { pathToFileURL } from "url";
 import Properties from "./Properties";
 import { MetaData } from "../interfaces/MetaData";
 import { getLogger } from "../utils/logger";
@@ -11,6 +10,7 @@ import RegistryMetaData from "../interfaces/RegistryMetaData";
 import Helpers from "../utils/Helpers";
 import { BUILT_IN_PLUGIN, BUILT_IN_UPDATE_URL, signed } from "./PluginSignature";
 import { modFileName } from "./pageFilters";
+import { THEME_SCHEME } from "./CrossSite";
 
 class ModManager {
     private static logger = getLogger("ModManager");
@@ -50,7 +50,7 @@ class ModManager {
     /** The theme as a link the page can load, or null when there's no such theme */
     public static themeUrl(fileName: string): string | null {
         const path = this.modPath(fileName, "theme");
-        return path && existsSync(path) ? pathToFileURL(path).href : null;
+        return path && existsSync(path) ? `${THEME_SCHEME}://themes/${encodeURIComponent(fileName)}` : null;
     }
 
     public static openFolder(type: "plugin" | "theme"): void {

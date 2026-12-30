@@ -5,6 +5,7 @@
 Desktop:
 
 - **The app's window is sandboxed.** The page can no longer reach files or programs on your computer, even if something in it goes wrong. Plugins, themes, updates and the Discord status now go through the app itself, which checks every request.
+- **The page can't read your files.** A script in Hank's window could open files on the computer, because the browser's cross-site rules were off. They're on now. Debrid services, Trakt, Letterboxd, addons, themes and the picture and sound tools work as before.
 - **Mac and portable Windows hear about updates again.** The update popup looked for its place on the page before Stremio had drawn it, so it often never showed at startup. It now waits. *Check for updates* in Settings → Hank → App always worked.
 
 ## 3.8.0
