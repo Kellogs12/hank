@@ -1,11 +1,7 @@
-import Properties from "../../core/Properties";
+import { mods } from "../mods";
 import { getLogger } from "../../utils/logger";
 import { STORAGE_KEYS } from "../../constants";
 import { alertAPI } from "./alert";
-import ExtractMetaData from "../../utils/ExtractMetaData";
-import { join } from "path";
-import { pathToFileURL } from "url";
-import { modFileName } from "../../core/pageFilters";
 
 const logger = getLogger("applyThemeAPI");
 
@@ -13,15 +9,15 @@ export const applyThemeAPI = {
     applyTheme: async (theme: string) => {
         logger.info("Attempting to apply " + theme);
 
-        // the name comes from the page: a plain .theme.css name in the themes folder only
-        if (theme !== "Default" && !modFileName(theme, "theme")) {
+        // (the name comes from the page: ModManager only knows plain .theme.css names in the themes folder)
+        const themeUrl = theme === "Default" ? null : mods.themeUrl(theme);
+        if (theme !== "Default" && !themeUrl) {
             logger.warn(`Refused to apply a theme that isn't a theme file: ${String(theme).slice(0, 200)}`);
             return;
         }
 
         if (theme !== "Default") {
-            const themePath = join(Properties.themesPath, theme);
-            const themeMetaData = ExtractMetaData.extractMetadataFromFile(themePath);
+            const themeMetaData = mods.metaData(theme, "theme");
 
             if (themeMetaData && themeMetaData.requirements && themeMetaData.requirements.length > 0) {
                 const enabledPlugins: string[] = JSON.parse(localStorage.getItem(STORAGE_KEYS.ENABLED_PLUGINS) || "[]");
@@ -48,12 +44,12 @@ export const applyThemeAPI = {
             activeThemeElement.remove();
         }
 
-        if (theme !== "Default") {      
+        if (themeUrl) {
             const themeElement = document.createElement("link");
             themeElement.id = "activeTheme";
             themeElement.rel = "stylesheet";
             // a file: link (a bare path would be read as a page on web.stremio.com, and C:\ isn't a link at all)
-            themeElement.href = pathToFileURL(join(Properties.themesPath, theme)).href;
+            themeElement.href = themeUrl;
 
             document.head.appendChild(themeElement);
         }

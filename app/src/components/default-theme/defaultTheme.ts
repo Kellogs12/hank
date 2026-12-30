@@ -1,7 +1,7 @@
 import TemplateCache from '../../utils/templateCache';
 
 export function getDefaultThemeTemplate(applied: boolean): string {
-    const template = TemplateCache.load(__dirname, 'default-theme');
+    const template = TemplateCache.load('default-theme');
 
     return template
         .replace("{{ disabled }}", applied ? "disabled" : "")

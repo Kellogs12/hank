@@ -1,97 +1,31 @@
-import { homedir } from "os";
-import { shell, ipcRenderer } from "electron"
+import { app, net, shell } from "electron";
 import { readFileSync, writeFileSync } from "fs";
 import { createHash } from "crypto";
 import { getLogger } from "../utils/logger";
-import { join } from "path";
+import { basename, join } from "path";
 import { getUpdateModalTemplate } from "../components/update-modal/updateModal";
-import { URLS, IPC_CHANNELS } from "../constants";
+import { URLS } from "../constants";
 import Helpers from "../utils/Helpers";
-
-const SKIPPED_VERSION_KEY = "dxbi.skippedUpdate";
 
 class Updater {
     private static logger = getLogger("Updater");
     private static versionCache: string | null = null;
 
-    /**
-     * Check for updates and show update modal if available
-     * @param showNoUpdatePrompt - Whether to show a message if no update is available
-     */
-    public static async checkForUpdates(showNoUpdatePrompt: boolean): Promise<boolean> {
-        try {
-            const release = await this.getLatestRelease();
-            const latestVersion = release.version;
-            const currentVersion = this.getCurrentVersion();
-            
-            // Only offer a version once its download for this computer is up (the app builds
-            // finish a few minutes after the release is published)
-            if (Helpers.isNewerVersion(latestVersion, currentVersion) && this.findAsset(release.assets)) {
-                // A version the viewer dismissed isn't offered again at startup, only when they check themselves
-                if (!showNoUpdatePrompt && this.getSkippedVersion() === latestVersion) {
-                    this.logger.info(`Update v${latestVersion} was dismissed; not showing it again.`);
-                    return false;
-                }
-                this.logger.info(`Update available: v${latestVersion} (current: v${currentVersion})`);
-                
-                const modalsContainer = document.getElementsByClassName("modals-container")[0];
-                if (modalsContainer) {
-                    modalsContainer.innerHTML = await getUpdateModalTemplate(currentVersion, latestVersion, release.notes);
-                    
-                    const modal = document.getElementById("updateModalContainer");
-                    modal?.querySelectorAll("[data-dismiss]").forEach((el) => {
-                        el.addEventListener("click", () => this.skipVersion(latestVersion));
-                    });
-
-                    let downloadBtn = document.getElementById("download-update")
-                    downloadBtn?.addEventListener("click", () => {
-                        this.skipVersion(latestVersion);
-                        this.downloadAndExecuteUpdate(downloadBtn as HTMLElement);
-                    })
-                }
-                return true;
-            } else if (showNoUpdatePrompt) {
-                await this.alert(
-                    "info", 
-                    "No update available!", 
-                    `You're running the latest version (v${currentVersion}).`, 
-                    ["OK"]
-                );
-            }
-            return false;
-        } catch (error) {
-            this.logger.error(`Failed to check for updates: ${(error as Error).message}`);
-            if (showNoUpdatePrompt) {
-                await this.alert(
-                    "error",
-                    "Update check failed",
-                    "Could not check for updates. Please check your internet connection.",
-                    ["OK"]
-                );
-            }
-            return false;
-        }
-    }
-
-    // Runs in the page (the popup needs it); its alerts go through the main process
-    private static alert(type: "info" | "error", title: string, message: string, buttons: string[]): Promise<number> {
-        if (typeof document !== "undefined" && ipcRenderer) return ipcRenderer.invoke(IPC_CHANNELS.SHOW_ALERT, type, title, message, buttons);
-        return Helpers.showAlert(type, title, message, buttons);
-    }
-
-    private static getSkippedVersion(): string | null {
-        try { return localStorage.getItem(SKIPPED_VERSION_KEY); } catch { return null; }
-    }
-
-    private static skipVersion(version: string): void {
-        try { localStorage.setItem(SKIPPED_VERSION_KEY, version); } catch { /* not available */ }
+    /** The newest release: its popup when it's newer and has a download for this computer */
+    public static async check(): Promise<{ current: string; latest: string; html: string | null }> {
+        const release = await this.getLatestRelease();
+        const current = this.getCurrentVersion();
+        // Only offer a version once its download for this computer is up (the app builds
+        // finish a few minutes after the release is published)
+        const offer = Helpers.isNewerVersion(release.version, current) && !!this.findAsset(release.assets);
+        return { current, latest: release.version, html: offer ? await getUpdateModalTemplate(current, release.version, release.notes) : null };
     }
 
     /**
      * The latest published release: its version, notes and downloads
      */
     public static async getLatestRelease(): Promise<{ version: string, notes: string, assets: { name: string, browser_download_url: string, digest?: string }[] }> {
-        const response = await fetch(URLS.RELEASES_API);
+        const response = await net.fetch(URLS.RELEASES_API);
         
         if (!response.ok) {
             throw new Error(`HTTP ${response.status}: ${response.statusText}`);
@@ -123,60 +57,24 @@ class Updater {
         }
     }
 
-    public static async downloadAndExecuteUpdate(btnElement: HTMLElement): Promise<void> {
-        try {
-            btnElement.innerText = "Finding Download...";
-            btnElement.style.pointerEvents = "none";
+    /** Downloads the new version, checks it and opens it. Throws when any of that fails. */
+    public static async install(): Promise<void> {
+        const asset = this.findAsset((await this.getLatestRelease()).assets);
+        if (!asset) throw new Error("Could not find a valid download for your Operating System.");
+        this.logger.info(`Downloading update: ${asset.name}...`);
+        const filePath = join(app.getPath("downloads"), basename(asset.name));
 
-            const asset = await this.getDownloadUrl();
-            if (!asset) {
-                throw new Error("Could not find a valid download for your Operating System.");
-            }
+        const response = await net.fetch(asset.browser_download_url);
+        if (!response.ok) throw new Error(`Download failed: ${response.statusText}`);
+        const buffer = Buffer.from(await response.arrayBuffer());
+        // GitHub keeps each release file's sha256: an installer that doesn't match is never opened
+        const sha = "sha256:" + createHash("sha256").update(buffer).digest("hex");
+        if (!asset.digest || asset.digest !== sha) throw new Error(`${asset.name} didn't match its published checksum.`);
+        writeFileSync(filePath, buffer);
+        this.logger.info(`Download complete: ${filePath}`);
 
-            this.logger.info(`Downloading update: ${asset.name}...`);
-            btnElement.innerText = "Downloading...";
-            
-            const downloadsPath = join(homedir(), 'Downloads');
-            const filePath = join(downloadsPath, asset.name);
-
-            const response = await fetch(asset.url);
-            if (!response.ok) throw new Error(`Download failed: ${response.statusText}`);
-            
-            const buffer = Buffer.from(await response.arrayBuffer());
-            // GitHub keeps each release file's sha256: an installer that doesn't match is never opened
-            const sha = "sha256:" + createHash("sha256").update(buffer).digest("hex");
-            if (!asset.digest || asset.digest !== sha) throw new Error(`${asset.name} didn't match its published checksum.`);
-            writeFileSync(filePath, buffer);
-
-            this.logger.info(`Download complete: ${filePath}`);
-            btnElement.innerText = "Downloaded!";
-
-            const isSetupOrMac = asset.name.includes("Setup") || asset.name.endsWith(".dmg");
-
-            if (isSetupOrMac) {
-                this.logger.info("Installer or DMG detected. Executing/Mounting...");
-                shell.openPath(filePath); 
-            } else {
-                this.logger.info("Non-setup file detected. Highlighting in file explorer...");
-                shell.showItemInFolder(filePath); 
-            }
-
-        } catch (error) {
-            this.logger.error(`Update failed: ${(error as Error).message}`);
-            btnElement.innerText = "Download Failed";
-            btnElement.style.pointerEvents = "auto";
-        }
-    }
-
-    private static async getDownloadUrl(): Promise<{ url: string, name: string, digest?: string } | null> {
-        try {
-            const release = await this.getLatestRelease();
-            const targetAsset = this.findAsset(release.assets);
-            return targetAsset ? { url: targetAsset.browser_download_url, name: targetAsset.name, digest: targetAsset.digest } : null;
-        } catch (error) {
-            this.logger.error(`Failed to fetch release assets: ${(error as Error).message}`);
-            return null;
-        }
+        if (asset.name.includes("Setup") || asset.name.endsWith(".dmg")) shell.openPath(filePath);
+        else shell.showItemInFolder(filePath);
     }
 
     // The download for this computer among a release's files

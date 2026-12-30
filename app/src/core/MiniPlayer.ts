@@ -46,12 +46,12 @@ function open(main: BrowserWindow, hash: string, at: number) {
         icon: join(__dirname, "..", "..", "images", process.platform === "win32" ? "icon.ico" : "icon.png"),
         webPreferences: {
             // the same page setup as the main window (main.ts), so dx.bi runs in it too
-            preload: join(__dirname, "..", "preload", "index.js"),
+            preload: join(__dirname, "..", "preload.js"),
             webSecurity: false,
             // webSecurity off would otherwise also let the https page run http scripts
             allowRunningInsecureContent: false,
             nodeIntegration: false,
-            sandbox: false, // (as the main window)
+            sandbox: true,
             contextIsolation: true,
             spellcheck: false,
             backgroundThrottling: false,

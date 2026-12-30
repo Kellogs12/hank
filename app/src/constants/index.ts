@@ -115,6 +115,23 @@ export const IPC_CHANNELS = {
     DL_SETTINGS: 'dxbi-dl-settings',
     DL_PICK_FOLDER: 'dxbi-dl-pick-folder',
     DL_CHANGED: 'dxbi-dl-changed',
+    APP_VERSION: 'dxbi-app-version',
+    MODS_LIST: 'dxbi-mods-list',
+    MODS_META: 'dxbi-mods-meta',
+    MODS_PLUGIN: 'dxbi-mods-plugin',
+    MODS_THEME_URL: 'dxbi-mods-theme-url',
+    MODS_DELETE: 'dxbi-mods-delete',
+    MODS_OPEN_FOLDER: 'dxbi-mods-open-folder',
+    MODS_REGISTRY: 'dxbi-mods-registry',
+    MODS_DOWNLOAD: 'dxbi-mods-download',
+    MODS_CHECK_UPDATE: 'dxbi-mods-check-update',
+    MODS_APPLY_UPDATE: 'dxbi-mods-apply-update',
+    UPDATE_CHECK: 'dxbi-update-check',
+    UPDATE_INSTALL: 'dxbi-update-install',
+    DISCORD: 'dxbi-discord',
+    DISCORD_READY: 'dxbi-discord-ready',
+    DISCORD_RUNNING: 'dxbi-discord-running',
+    OPEN_OUTSIDE: 'dxbi-open-outside',
 } as const;
 
 // File extensions for mods

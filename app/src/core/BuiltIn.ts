@@ -25,7 +25,7 @@ export function seedBuiltInPlugin(): void {
         const content = readFileSync(bundled, "utf-8");
         const bundledVersion = ExtractMetaData.extractMetadataFromText(content)?.version;
         const installedVersion = existsSync(installed)
-            ? ExtractMetaData.extractMetadataFromFile(installed)?.version
+            ? ExtractMetaData.extractMetadataFromText(readFileSync(installed, "utf-8"))?.version
             : null;
         if (!installedVersion || (bundledVersion && Helpers.isNewerVersion(bundledVersion, installedVersion))) {
             writeFileSync(installed, content, "utf-8");

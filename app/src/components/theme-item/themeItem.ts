@@ -7,7 +7,7 @@ export function getThemeItemTemplate(
     metaData: MetaData,
     applied: boolean
 ): string {
-    let template = TemplateCache.load(__dirname, 'theme-item');
+    let template = TemplateCache.load('theme-item');
     
     // Replace metadata placeholders
     const metaKeys = ['name', 'description', 'author', 'version'] as const;

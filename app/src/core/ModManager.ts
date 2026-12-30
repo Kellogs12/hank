@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync, readdirSync, statSync, existsSync, mkdirSync, unlinkSync, renameSync } from "fs";
-import { shell } from "electron";
+import { net, shell } from "electron";
 import { join } from "path";
+import { pathToFileURL } from "url";
 import Properties from "./Properties";
 import { MetaData } from "../interfaces/MetaData";
 import { getLogger } from "../utils/logger";
@@ -32,40 +33,41 @@ class ModManager {
         return readFileSync(pluginPath, "utf-8");
     }
 
-    public static getInstalledThemes(): string[] {
-        const dirPath = Properties.themesPath;
-        if (!existsSync(dirPath)) return [];
-        return readdirSync(dirPath).filter(f => statSync(join(dirPath, f)).isFile());
+    public static list(type: "plugin" | "theme"): string[] {
+        const dir = type === "plugin" ? Properties.pluginsPath : Properties.themesPath;
+        if (!existsSync(dir)) return [];
+        return readdirSync(dir).filter((f) => modFileName(f, type) && statSync(join(dir, f)).isFile());
     }
 
-    public static getInstalledPlugins(): string[] {
-        const dirPath = Properties.pluginsPath;
-        if (!existsSync(dirPath)) return [];
-        return readdirSync(dirPath).filter(f => statSync(join(dirPath, f)).isFile());
+    public static metaData(fileName: string, type: "plugin" | "theme"): MetaData | null {
+        const path = this.modPath(fileName, type);
+        if (!path || !existsSync(path)) return null;
+        const metaData = ExtractMetaData.extractMetadataFromText(readFileSync(path, "utf-8"));
+        if (!metaData) this.logger.error(`Metadata comments not found in the file: ${path}`);
+        return metaData;
     }
 
-    public static isThemeInstalled(fileName: string): boolean {
-        return this.getInstalledThemes().includes(fileName);
+    /** The theme as a link the page can load, or null when there's no such theme */
+    public static themeUrl(fileName: string): string | null {
+        const path = this.modPath(fileName, "theme");
+        return path && existsSync(path) ? pathToFileURL(path).href : null;
     }
 
-    public static isPluginInstalled(fileName: string): boolean {
-        return this.getInstalledPlugins().includes(fileName);
-    }
-
-    public static openFolder(folderPath: string): void {
+    public static openFolder(type: "plugin" | "theme"): void {
+        const folderPath = type === "plugin" ? Properties.pluginsPath : Properties.themesPath;
         shell.openPath(folderPath).then(error => {
             if (error) this.logger.error(`Failed to open folder ${folderPath}: ${error}`);
         });
     }
 
     public static async fetchMods(): Promise<{ plugins: unknown[]; themes: unknown[] }> {
-        const response = await fetch(URLS.REGISTRY);
+        const response = await net.fetch(URLS.REGISTRY);
         return response.json();
     }
 
     public static async downloadMod(modLink: string, type: "plugin" | "theme"): Promise<string> {
         this.logger.info(`Downloading ${type} from: ${modLink}`);
-        const response = await fetch(modLink);
+        const response = await net.fetch(modLink);
         if (!response.ok) throw new Error(`Failed to download: ${response.status}`);
         
         const saveDir = type === "plugin" ? Properties.pluginsPath : Properties.themesPath;
@@ -89,10 +91,16 @@ class ModManager {
         }
     }
 
-    public static saveModFile(fileName: string, type: "plugin" | "theme", content: string): void {
+    // Checked updates wait here until they're accepted: the page never hands back the code to install
+    private static pending = new Map<string, string>();
+
+    public static applyUpdate(fileName: string): void {
+        const type = fileName.endsWith(FILE_EXTENSIONS.THEME) ? "theme" : "plugin";
         const targetPath = this.modPath(fileName, type);
-        if (!targetPath) throw new Error(`Invalid ${type} file name.`);
+        const content = this.pending.get(fileName);
+        if (!targetPath || !content) throw new Error(`No checked update for ${fileName}.`);
         ModManager.writeAtomic(targetPath, content);
+        this.pending.delete(fileName);
     }
 
     // a new file, then a rename: an update cut short leaves the old mod, never half of a new one
@@ -103,17 +111,13 @@ class ModManager {
 
     public static async checkUpdateData(itemFile: string): Promise<{
         hasUpdate: boolean;
-        newContent?: string;
         newMetaData?: MetaData;
         installedMetaData?: MetaData;
         registryVersion?: string | null;
         updateUrl?: string;
     } | null> {
         const type = itemFile.endsWith(FILE_EXTENSIONS.THEME) ? "theme" : "plugin";
-        const itemPath = this.modPath(itemFile, type);
-        if (!itemPath) return null;
-        
-        const installedMetaData = ExtractMetaData.extractMetadataFromFile(itemPath) as MetaData | null;
+        const installedMetaData = this.metaData(itemFile, type);
         if (!installedMetaData?.updateUrl || installedMetaData.updateUrl === "none") return null;
 
         try {
@@ -125,7 +129,7 @@ class ModManager {
                 this.logger.warn(`Not checking ${itemFile} for updates: its updateUrl isn't an https link`);
                 return null;
             }
-            const request = await fetch(url);
+            const request = await net.fetch(url);
             if (request.status !== 200) return null;
 
             const responseText = await request.text();
@@ -138,7 +142,7 @@ class ModManager {
 
             if (Helpers.isNewerVersion(extractedMetaData.version, installedMetaData.version)) {
                 if (builtIn) {
-                    const sig = await fetch(`${url}.sig`);
+                    const sig = await net.fetch(`${url}.sig`);
                     if (sig.status !== 200 || !signed(responseText, await sig.text())) {
                         this.logger.warn(`Refused the ${installedMetaData.name} update: it isn't signed with Hank's key`);
                         return null;
@@ -151,9 +155,9 @@ class ModManager {
                     registryVersion = await this.getRegistryPluginVersion(itemFile);
                 }
                 
+                this.pending.set(itemFile, responseText);
                 return {
                     hasUpdate: true,
-                    newContent: responseText,
                     newMetaData: extractedMetaData,
                     installedMetaData,
                     registryVersion,

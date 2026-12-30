@@ -7,7 +7,7 @@ export function getPluginItemTemplate(
     metaData: MetaData,
     checked: boolean
 ): string {
-    let template = TemplateCache.load(__dirname, 'plugin-item');
+    let template = TemplateCache.load('plugin-item');
     
     // Replace metadata placeholders
     const metaKeys = ['name', 'description', 'author', 'version'] as const;

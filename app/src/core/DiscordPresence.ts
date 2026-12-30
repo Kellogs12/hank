@@ -4,6 +4,31 @@ import { ActivityType } from 'discord-api-types/v10';
 import type { SetActivity } from '@xhayper/discord-rpc/dist/structures/ClientUser';
 import { StatusDisplayType } from '@xhayper/discord-rpc/dist/structures/ClientUser';
 import { DISCORD } from '../constants';
+import { connect } from 'net';
+import { join } from 'path';
+import { tmpdir } from 'os';
+
+/** Discord's local socket answers: the desktop app (or Vesktop/arRPC) is running */
+export function discordRunning(): Promise<boolean> {
+    const places: string[] = [];
+    if (process.platform === "win32") {
+        for (let i = 0; i < 10; i++) places.push(`\\\\?\\pipe\\discord-ipc-${i}`);
+    } else {
+        const base = process.env.XDG_RUNTIME_DIR || process.env.TMPDIR || process.env.TMP || process.env.TEMP || tmpdir();
+        // (Flatpak and Snap Discord put theirs in their own folder)
+        for (const dir of [base, join(base, "app", "com.discordapp.Discord"), join(base, "snap.discord"), join(base, ".flatpak", "dev.vencord.Vesktop", "xdg-run")]) {
+            for (let i = 0; i < 10; i++) places.push(join(dir, `discord-ipc-${i}`));
+        }
+    }
+    const one = (path: string) => new Promise<boolean>((resolve) => {
+        const socket = connect(path);
+        const done = (ok: boolean) => { socket.destroy(); resolve(ok); };
+        socket.once("connect", () => done(true));
+        socket.once("error", () => done(false));
+        setTimeout(() => done(false), 1500);
+    });
+    return Promise.all(places.map(one)).then((r) => r.some(Boolean));
+}
 
 class DiscordPresence {
     private static logger = getLogger("DiscordPresence");
@@ -18,8 +43,12 @@ class DiscordPresence {
     private static retryTimer: ReturnType<typeof setTimeout> | null = null;
     private static generation = 0;
 
+    /** Connected: the page sends what's on screen */
+    public static onReady: () => void = () => {};
+
     public static start(): void {
-        if (this.enabled) return;
+        // (the page reloaded: the connection stayed, and the new page has nothing on it yet)
+        if (this.enabled) { if (this.ready) this.onReady(); return; }
         this.enabled = true;
         this.ready = false;
         this.connect();
@@ -40,10 +69,7 @@ class DiscordPresence {
                 if (!current()) return;
                 this.ready = true;
                 this.logger.info('Connected to DiscordRPC.');
-
-                // show what's on screen now (not a fake hashchange: that also re-ran the page's
-                // own navigation handlers)
-                window.dispatchEvent(new Event('dxbi-discord-ready'));
+                this.onReady();
             });
 
             rpc.on('disconnected', () => {
@@ -98,14 +124,6 @@ class DiscordPresence {
         this.clearRetry();
         if (this.rpc) this.logger.info('Clearing DiscordRPC.');
         this.dropClient();
-    }
-
-    /** "Show S1 E1" (anime from Kitsu has no seasons: "Show E1"); the status line shows this. */
-    public static title(name: string, season?: number, episode?: number, kitsu = false): string {
-        const ep = episode == null ? '' : kitsu || season == null ? ` E${episode}` : ` S${season} E${episode}`;
-        // Discord allows 128 characters; shorten the name, never the episode
-        const room = 128 - ep.length;
-        return (name.length > room ? name.slice(0, room - 1).trimEnd() + '…' : name) + ep;
     }
 
     public static setPlaying(

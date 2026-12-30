@@ -22,6 +22,7 @@ on:
       - ".github/workflows/mpv-windows.yml"
       - "tools/external-player-test.mjs"
       - "tools/mod-templates-test.mjs"
+      - "tools/app-update-test.mjs"
       - "tools/stream-filter-test.cjs"
   # (pull requests too: a change to app/ should pass these before it merges)
   pull_request:
@@ -40,6 +41,7 @@ on:
       - ".github/workflows/mpv-windows.yml"
       - "tools/external-player-test.mjs"
       - "tools/mod-templates-test.mjs"
+      - "tools/app-update-test.mjs"
       - "tools/stream-filter-test.cjs"
   workflow_dispatch:
 
@@ -80,7 +82,7 @@ jobs:
 
       - name: Check native subtitle styles
         shell: bash
-        run: node tools/subtitle-style-test.mjs "app/mpv/mpv.exe" && node tools/update-notes-test.mjs && node tools/page-filters-test.mjs && node tools/taskbar-preview-test.mjs && node tools/mod-templates-test.mjs && node tools/resolve-once-test.mjs
+        run: node tools/subtitle-style-test.mjs "app/mpv/mpv.exe" && node tools/update-notes-test.mjs && node tools/page-filters-test.mjs && node tools/taskbar-preview-test.mjs && node tools/mod-templates-test.mjs && node tools/app-update-test.mjs && node tools/resolve-once-test.mjs
 
       - name: Check stream filters hide what they should
         shell: bash

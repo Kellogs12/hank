@@ -1,14 +1,11 @@
-import { readdirSync } from "fs";
-import { join } from "path";
+import { ipcRenderer } from "electron";
 import { settingsBuilder } from "./settingsBuilder";
-import properties from "../../../core/Properties";
+import { mods } from "../../mods";
 import Helpers from "../../../utils/Helpers";
-import Updater from "../../../core/Updater";
 import logger from "../../../utils/logger";
-import ExtractMetaData from "../../../utils/ExtractMetaData";
 import { getDefaultThemeTemplate } from "../../../components/default-theme/defaultTheme";
 import { getAboutCategoryTemplate } from "../../../components/about-category/aboutCategory";
-import { STORAGE_KEYS, SELECTORS, FILE_EXTENSIONS } from "../../../constants";
+import { STORAGE_KEYS, SELECTORS, IPC_CHANNELS } from "../../../constants";
 import { getThemeIcon, getPluginIcon, getAboutIcon } from "../../../utils/icons";
 import { getTransparencyStatus } from "../titleBar";
 import { setupBrowseModsButton, browseMods } from "../mod/modBrowser";
@@ -30,7 +27,7 @@ import * as newSettings from "./newSettings";
 function writeAbout(): void {
     Helpers.waitForElm(SELECTORS.ABOUT_CATEGORY).then(async () => {
         const isTransparencyEnabled = await getTransparencyStatus();
-        const currentVersion = Updater.getCurrentVersion();
+        const currentVersion = ipcRenderer.sendSync(IPC_CHANNELS.APP_VERSION) as string;
         const checkForUpdatesOnStartup = localStorage.getItem(STORAGE_KEYS.CHECK_UPDATES_ON_STARTUP) === "true";
         const discordRpc = localStorage.getItem(STORAGE_KEYS.DISCORD_RPC) === "true";
         const currentAngle = await gpuRendererAPI.getGpuRenderer();
@@ -105,8 +102,8 @@ function buildOldLayout(): void {
 
 /** Themes, Plugins and About contents (the same for both layouts; they find their category by #enhanced > div:nth-child). */
 function fillSections(): void {
-    const themesList = readdirSync(properties.themesPath).filter(f => f.endsWith(FILE_EXTENSIONS.THEME));
-    const pluginsList = readdirSync(properties.pluginsPath).filter(f => f.endsWith(FILE_EXTENSIONS.PLUGIN));
+    const themesList = mods.list("theme");
+    const pluginsList = mods.list("plugin");
 
     // In the redesigned Settings, the community marketplace is right where people add things
     if (newSettings.isNewLayout()) {
@@ -141,7 +138,7 @@ function fillSections(): void {
         else themes?.insertAdjacentHTML("afterbegin", getDefaultThemeTemplate(isCurrentThemeDefault));
         
         themesList.forEach(theme => {
-            const metaData = ExtractMetaData.extractMetadataFromFile(join(properties.themesPath, theme));
+            const metaData = mods.metaData(theme, "theme");
             if (metaData && metaData.name.toLowerCase() !== "default") {
                 settingsBuilder.addItem("theme", theme, { ...metaData });
             }
@@ -149,7 +146,7 @@ function fillSections(): void {
     }).catch(err => logger.error("Failed to setup themes: " + err));
     
     pluginsList.forEach(plugin => {
-        const metaData = ExtractMetaData.extractMetadataFromFile(join(properties.pluginsPath, plugin));
+        const metaData = mods.metaData(plugin, "plugin");
         if (metaData) {
             settingsBuilder.addItem("plugin", plugin, { ...metaData });
         }

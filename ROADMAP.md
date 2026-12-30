@@ -163,5 +163,5 @@ No big new features until what has shipped is tested, fast and finished. The ord
 ### Security follow-ups
 
 - ~~Turn on GitHub's private vulnerability reporting, so [SECURITY.md](SECURITY.md)'s link works.~~ (on)
-- **3.9.0:** the desktop app's main window has `contextIsolation` on. Still to do: `nodeIntegration` off (with a small preload API) and `webSecurity` on, so a page script can't reach Node at all.
+- **3.9.0:** the desktop app's windows have `contextIsolation` on, `nodeIntegration` off and the sandbox on. Still to do: `webSecurity` on.
 - Have a lawyer review TERMS.md, PRIVACY.md and COPYRIGHT.md before promoting Hank widely or taking money beyond the current "buy a coffee" link.

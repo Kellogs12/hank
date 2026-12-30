@@ -1,26 +1,10 @@
-import { createLogger, format, transports } from 'winston';
+// "INFO: [ Class ] message" on the console: the terminal from the main process, DevTools from the page
+const line = (level: string, message: string, className?: string) => `${level}: ${className ? `[ ${className} ] ` : ""}${message}`;
 
-const Logger = createLogger({
-    format: format.combine(
-        format(info => {
-            info.level = info.level.toUpperCase();
-            return info;
-        })(),
-        format.colorize(),
-        format.printf((info) => {
-            const className = (info.className == undefined ? '' : "[ " + info.className + " ] ") || '';
-            return `${info.level}: ${className}${info.message}`;
-        })
-    ),
-    transports: [new transports.Console()]
+export const getLogger = (className?: string) => ({
+    info: (message: string) => console.log(line("INFO", message, className)),
+    error: (message: string) => console.error(line("ERROR", message, className)),
+    warn: (message: string) => console.warn(line("WARN", message, className)),
 });
 
-export const getLogger = (className: string) => {
-    return {
-        info: (message: string) => Logger.info({ message, className }),
-        error: (message: string) => Logger.error({ message, className }),
-        warn: (message: string) => Logger.warn({ message, className })
-    };
-};
-
-export default Logger;
+export default getLogger();
