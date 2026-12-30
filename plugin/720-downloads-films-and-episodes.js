@@ -1647,7 +1647,7 @@
           this.libraryStreams(state, items).catch(() => []),
         ]);
         const options = {
-          limit: streamChoice.limit(settings.quickPlayQuality),
+          ...fastStart.limits(),
           fallback: settings.quickPlayFallback,
           torrents: !!(server && server.settings && server.settings.type === "Ready") || (IN_TV && settings.tvTorrents),
         };
@@ -1734,6 +1734,7 @@
     findStream: (media, stillWanted) => watchParty.findStream(media, stillWanted),
     quickPlayNext: () => quickPlay.next(),
     streamFailed: () => streamHealth.failed(),
+    streamWait: (on) => fastStart.wait(on),
     saveYear: () => { stats.flush(); if (!stats.data) stats.load(); statsPanel.saveYear(); },
     lite,
     streamHints: (stream) => watchParty.streamHints(stream),

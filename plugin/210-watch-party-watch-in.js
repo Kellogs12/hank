@@ -1279,6 +1279,8 @@
       const detail = `/detail/${encodeURIComponent(media.type)}/${encodeURIComponent(media.metaId)}/${encodeURIComponent(media.videoId)}`;
       navigate(detail);
       const h = media.hints || {};
+      // On your own, not the same release again when it's too big for the connection. A party stays together.
+      const smaller = !party.active && fastStart.tooBig(h);
       const started = Date.now();
       while (Date.now() - started < 25000) {
         await new Promise((r) => setTimeout(r, 400));
@@ -1300,12 +1302,18 @@
         const withHints = ready.map((st) => ({ st, hint: streamHints(st) }));
         const exact = withHints.find((x) => h.infoHash && x.hint.infoHash === h.infoHash) ||
           withHints.find((x) => h.filename && x.hint.filename === h.filename);
-        if (exact) return { link: exact.st.deepLinks.player, fallback: false };
+        if (exact && !smaller) return { link: exact.st.deepLinks.player, fallback: false };
         const settled = groups.length > 0 && pending === 0;
         if (!settled && Date.now() - started < 12000) continue;
         if (!ready.length) {
           if (settled) return null;
           continue;
+        }
+        if (smaller) {
+          const items = ready.map((st) => ({ st, torrent: !!st.infoHash && !st.url, hint: streamHints(st), d: describeStream(String(st.name || ""), `${st.name || ""}\n${st.description || st.title || ""}`) }));
+          const choice = streamChoice.choose(items, null, { ...fastStart.limits(), torrents: false });
+          if (choice) return { link: choice.item.st.deepLinks.player, fallback: true, quality: choice.item.hint.quality };
+          if (exact) return { link: exact.st.deepLinks.player, fallback: false };
         }
         const cached = (x) => /\+\]|⚡|\[(RD|AD|PM|TB|DL|ED|OC)\s*\+/i.test(x.st.name || "");
         const pick =

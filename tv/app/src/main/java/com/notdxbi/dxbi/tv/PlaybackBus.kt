@@ -17,6 +17,8 @@ object PlaybackBus {
         fun onClosed()
         fun onPartyTick(positionMs: Long, durationMs: Long, paused: Boolean, buffering: Boolean, rate: Float)
         fun onPartyLeave()
+        /** The picture stopped to load (seeks and the first load left out), or carried on */
+        fun onWait(waiting: Boolean)
     }
 
     /** The open player, for what the page's watch party asks of it */

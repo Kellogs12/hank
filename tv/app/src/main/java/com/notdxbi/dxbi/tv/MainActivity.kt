@@ -153,6 +153,10 @@ class MainActivity : AppCompatActivity() {
                 js("window.__dxbiTv && window.__dxbiTv.onPartyTick($positionMs, $durationMs, $paused, $buffering, $rate)")
             }
 
+            override fun onWait(waiting: Boolean) {
+                js("window.__dxbi && window.__dxbi.streamWait && window.__dxbi.streamWait($waiting)")
+            }
+
             override fun onPartyLeave() {
                 js("window.__dxbi && window.__dxbi.partyLeave()")
             }

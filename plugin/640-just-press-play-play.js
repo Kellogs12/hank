@@ -6,6 +6,7 @@
     intent: null,
     token: null,
     from: "",
+    auto: "", // the player address of the last stream Hank picked by itself
     spares: [],
     watching: null,
     noted: "",
@@ -137,7 +138,7 @@
       const server = await core().getState("streaming_server").catch(() => null);
       const serverUp = !!(server && server.settings && server.settings.type === "Ready");
       const options = {
-        limit: streamChoice.limit(settings.quickPlayQuality),
+        ...fastStart.limits(),
         fallback: settings.quickPlayFallback,
         torrents: serverUp || (IN_TV && settings.tvTorrents),
       };
@@ -237,32 +238,40 @@
       if (!stream || !id || location.hash !== hash) return;
       this.noted = hash;
       const auto = !!this.announce;
+      if (auto) this.auto = hash;
       if (this.announce && IN_TV && window.__dxbiTv && window.__dxbiTv.partyToast) {
         const text = t("Playing {stream}. Press Back to change.", { stream: this.announce });
         setTimeout(() => window.__dxbiTv.partyToast(text), 2500); // the native player opens first
-      } else if (this.announce) this.pill(this.announce);
+      } else if (this.announce) this.pill(t("Playing {stream}", { stream: this.announce }), true);
       this.announce = null;
       if (auto || stream.ytId) return;
       const hint = watchParty.streamHints(stream);
       const d = describeStream(String(stream.name || ""), `${stream.name || ""}\n${stream.description || stream.title || ""}`);
+      fastStart.chose(d.res);
       this.remember(id, { infoHash: hint.infoHash, filename: hint.filename, bingeGroup: hint.bingeGroup, res: d.res, provider: d.provider, langs: d.langs });
     },
 
-    pill(text) {
+    // A line over the player, whichever player that is
+    say(text) {
+      if (IN_TV) window.__dxbiTv?.partyToast?.(text);
+      else this.pill(text, this.auto === location.hash, 12000);
+    },
+
+    pill(text, change, ms = 7000) {
       const root = document.querySelector('[class*="player-container"]');
       if (!root || IN_TV) return;
       root.querySelector(":scope > .dxq-pill")?.remove();
       const el = document.createElement("div");
       el.className = "dxq-pill";
-      el.innerHTML = `<span>${esc(t("Playing {stream}", { stream: text }))}</span><button>${esc(t("Change"))}</button>`;
+      el.innerHTML = `<span>${esc(text)}</span>${change ? `<button>${esc(t("Change"))}</button>` : ""}`;
       // Back can land on an earlier player address, so go to the stream list by name. Replacing
       // this entry means Back from the list doesn't reopen the video.
-      el.querySelector("button").addEventListener("click", () => {
+      el.querySelector("button")?.addEventListener("click", () => {
         history.replaceState(history.state, "", this.from);
         window.dispatchEvent(new PopStateEvent("popstate", { state: history.state }));
       });
       root.append(el);
-      setTimeout(() => el.remove(), 7000);
+      setTimeout(() => el.remove(), ms);
     },
   };
 

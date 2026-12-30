@@ -180,6 +180,11 @@ class Bridge(private val activity: MainActivity) {
         }
     }
 
+    /** Mobile data, or someone's hotspot: what Android counts as paid for by the megabyte */
+    @JavascriptInterface
+    fun onMobileData(token: String): Boolean =
+        allowed(token) && (activity.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager).isActiveNetworkMetered
+
     /** A phone or tablet rather than a TV: browsing can turn upright */
     @JavascriptInterface
     fun isPhone(): Boolean {

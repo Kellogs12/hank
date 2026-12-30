@@ -669,6 +669,10 @@ final class Stremio {
         page.js("window.__dxbiTv && window.__dxbiTv.onProgress(\(Int(position * 1000)), \(Int(duration * 1000)), \(paused))")
     }
 
+    func streamWait(_ waiting: Bool) {
+        page.js("window.__dxbi && window.__dxbi.streamWait && window.__dxbi.streamWait(\(waiting))")
+    }
+
     func partyTick(position: Double, duration: Double, paused: Bool, buffering: Bool, rate: Double) {
         page.js("window.__dxbiTv && window.__dxbiTv.onPartyTick(\(Int(position * 1000)), \(Int(duration * 1000)), \(paused), \(buffering), \(rate))")
     }

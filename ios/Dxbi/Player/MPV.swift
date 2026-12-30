@@ -32,6 +32,9 @@ final class MPV {
     private(set) var duration: Double = 0
     private(set) var paused = false
     private(set) var buffering = true
+    /** Stopped to load, apart from seeks and the first load (the plugin's fastStart) */
+    private(set) var stalled = false
+    private var soughtAt = Date.distantPast
     private(set) var speed: Double = 1
     private(set) var tracks: [Track] = []
     private(set) var started = false
@@ -215,8 +218,11 @@ final class MPV {
                         case "time-pos": if let double { self.position = double; if double > 0 { self.started = true } }
                         case "duration": if let double { self.duration = double }
                         case "pause": if let flag { self.paused = flag }
-                        case "paused-for-cache": if let flag { self.buffering = flag }
-                        case "seeking": if let flag, flag { self.buffering = true }
+                        case "paused-for-cache": if let flag {
+                            self.buffering = flag
+                            self.stalled = flag && self.started && Date().timeIntervalSince(self.soughtAt) > 3
+                        }
+                        case "seeking": if let flag, flag { self.buffering = true; self.stalled = false; self.soughtAt = Date() }
                         case "core-idle": if let flag, !flag { self.buffering = false }
                         case "speed": if let double { self.speed = double }
                         case "track-list": if let tracks { self.tracks = tracks }

@@ -140,6 +140,8 @@ jobs:
         run: node tools/build-plugin.mjs --check
       - name: Just press Play picks the right stream
         run: node tools/quick-play-test.mjs
+      - name: Fast start and the quality limits on each device
+        run: node tools/fast-start-test.mjs
       - name: Pause info and the Live TV guide read metadata right
         run: node tools/xray-livetv-test.mjs
       - name: Cast to a Chromecast through the streaming server
