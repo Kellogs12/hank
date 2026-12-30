@@ -5,6 +5,7 @@
 Desktop:
 
 - **The app's window is sandboxed.** The page can no longer reach files or programs on your computer, even if something in it goes wrong. Plugins, themes, updates and the Discord status now go through the app itself, which checks every request.
+- **Mac and portable Windows hear about updates again.** The update popup looked for its place on the page before Stremio had drawn it, so it often never showed at startup. It now waits. *Check for updates* in Settings → Hank → App always worked.
 
 ## 3.8.0
 

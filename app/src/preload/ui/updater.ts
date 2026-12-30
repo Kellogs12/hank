@@ -1,6 +1,7 @@
 import { ipcRenderer } from "electron";
 import { IPC_CHANNELS } from "../../constants";
 import { getLogger } from "../../utils/logger";
+import Helpers from "../../utils/Helpers";
 import { alertAPI } from "../api/alert";
 
 // The "Update available" popup. The main process (core/Updater.ts) looks for the release, and downloads,
@@ -34,8 +35,8 @@ export async function checkForUpdates(viewerAsked: boolean): Promise<void> {
         }
         // A version the viewer dismissed isn't offered again at startup, only when they check themselves
         if (!viewerAsked && skipped() === latest) return;
-        const modals = document.getElementsByClassName("modals-container")[0];
-        if (!modals) return;
+        // (at startup the answer can come before Stremio has drawn its first page)
+        const modals = await Helpers.waitForElm(".modals-container", 30000);
         modals.innerHTML = html;
         document.getElementById("updateModalContainer")?.querySelectorAll("[data-dismiss]")
             .forEach((el) => el.addEventListener("click", () => skip(latest)));
