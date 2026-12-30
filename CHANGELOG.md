@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.9.0
 
 ### All apps
 - **Fast start.** When a stream stops to load three times in five minutes, or for 12 seconds in all, Hank tells you it's too big for your connection. For a week after, it picks a ready-to-play 1080p first on that device (720p if it was a 1080p that struggled), for the next episode too. Choosing a bigger stream yourself lifts it. Torrents don't count: they're as fast as the people sharing them. Settings → Player → Fast start turns it off.
