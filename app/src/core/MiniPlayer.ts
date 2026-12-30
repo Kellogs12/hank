@@ -47,8 +47,7 @@ function open(main: BrowserWindow, hash: string, at: number) {
         webPreferences: {
             // the same page setup as the main window (main.ts), so dx.bi runs in it too
             preload: join(__dirname, "..", "preload.js"),
-            webSecurity: false,
-            // webSecurity off would otherwise also let the https page run http scripts
+            webSecurity: true,
             allowRunningInsecureContent: false,
             nodeIntegration: false,
             sandbox: true,

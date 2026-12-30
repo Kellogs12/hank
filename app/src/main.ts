@@ -33,6 +33,7 @@ import { restoreWindowState } from "./core/WindowState";
 import { isFullScreen, maximize, setFullScreen, useManualMaximize } from "./core/Maximize";
 import { setupAutoUpdate } from "./core/AutoUpdate";
 import { setupPageBridge } from "./core/PageBridge";
+import { setupCrossSite } from "./core/CrossSite";
 import DiscordPresence from "./core/DiscordPresence";
 import TrayMode from "./core/TrayMode";
 
@@ -93,8 +94,7 @@ async function createWindow() {
     mainWindow = new BrowserWindow({
         webPreferences: {
             preload: join(__dirname, "preload.js"),
-            // Hank reads debrid services, Letterboxd and video from sites that allow no other site
-            webSecurity: false,
+            webSecurity: true, // what Hank still reads from other sites: core/CrossSite.ts
             nodeIntegration: false,
             contextIsolation: true,
             sandbox: true,
@@ -190,6 +190,7 @@ async function useStremioService() {
 app.on("ready", async () => {
     // before any window: what the page and its frames may ask for (camera, location… never)
     guardPermissions();
+    setupCrossSite();
     // Resolve links (Torrentio's and others') are followed once, not on every read the server makes
     session.defaultSession.webRequest.onBeforeRequest({ urls: ["http://127.0.0.1:11470/hlsv2/*", "http://localhost:11470/hlsv2/*"] }, (details, callback) => {
         rewrite(details.url).then((redirectURL) => callback(redirectURL ? { redirectURL } : {}), () => callback({}));
