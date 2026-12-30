@@ -69,6 +69,24 @@ Use Real-Debrid from one internet connection at a time: it can suspend an accoun
 
 Hank has no web version of its own, so there's no column for one.
 
+## Speed
+
+First measurements, 30 December 2026, before 3.9.0. Seconds from launch to Hank's look on screen, to Home's rows, and to six posters; then from opening a film to its stream list. The computers: the middle of three runs with empty data, as on a first start. The TV and phones: one to four starts each. All signed out.
+
+| | Hank on screen | Home rows | Posters | Stream list |
+|---|---|---|---|---|
+| Mac (Apple), a maintainer's | 1.8 | 4.4 | 4.9 | 0.1 |
+| Windows, GitHub's | 2.3 | 3.9 | 4.4 | 0.1 |
+| Linux, GitHub's | 1.8 | 3.1 | 3.9 | 0.1 |
+| Android TV, emulator | 3.5 | 6.2 | 7.8 | |
+| Android TV, emulator, not the first start | 2.2 | 2.9 | 3.4 | 0.2 |
+| Android phone, emulator, not the first start, test build | | 6.2 | | |
+| iPhone, simulator, not the first start | | 2.4 | | |
+
+- The stream list is the default addons' only. Debrid addons take as long as their services do.
+- Stream start with a real debrid stream isn't measured yet, nor is any TV or phone you can hold: simulators and emulators run on a fast computer.
+- `tools/speed-test.cjs` takes the computers' numbers; pull requests print them for Windows and Linux.
+
 ## Automated tests
 
 `node tools/<name>-test.mjs` runs one. All of them run on pull requests (the ones needing mpv or the desktop app only when `app/` or the plugin changes). They test the code's logic, so they don't fill a box above.

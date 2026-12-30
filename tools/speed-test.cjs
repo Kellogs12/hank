@@ -7,11 +7,11 @@ const { app, BrowserWindow } = require("electron");
 const { createReadStream, existsSync, mkdtempSync, mkdirSync, rmSync, statSync } = require("node:fs");
 const { createServer } = require("node:http");
 const { tmpdir } = require("node:os");
-const { join } = require("node:path");
+const { join, resolve } = require("node:path");
 
 const launched = Date.now() - performance.now();
 const dist = join(__dirname, "..", "app", "dist");
-const clip = process.argv.slice(2).find((a) => existsSync(a) || /^https?:/.test(a));
+const clip = process.argv.slice(1).find((a) => /^https?:/.test(a) || (existsSync(a) && resolve(a) !== __filename));
 const data = process.env.DXBI_SPEED_DATA || mkdtempSync(join(tmpdir(), "hank-speed-"));
 mkdirSync(join(data, "user"), { recursive: true });
 process.env.DXBI_DATA_DIR = join(data, "dxbi");
@@ -55,7 +55,7 @@ app.whenReady().then(async () => {
   await sleep(1500);
   let from = Date.now();
   await js("location.hash = '#/detail/movie/tt1254207/tt1254207'");
-  await until("streams", "document.querySelectorAll('[data-dxv]').length > 3", from);
+  await until("streams", "document.querySelectorAll('a[href*=\"#/player/\"]').length > 0", from);
   if (clip) {
     const server = createServer((q, r) => {
       const size = statSync(clip).size;

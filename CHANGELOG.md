@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### All apps
-- **Fast start.** When a stream stops to load three times in five minutes, or once for 12 seconds, Hank tells you it's too big for your connection. For a week after, it picks a ready-to-play 1080p first on that device (720p if it was a 1080p that struggled), for the next episode too. Choosing a bigger stream yourself lifts it. Torrents don't count: they're as fast as the people sharing them. Settings → Player → Fast start turns it off.
+- **Fast start.** When a stream stops to load three times in five minutes, or for 12 seconds in all, Hank tells you it's too big for your connection. For a week after, it picks a ready-to-play 1080p first on that device (720p if it was a 1080p that struggled), for the next episode too. Choosing a bigger stream yourself lifts it. Torrents don't count: they're as fast as the people sharing them. Settings → Player → Fast start turns it off.
 - **Highest quality to pick** now says it's for this device only, so a TV can take 4K and a laptop 1080p.
 
 ### Phones

@@ -67,6 +67,11 @@ assert.equal(said.length, 1, "one long stop does");
 fire("playing");
 open("#/player/c", film("2160p")); fire("waiting"); ctx.location.hash = "#/detail/movie/tt1"; await pass(13000);
 assert.equal(said.length, 0, "nothing once the player has closed");
+ctx.location.hash = "#/player/two"; open("#/player/two", film("2160p"));
+await stop(8000); await pass(5000); assert.equal(said.length, 0);
+fire("waiting"); await pass(4001);
+assert.equal(said.length, 1, "or two that add up to it (a TV's player waits longer, less often)");
+fire("playing");
 console.log("PASS seeks and stops far apart are left out, one long stop counts");
 
 for (const [st, text, cap] of [

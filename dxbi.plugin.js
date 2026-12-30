@@ -4862,7 +4862,7 @@
 
   // ---------------------------------------------------------------------------
   // Fast start: a stream this connection can't keep up with. After three stops to load in five minutes,
-  // or one of 12 seconds, Hank says so, and for a week picks something smaller that's ready to play.
+  // or 12 seconds of them in all, Hank says so, and for a week picks something smaller that's ready to play.
   // Kept per device, and apart for mobile data. Seeks and the first load don't count: whoever calls
   // wait() leaves those out (the page's own player below, PlayerActivity.kt, Playback.swift).
   // ---------------------------------------------------------------------------
@@ -4917,15 +4917,17 @@
       clearTimeout(this.timer);
       if (this.hash !== location.hash) Object.assign(this, { hash: location.hash, waits: [], since: 0, said: false });
       const now = Date.now();
+      this.waits = this.waits.filter((w) => now - w.at < 300000);
+      const waited = this.waits.reduce((sum, w) => sum + w.long, 0);
       if (on) {
         this.since = this.since || now;
-        this.timer = setTimeout(() => this.slow().catch(() => {}), Math.max(0, this.since + 12000 - now));
+        this.timer = setTimeout(() => this.slow().catch(() => {}), Math.max(0, this.since + 12000 - waited - now));
         return;
       }
       const long = this.since ? now - this.since : 0;
       this.since = 0;
       if (long < 500) return;
-      this.waits = this.waits.filter((at) => now - at < 300000).concat(now);
+      this.waits.push({ at: now, long });
       if (this.waits.length >= 3) this.slow().catch(() => {});
     },
 
