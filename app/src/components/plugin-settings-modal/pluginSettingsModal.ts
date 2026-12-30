@@ -9,7 +9,7 @@ export const pluginOptionsModal = {
         schema: PluginSettingSchema[], 
         currentValues: Record<string, any>
     ): string => {
-        let template = TemplateCache.load(__dirname, 'plugin-settings-modal');
+        let template = TemplateCache.load('plugin-settings-modal');
         const modalId = `${pluginName.replace(/[^a-zA-Z0-9]/g, '')}-settings-modal`;
 
         // Options listed under their group's heading (in the order the groups first appear), each

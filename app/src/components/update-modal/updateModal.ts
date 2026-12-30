@@ -18,7 +18,7 @@ const notes = new Marked({
 });
 
 export async function getUpdateModalTemplate(currentVersion: string, latestVersion: string, releaseNotes: string): Promise<string> {
-    let template = TemplateCache.load(__dirname, 'update-modal');
+    let template = TemplateCache.load('update-modal');
     
     const markdown = await notes.parse(String(releaseNotes ?? ""));
 

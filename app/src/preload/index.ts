@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer, webFrame } from "electron";
-import Updater from "../core/Updater";
-import DiscordPresence from "../core/DiscordPresence";
+import { checkForUpdates } from "./ui/updater";
+import DiscordPresence from "./discordPresence";
 import { discordTracker } from "./ui/discordTracker";
 import { offerDiscordPresence } from "./ui/discordOffer";
 import EmbeddedSubtitles from "../utils/EmbeddedSubtitles";
@@ -129,7 +129,7 @@ window.addEventListener("load", () => {
     if (!isMini && localStorage.getItem(STORAGE_KEYS.CHECK_UPDATES_ON_STARTUP) === "true") {
         // The whole app updates itself where it can (Windows installer, Linux AppImage); elsewhere the popup
         if (ipcRenderer.sendSync(IPC_CHANNELS.AUTO_UPDATE_AVAILABLE)) ipcRenderer.send(IPC_CHANNELS.AUTO_UPDATE_CHECK, false);
-        else Updater.checkForUpdates(false).catch(console.error);
+        else checkForUpdates(false);
     }
 
     // Discord RPC

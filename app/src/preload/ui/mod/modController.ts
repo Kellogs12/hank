@@ -1,11 +1,9 @@
 import { ipcRenderer } from "electron";
-import { openOutside } from "../../../utils/SafeLinks";
-import ModManager from "../../../core/ModManager";
+import { mods } from "../../mods";
 import { settingsBuilder } from "../settings/settingsBuilder";
-import Properties from "../../../core/Properties";
 import helpers from '../../../utils/Helpers';
 import { getLogger } from "../../../utils/logger";
-import { STORAGE_KEYS, SELECTORS, CLASSES, FILE_EXTENSIONS } from "../../../constants";
+import { STORAGE_KEYS, SELECTORS, CLASSES, FILE_EXTENSIONS, IPC_CHANNELS } from "../../../constants";
 import { settingsAPI } from "../../api/settings";
 import { isNewLayout } from "../settings/newSettings";
 import { pluginOptionsModal } from "../../../components/plugin-settings-modal/pluginSettingsModal";
@@ -17,7 +15,7 @@ export const modController = {
     loadPlugin: (pluginName: string): void => {
         if (document.getElementById(pluginName)) return;
 
-        const pluginContent = ModManager.getPluginContent(pluginName);
+        const pluginContent = mods.plugin(pluginName);
         if (!pluginContent) {
             logger.error(`Plugin file not found or empty: ${pluginName}`);
             return;
@@ -74,7 +72,7 @@ export const modController = {
     },
 
     removeModUI: (fileName: string, type: "plugin" | "theme"): void => {
-        ModManager.deleteModFile(fileName, type);
+        mods.remove(fileName, type);
 
         if (type === "plugin") {
             let enabledPlugins = JSON.parse(localStorage.getItem(STORAGE_KEYS.ENABLED_PLUGINS) || "[]");
@@ -197,12 +195,12 @@ export const modController = {
     bindFolderButtons: (): void => {
         helpers.waitForElm("#openthemesfolderBtn").then(() => {
             document.getElementById("openthemesfolderBtn")?.addEventListener("click", () => 
-                ModManager.openFolder(Properties.themesPath));
+                mods.openFolder("theme"));
         });
 
         helpers.waitForElm("#openpluginsfolderBtn").then(() => {
             document.getElementById("openpluginsfolderBtn")?.addEventListener("click", () => 
-                ModManager.openFolder(Properties.pluginsPath));
+                mods.openFolder("plugin"));
         });
     },
         
@@ -229,12 +227,12 @@ export const modController = {
     },
     
     checkForItemUpdatesUI: async (itemFile: string): Promise<void> => {
-        const updateData = await ModManager.checkUpdateData(itemFile);
+        const updateData = await mods.checkUpdate(itemFile);
         if (!updateData) return;
 
         const type = itemFile.endsWith(FILE_EXTENSIONS.THEME) ? "theme" : "plugin";
 
-        if (updateData.hasUpdate && updateData.newMetaData && updateData.newContent && updateData.installedMetaData) {
+        if (updateData.hasUpdate && updateData.newMetaData && updateData.installedMetaData) {
             const updateButton = document.getElementById(`${itemFile}-update`);
             if (!updateButton) return;
 
@@ -250,13 +248,13 @@ export const modController = {
                     );
 
                     if (result === 0) {
-                        modController._applyUpdate(type, itemFile, updateData.newContent!, updateData.newMetaData!);
+                        modController._applyUpdate(type, itemFile, updateData.newMetaData!);
                     } else if (result === 2) {
                         // web links only: the address comes from the mod file itself
-                        openOutside(updateData.updateUrl!);
+                        ipcRenderer.send(IPC_CHANNELS.OPEN_OUTSIDE, updateData.updateUrl!);
                     }
                 } else {
-                    modController._applyUpdate(type, itemFile, updateData.newContent!, updateData.newMetaData!);
+                    modController._applyUpdate(type, itemFile, updateData.newMetaData!);
                 }
             });
         }
@@ -286,8 +284,13 @@ export const modController = {
         container.appendChild(paragraph);
     },
 
-    _applyUpdate: (type: "plugin" | "theme", itemFile: string, newContent: string, newMetaData: any): void => {
-        ModManager.saveModFile(itemFile, type, newContent);
+    _applyUpdate: async (type: "plugin" | "theme", itemFile: string, newMetaData: any): Promise<void> => {
+        try {
+            await mods.applyUpdate(itemFile);
+        } catch (err) {
+            logger.error(`Update failed: ${(err as Error).message}`);
+            return;
+        }
         settingsBuilder.removeItem(itemFile);
         settingsBuilder.addItem(type, itemFile, newMetaData);
         logger.info("Update successful!");

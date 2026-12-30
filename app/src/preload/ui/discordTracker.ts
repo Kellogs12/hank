@@ -1,6 +1,6 @@
 import Helpers from "../../utils/Helpers";
 import PlaybackState from "../../utils/PlaybackState";
-import DiscordPresence from "../../core/DiscordPresence";
+import DiscordPresence from "../discordPresence";
 import { nativePlayback, nativePlayerActive } from "../mpvShell";
 
 // What's playing: mpv's state when dx.bi plays through mpv, otherwise the page's <video>

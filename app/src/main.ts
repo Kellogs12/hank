@@ -32,6 +32,8 @@ import { ipcMain } from "electron";
 import { restoreWindowState } from "./core/WindowState";
 import { isFullScreen, maximize, setFullScreen, useManualMaximize } from "./core/Maximize";
 import { setupAutoUpdate } from "./core/AutoUpdate";
+import { setupPageBridge } from "./core/PageBridge";
+import DiscordPresence from "./core/DiscordPresence";
 import TrayMode from "./core/TrayMode";
 
 app.setName("dxbi");
@@ -90,13 +92,12 @@ if (!gotLock) {
 async function createWindow() {
     mainWindow = new BrowserWindow({
         webPreferences: {
-            preload: join(__dirname, "//preload/index.js"),
+            preload: join(__dirname, "preload.js"),
             // Hank reads debrid services, Letterboxd and video from sites that allow no other site
             webSecurity: false,
             nodeIntegration: false,
             contextIsolation: true,
-            // (the preload still reads plugins and themes from disk itself, which the sandbox stops)
-            sandbox: false,
+            sandbox: true,
             // Additional security hardening/performance settings
             allowRunningInsecureContent: false,
             experimentalFeatures: false,
@@ -130,7 +131,10 @@ async function createWindow() {
     // then plain Stremio was on screen for a moment. Never kept hidden for long if that's slow.
     const win = mainWindow;
     // (macOS keeps the app running with no window: links then wait for the next one)
-    win.on("closed", () => { if (mainWindow === win) mainWindow = null; });
+    win.on("closed", () => {
+        if (mainWindow === win) mainWindow = null;
+        DiscordPresence.stop();
+    });
     const reveal = () => {
         if (win.isDestroyed() || win.isVisible() || TrayMode.startHidden()) return;
         if (openMaximized) maximize(win);
@@ -242,6 +246,7 @@ app.on("ready", async () => {
     // setup IPC and create window
     setupPluginSettingsAPI();
     setupPluginAlertAPI();
+    setupPageBridge(() => mainWindow);
     createWindow();
     MiniPlayer.setup(() => mainWindow);
     TrayMode.setup(() => mainWindow);

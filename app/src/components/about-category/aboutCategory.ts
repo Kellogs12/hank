@@ -10,7 +10,7 @@ export function getAboutCategoryTemplate(
     vlcCustomPath: string = '',
     mpvCustomPath: string = ''
 ): string {
-    let template = TemplateCache.load(__dirname, 'about-category');
+    let template = TemplateCache.load('about-category');
 
     template = template
         .replace("{{ version }}", version)

@@ -1,12 +1,8 @@
-import { readdirSync, existsSync } from "fs";
-import { join } from "path";
-import { pathToFileURL } from "url";
-import properties from "../../core/Properties";
+import { mods } from "../mods";
 import Helpers from "../../utils/Helpers";
 import logger from "../../utils/logger";
-import { STORAGE_KEYS, FILE_EXTENSIONS, TIMEOUTS } from "../../constants";
+import { STORAGE_KEYS, TIMEOUTS } from "../../constants";
 import { modController } from "../ui/mod/modController";
-import { modFileName } from "../../core/pageFilters";
 
 export function initializeUserSettings(): void {
     const defaults: Record<string, string> = {
@@ -49,10 +45,8 @@ export function applyUserTheme(): void {
         return;
     }
     
-    // (the saved name is in the page's storage: a plain theme file name only)
-    const themePath = modFileName(currentTheme, "theme") ? join(properties.themesPath, currentTheme) : "";
-    
-    if (!themePath || !existsSync(themePath)) {
+    const themeUrl = mods.themeUrl(currentTheme);
+    if (!themeUrl) {
         localStorage.setItem(STORAGE_KEYS.CURRENT_THEME, "Default");
         return;
     }
@@ -61,13 +55,12 @@ export function applyUserTheme(): void {
     const themeElement = document.createElement('link');
     themeElement.setAttribute("id", "activeTheme");
     themeElement.setAttribute("rel", "stylesheet");
-    themeElement.setAttribute("href", pathToFileURL(themePath).toString());
+    themeElement.setAttribute("href", themeUrl);
     document.head.appendChild(themeElement);
 }
 
 export function loadEnabledPlugins(): void {
-    const pluginsToLoad = readdirSync(properties.pluginsPath)
-        .filter(fileName => fileName.endsWith(FILE_EXTENSIONS.PLUGIN));
+    const pluginsToLoad = mods.list("plugin");
     
     const enabledPlugins: string[] = JSON.parse(
         localStorage.getItem(STORAGE_KEYS.ENABLED_PLUGINS) || "[]"

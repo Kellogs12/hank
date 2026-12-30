@@ -18,7 +18,7 @@ export async function getModItemTemplate(
     type: "Plugin" | "Theme", 
     installed: boolean
 ): Promise<string> {
-    let template = TemplateCache.load(__dirname, 'marketplace-item');
+    let template = TemplateCache.load('marketplace-item');
     
     // Generate logo block based on type
     let logoBlock = "";

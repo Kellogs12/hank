@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+Desktop:
+
+- **The app's window is sandboxed.** The page can no longer reach files or programs on your computer, even if something in it goes wrong. Plugins, themes, updates and the Discord status now go through the app itself, which checks every request.
+
 ## 3.8.0
 
 ### All apps

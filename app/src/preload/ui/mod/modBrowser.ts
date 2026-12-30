@@ -1,4 +1,4 @@
-import ModManager from "../../../core/ModManager";
+import { mods as modFiles } from "../../mods";
 import Helpers from "../../../utils/Helpers";
 import { getModsTabTemplate } from "../../../components/marketplace-tab/marketplaceTab";
 import { getModItemTemplate } from "../../../components/marketplace-item/marketplaceItem";
@@ -39,7 +39,7 @@ export async function browseMods(): Promise<void> {
     if (!settingsContent) return;
     
     settingsContent.innerHTML = getModsTabTemplate();
-    const mods = await ModManager.fetchMods();
+    const mods = await modFiles.registry();
     const modsList = document.getElementById("mods-list");
     if (!modsList) return;
     
@@ -53,7 +53,7 @@ export async function browseMods(): Promise<void> {
     for (const { mod, type, label } of items) {
         const link = String(mod?.download || "");
         const fileName = Helpers.getFileNameFromUrl(link);
-        let installed = type === "plugin" ? ModManager.isPluginInstalled(fileName) : ModManager.isThemeInstalled(fileName);
+        let installed = modFiles.list(type).includes(fileName);
         const template = await getModItemTemplate(mod, label, installed);
         modsList.insertAdjacentHTML("beforeend", template);
         const btn = modsList.lastElementChild?.querySelector(".modActionBtn");
@@ -62,7 +62,7 @@ export async function browseMods(): Promise<void> {
         btn.addEventListener("click", async () => {
             if (!installed) {
                 try {
-                    await ModManager.downloadMod(link, type);
+                    await modFiles.download(link, type);
                 } catch (err) {
                     console.error(`Couldn't install ${link}: ${(err as Error).message}`);
                     return; // the button stays "Install"

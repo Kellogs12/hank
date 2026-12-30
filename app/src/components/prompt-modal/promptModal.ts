@@ -10,7 +10,7 @@ export function getPromptModalTemplate(
 ): string {
     const modalId = escapeHtml(`prompt-modal-${promptId}`);
 
-    const html = TemplateCache.load(__dirname, 'prompt-modal')
+    const html = TemplateCache.load('prompt-modal')
         .replace(/\{\{\s*modalId\s*\}\}/g, () => modalId)
         .replace(/\{\{\s*title\s*\}\}/g, () => escapeHtml(title))
         .replace(/\{\{\s*message\s*\}\}/g, () => escapeHtml(message))

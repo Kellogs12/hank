@@ -1,8 +1,8 @@
 import { ipcRenderer, webFrame } from "electron";
 import Helpers from "../../../utils/Helpers";
-import Updater from "../../../core/Updater";
+import { checkForUpdates } from "../updater";
 import logger from "../../../utils/logger";
-import DiscordPresence from "../../../core/DiscordPresence";
+import DiscordPresence from "../../discordPresence";
 import { discordTracker } from "../discordTracker";
 import { STORAGE_KEYS, IPC_CHANNELS, CLASSES } from "../../../constants";
 import { gpuRendererAPI } from "../../api/gpuRenderer";
@@ -16,7 +16,7 @@ export function setupCheckUpdatesButton(): void {
             // Checked here, in the page: the main process has no page to show the update popup on,
             // so a check there failed with "check your internet connection" whenever an update existed
             if (ipcRenderer.sendSync(IPC_CHANNELS.AUTO_UPDATE_AVAILABLE)) ipcRenderer.send(IPC_CHANNELS.AUTO_UPDATE_CHECK, true);
-            else await Updater.checkForUpdates(true).catch(() => false);
+            else await checkForUpdates(true);
             if (btn) btn.style.pointerEvents = "all";
         });
     }).catch(() => {});
