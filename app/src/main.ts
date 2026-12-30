@@ -91,13 +91,12 @@ async function createWindow() {
     mainWindow = new BrowserWindow({
         webPreferences: {
             preload: join(__dirname, "//preload/index.js"),
-            // Security Note: These settings are required for the plugin/theme system
-            // to work properly. The app loads web.stremio.com and needs to:
-            // 1. Make cross-origin requests to local streaming server (webSecurity: false)
-            // 2. Access Node.js APIs for file operations (nodeIntegration: true)
+            // Hank reads debrid services, Letterboxd and video from sites that allow no other site
             webSecurity: false,
-            nodeIntegration: true,
+            nodeIntegration: false,
             contextIsolation: true,
+            // (the preload still reads plugins and themes from disk itself, which the sandbox stops)
+            sandbox: false,
             // Additional security hardening/performance settings
             allowRunningInsecureContent: false,
             experimentalFeatures: false,

@@ -50,7 +50,8 @@ function open(main: BrowserWindow, hash: string, at: number) {
             webSecurity: false,
             // webSecurity off would otherwise also let the https page run http scripts
             allowRunningInsecureContent: false,
-            nodeIntegration: true,
+            nodeIntegration: false,
+            sandbox: false, // (as the main window)
             contextIsolation: true,
             spellcheck: false,
             backgroundThrottling: false,
