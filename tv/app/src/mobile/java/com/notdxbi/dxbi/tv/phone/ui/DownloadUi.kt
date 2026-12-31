@@ -248,7 +248,7 @@ fun downloadStatus(d: Downloads.Item, waiting: Boolean): String = when {
 // Downloads: films and episodes saved to the phone, and their settings
 
 @Composable
-fun DownloadsScreen(onBack: (() -> Unit)?, offline: Boolean = false) {
+fun DownloadsScreen(onBack: (() -> Unit)?, offline: Boolean = false, onBrowse: () -> Unit = {}) {
     val context = LocalContext.current
     LaunchedEffect(Unit) { Downloads.manager(context) }
     val items by Downloads.items.collectAsState()
@@ -262,11 +262,9 @@ fun DownloadsScreen(onBack: (() -> Unit)?, offline: Boolean = false) {
         Spacer(Modifier.height(10.dp))
         if (tab == 1) { DownloadSettings(); return@Column }
         if (items.isEmpty()) {
-            Text(
-                stringResource(R.string.downloads_empty),
-                color = Dx.Muted,
-                modifier = Modifier.padding(Gutter),
-            )
+            // (offline, there's nowhere to go but Back)
+            if (offline) Text(stringResource(R.string.downloads_empty), color = Dx.Muted, modifier = Modifier.padding(Gutter))
+            else Empty(stringResource(R.string.downloads_empty), stringResource(R.string.find_something), onAction = onBrowse)
             return@Column
         }
         val watched = items.count { it.watched && it.done }

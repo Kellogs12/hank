@@ -80,6 +80,8 @@ fun StreamPicker(
     downloading: Boolean = false,
     /** For caching progress: an uncached debrid stream says "Caching 42%" and a tap adds it to the account */
     stremio: Stremio? = null,
+    /** No streams: ask the addons again */
+    onAgain: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     var cache by remember { mutableStateOf<Map<String, Pair<String, String>>>(emptyMap()) }
@@ -169,9 +171,9 @@ fun StreamPicker(
                 Text(stringResource(if (all.isEmpty()) R.string.finding_streams else R.string.more_addons_answering), color = Dx.Muted)
             }
         } else if (all.isEmpty()) item {
-            Text(stringResource(R.string.no_streams), color = Dx.Muted, modifier = Modifier.padding(Gutter))
+            Empty(stringResource(R.string.no_streams), stringResource(R.string.try_again), onAction = onAgain)
         } else if (shown.isEmpty()) item {
-            Text(stringResource(R.string.no_filter_match), color = Dx.Muted, modifier = Modifier.padding(Gutter))
+            Empty(stringResource(R.string.no_filter_match), stringResource(R.string.clear_filters)) { quality = null; provider = null; instantOnly = false }
         }
     }
 }

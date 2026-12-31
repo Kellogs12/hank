@@ -388,14 +388,18 @@
       input: "",
     });
     if (!r || r.button !== 0) return;
+    await sendReport(r.value || "");
+  };
+  const sendReport = async (text) => {
     toast(t("Sending…"), 8000);
     try {
-      const code = await dx.report.send(r.value || "");
+      const code = await dx.report.send(text);
       document.querySelectorAll(".dxtv-toast").forEach((n) => n.remove());
       await dialog({ title: t("Report sent"), message: t("Thanks! Your report code is {code}.\nPost it in Hank's Discord (#bug-reports) so it can be matched to you.", { code }), buttons: [t("OK")] });
     } catch (err) {
       document.querySelectorAll(".dxtv-toast").forEach((n) => n.remove());
-      await dialog({ title: t("Couldn't send the report"), message: (err && err.message) || t("Try again in a moment."), buttons: [t("OK")] });
+      const next = await dialog({ title: t("Couldn't send the report"), message: (err && err.message) || t("Try again in a moment."), buttons: [t("Try again"), t("Cancel")] });
+      if (next && next.button === 0) await sendReport(text);
     }
   };
 

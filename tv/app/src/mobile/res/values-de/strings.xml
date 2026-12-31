@@ -89,6 +89,13 @@
     <string name="badge_new_episode">Neue Folge</string>
     <string name="search_hint">Filme, Serien, Personen suchen</string>
     <string name="clear">Löschen</string>
+    <string name="try_again">Erneut versuchen</string>
+    <string name="browse_discover">In Entdecken stöbern</string>
+    <string name="find_something">Etwas zum Ansehen finden</string>
+    <string name="clear_filters">Filter löschen</string>
+    <string name="addons_silent">Deine Addons haben nicht geantwortet. Prüfe deine Internetverbindung und versuche es dann erneut.</string>
+    <string name="catalog_empty">Dieser Katalog hat nichts zu dieser Auswahl.</string>
+    <string name="title_failed">Dieser Titel konnte nicht geladen werden. Prüfe deine Internetverbindung und versuche es dann erneut.</string>
     <string name="nothing_found">Nichts gefunden für „%1$s“.</string>
     <string name="films_series">Filme &amp; Serien</string>
     <string name="search_anything">Du kannst alles suchen…</string>

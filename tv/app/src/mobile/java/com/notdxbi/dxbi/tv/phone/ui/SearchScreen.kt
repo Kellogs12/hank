@@ -74,7 +74,7 @@ import com.notdxbi.dxbi.tv.phone.Title
 import kotlinx.coroutines.delay
 
 @Composable
-fun SearchScreen(stremio: Stremio, initial: String, focus: Boolean, onOpen: (Title) -> Unit) {
+fun SearchScreen(stremio: Stremio, initial: String, focus: Boolean, onBrowse: () -> Unit, onOpen: (Title) -> Unit) {
     var query by rememberSaveable { mutableStateOf(initial) }
     val results by stremio.search.collectAsState()
     val keyboard = LocalSoftwareKeyboardController.current
@@ -119,7 +119,8 @@ fun SearchScreen(stremio: Stremio, initial: String, focus: Boolean, onOpen: (Tit
                 .distinctBy { "${it.type}:${it.id}" }
             val searching = results.isEmpty() || results.any { it.state == Load.Loading || it.state == Load.None }
             if (found.isEmpty() && !searching) {
-                Text(stringResource(R.string.nothing_found, query), color = Dx.Muted, modifier = Modifier.padding(Gutter))
+                if (results.all { it.state == Load.Err }) Empty(stringResource(R.string.addons_silent), stringResource(R.string.try_again)) { stremio.searchAgain(query.trim()) }
+                else Empty(stringResource(R.string.nothing_found, query), stringResource(R.string.browse_discover), onAction = onBrowse)
             } else {
                 PosterGrid(found, loading = searching, header = stringResource(R.string.films_series), onOpen = onOpen)
             }
@@ -196,7 +197,11 @@ fun DiscoverScreen(stremio: Stremio, title: String, onBack: (() -> Unit)?, onOpe
             }
         }
         Spacer(Modifier.height(6.dp))
-        PosterGrid(
+        if (d != null && d.items.isEmpty() && d.state == Load.Err) Empty(stringResource(R.string.addons_silent), stringResource(R.string.try_again)) { stremio.discoverAgain() }
+        else if (d != null && d.items.isEmpty() && d.state == Load.Ready) {
+            if (d.genre != null) Empty(stringResource(R.string.catalog_empty), stringResource(R.string.all_genres)) { stremio.discoverGenre(null) }
+            else Text(stringResource(R.string.catalog_empty), color = Dx.Muted, modifier = Modifier.padding(Gutter))
+        } else PosterGrid(
             d?.items.orEmpty(),
             loading = d == null || d.state == Load.Loading,
             onEnd = { if (d?.nextPage == true && d.state == Load.Ready) stremio.discoverMore() },

@@ -37,6 +37,15 @@ struct TitleView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     header(width: g.size.width)
                     VStack(alignment: .leading, spacing: 30) {
+                        if details?.state == .failed {
+                            ContentUnavailableView {
+                                Label("Couldn't Load This Title", systemImage: "wifi.exclamationmark")
+                            } description: {
+                                Text("Check your internet connection, then try again.")
+                            } actions: {
+                                Button("Try Again") { stremio.openAgain(ref.type, ref.id, videoId: details?.videoId) }.buttonStyle(.bordered)
+                            }
+                        }
                         if ref.type == "series" { episodes(width: g.size.width) }
                         extras
                     }
@@ -63,7 +72,7 @@ struct TitleView: View {
             }
         }
         .sheet(isPresented: $streamsOpen) {
-            StreamsSheet(choices: current, heading: title.name, subheading: episodeLine) { option, target in
+            StreamsSheet(choices: current, heading: title.name, subheading: episodeLine, onAgain: { stremio.openAgain(ref.type, ref.id, videoId: details?.videoId) }) { option, target in
                 play(option, in: target)
             }
             .presentationDetents([.medium, .large])

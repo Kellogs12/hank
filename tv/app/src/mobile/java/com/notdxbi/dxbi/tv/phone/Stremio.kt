@@ -132,6 +132,22 @@ class Stremio(context: Context, val engine: Engine, private val scope: Coroutine
         ask("loadRange", JSONObject().put("field", "board").put("start", 0).put("end", 30))
     }
 
+    /** After "Try again": Stremio only asks its addons again once it has let go of what it had */
+    private fun again(field: String, load: suspend () -> Unit) = scope.launch {
+        ask("unload", JSONObject().put("field", field))
+        load()
+    }
+
+    fun homeAgain() = again("board") { loadHome() }
+    fun searchAgain(query: String) = again("search") { search(query) }
+    fun openAgain(type: String, id: String, videoId: String?) = again("meta_details") { open(type, id, videoId) }
+
+    fun discoverAgain() {
+        val request = discover.value?.request ?: return
+        val path = request.optJSONObject("path") ?: return
+        again("discover") { discover(request.optString("base"), path.optString("type"), path.optString("id"), path.optJSONArray("extra") ?: JSONArray()) }
+    }
+
     private var extrasJob: Job? = null
 
     fun refreshExtras() {

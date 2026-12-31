@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -70,6 +71,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.notdxbi.dxbi.tv.phone.Addon
@@ -259,13 +261,22 @@ private fun typeName(t: String) = when (t) {
     else -> t.replaceFirstChar { it.uppercase() }
 }
 
+/** An empty or failed screen: what happened, and a button for what to do about it */
 @Composable
-fun OutlineButton(label: String, modifier: Modifier = Modifier, filled: Boolean = false, onClick: () -> Unit) {
+fun Empty(text: String, action: String, modifier: Modifier = Modifier.padding(Gutter), onAction: () -> Unit) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text(text, color = Dx.Muted)
+        OutlineButton(action, Modifier.widthIn(min = 150.dp), textPadding = 20.dp, onClick = onAction)
+    }
+}
+
+@Composable
+fun OutlineButton(label: String, modifier: Modifier = Modifier, filled: Boolean = false, textPadding: Dp = 0.dp, onClick: () -> Unit) {
     Box(
         modifier.height(42.dp).clip(CircleShape).background(if (filled) Color.White else Color.Transparent)
             .border(1.dp, if (filled) Color.White else Dx.Line, CircleShape).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { Text(label, color = if (filled) Color.Black else Dx.Text, style = MaterialTheme.typography.labelLarge) }
+    ) { Text(label, Modifier.padding(horizontal = textPadding), color = if (filled) Color.Black else Dx.Text, style = MaterialTheme.typography.labelLarge) }
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -435,7 +446,7 @@ fun CustomiseHomeScreen(stremio: Stremio, onBack: () -> Unit) {
 // Library: everything added or watched
 
 @Composable
-fun LibraryScreen(stremio: Stremio, onBack: (() -> Unit)?, onOpen: (Title) -> Unit) {
+fun LibraryScreen(stremio: Stremio, onBack: (() -> Unit)?, onBrowse: () -> Unit, onOpen: (Title) -> Unit) {
     var type by rememberSaveable { mutableStateOf(0) }
     val items by stremio.library.collectAsState()
     LaunchedEffect(type) { stremio.loadLibrary(listOf(null, "movie", "series")[type]) }
@@ -443,7 +454,7 @@ fun LibraryScreen(stremio: Stremio, onBack: (() -> Unit)?, onOpen: (Title) -> Un
         ScreenTitle(stringResource(R.string.tab_library), onBack)
         Choices(listOf(stringResource(R.string.all), stringResource(R.string.films), stringResource(R.string.series)), type) { type = it }
         Spacer(Modifier.height(10.dp))
-        if (items.isEmpty()) Text(stringResource(R.string.library_empty), color = Dx.Muted, modifier = Modifier.padding(Gutter))
+        if (items.isEmpty()) Empty(stringResource(R.string.library_empty), stringResource(R.string.find_something), onAction = onBrowse)
         else PosterGrid(items, loading = false, onEnd = { stremio.libraryMore() }, onOpen = onOpen)
     }
 }

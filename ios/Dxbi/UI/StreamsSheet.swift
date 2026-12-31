@@ -9,6 +9,7 @@ struct StreamsSheet: View {
     var choices: StreamChoices?
     var heading: String
     var subheading: String?
+    var onAgain: () -> Void
     var onPlay: (StreamOption, Stremio.Target) -> Void
 
     @Environment(Stremio.self) private var stremio
@@ -200,9 +201,20 @@ struct StreamsSheet: View {
             .frame(maxWidth: .infinity)
             .padding(24)
         } else if all.isEmpty {
-            ContentUnavailableView("No Streams", systemImage: "play.slash", description: Text("Your addons may not have this one yet."))
+            ContentUnavailableView {
+                Label("No Streams", systemImage: "play.slash")
+            } description: {
+                Text("Your addons may not have this one yet.")
+            } actions: {
+                Button("Try Again", action: onAgain).buttonStyle(.bordered)
+            }
         } else if shown.isEmpty {
-            Text("Nothing matches those filters.").foregroundStyle(Dx.muted).padding()
+            VStack(spacing: 12) {
+                Text("Nothing matches those filters.").foregroundStyle(Dx.muted)
+                Button("Clear Filters") { quality = nil; provider = nil; instantOnly = false }.buttonStyle(.bordered)
+            }
+            .frame(maxWidth: .infinity)
+            .padding()
         }
     }
 }

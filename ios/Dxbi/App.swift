@@ -117,6 +117,7 @@ struct RootView: View {
         }
         .dxMinimizeTabBarOnScroll()
         .onChange(of: stremio.pendingSearch) { _, q in if q != nil { tab = .search } }
+        .onChange(of: stremio.discoverAsked) { tab = .discover }
     }
 }
 

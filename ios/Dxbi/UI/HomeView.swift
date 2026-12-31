@@ -68,6 +68,8 @@ struct HomeView: View {
                     }
                     if stremio.rows.isEmpty && stremio.ready {
                         ContentUnavailableView("Nothing to show yet", systemImage: "puzzlepiece.extension", description: Text("Install addons to fill Home: tap your picture, then Addons."))
+                    } else if rows.contains(where: { $0.state == .failed }) && rows.allSatisfy({ ($0.state == .failed || $0.state == .ready) && $0.items.isEmpty }) {
+                        AddonsSilent { stremio.homeAgain() }
                     }
                 }
                 .padding(.bottom, 40)
@@ -87,6 +89,7 @@ struct HomeView: View {
         .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
         .modifier(HomeToolbar(party: $party, account: $account, email: stremio.account?.email))
         .sheet(isPresented: $account) { AccountView() }
+        .onChange(of: stremio.discoverAsked) { account = false }
         .sheet(isPresented: $party) { PartyView() }
         .refreshable { stremio.refreshExtras() }
     }

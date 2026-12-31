@@ -13,6 +13,7 @@ import android.view.WindowManager
 import android.webkit.CookieManager
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -119,6 +120,11 @@ class MainActivity : AppCompatActivity() {
                 // Older WebViews can't run a script before the page: run it as early as possible instead
                 // (the parsed scheme and host: a prefix would also match web.stremio.com.example.org)
                 if (!injectedAtStart && url != null && isStremio(Uri.parse(url))) view.evaluateJavascript(startScript, null)
+            }
+
+            // No internet at the start: try again until there is, instead of staying on the browser's error page
+            override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                if (request.isForMainFrame && isStremio(request.url)) view.postDelayed({ view.loadUrl(request.url.toString()) }, 5000)
             }
 
             // The page's engine crashed, or Android took its memory back (TVs with 1.5–2 GB): without

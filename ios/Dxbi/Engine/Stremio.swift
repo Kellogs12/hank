@@ -349,6 +349,26 @@ final class Stremio {
         discover(base: request.string("base"), type: path.string("type"), catalog: path.string("id"), extra: extra)
     }
 
+    /** After "Try Again": Stremio only asks its addons again once it has let go of what it had */
+    private func again(_ field: String, _ load: @escaping @MainActor () async -> Void) {
+        Task { await ask("unload", ["field": field]); await load() }
+    }
+
+    func homeAgain() { again("board") { await self.loadHome() } }
+    func searchAgain(_ query: String) { again("search") { self.search(query) } }
+    func openAgain(_ type: String, _ id: String, videoId: String?) { again("meta_details") { self.open(type, id, videoId: videoId) } }
+
+    func discoverAgain() {
+        guard let request = discover?.request, let path = request.object("path") else { return }
+        let extra = ((path["extra"] as? [Any]) ?? []).compactMap { $0 as? [String] }
+        again("discover") { self.discover(base: request.string("base"), type: path.string("type"), catalog: path.string("id"), extra: extra) }
+    }
+
+    /** Goes up each time an empty screen sends someone to the Discover tab */
+    private(set) var discoverAsked = 0
+
+    func browseDiscover() { discoverAsked += 1 }
+
     func discoverMore() {
         Task { await ask("dispatch", ["field": "discover", "action": ["action": "CatalogWithFilters", "args": ["action": "LoadNextPage"]] as JSON]) }
     }

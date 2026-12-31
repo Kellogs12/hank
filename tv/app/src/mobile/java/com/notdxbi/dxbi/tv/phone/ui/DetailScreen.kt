@@ -281,6 +281,7 @@ fun DetailScreen(stremio: Stremio, type: String, id: String, preview: Title?, pl
                 else -> ReviewsSection(r)
             }
         }
+        if (details?.state == Load.Err) item { Empty(stringResource(R.string.title_failed), stringResource(R.string.try_again)) { stremio.openAgain(type, id, details.videoId) } }
         if (details == null || details.state == Load.Loading) item {
             Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Dx.Accent) }
         }
@@ -329,7 +330,7 @@ fun DetailScreen(stremio: Stremio, type: String, id: String, preview: Title?, pl
                             Spacer(Modifier.width(8.dp))
                             Text(stringResource(R.string.episodes), color = Dx.Text, style = MaterialTheme.typography.labelLarge)
                         }
-                        StreamPicker(current, if (episodic) episodeLine else stringResource(R.string.streams), if (downloadMode) stringResource(R.string.tap_to_download) else null, onPlay = { play(it) }, modifier = Modifier.fillMaxSize(), onPlayIn = ::play, downloading = downloadMode, stremio = stremio)
+                        StreamPicker(current, if (episodic) episodeLine else stringResource(R.string.streams), if (downloadMode) stringResource(R.string.tap_to_download) else null, onPlay = { play(it) }, onAgain = { stremio.openAgain(type, id, details?.videoId) }, modifier = Modifier.fillMaxSize(), onPlayIn = ::play, downloading = downloadMode, stremio = stremio)
                     }
                 }
             }
@@ -362,6 +363,7 @@ fun DetailScreen(stremio: Stremio, type: String, id: String, preview: Title?, pl
                 onPlayIn = ::play,
                 downloading = downloadMode,
                 stremio = stremio,
+                onAgain = { stremio.openAgain(type, id, details?.videoId) },
                 modifier = Modifier.fillMaxWidth().heightIn(max = 680.dp),
                 bottom = 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
             )

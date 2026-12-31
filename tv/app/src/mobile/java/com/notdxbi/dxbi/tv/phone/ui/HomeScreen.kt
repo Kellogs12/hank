@@ -157,7 +157,10 @@ fun HomeScreen(
             }
 
             val catalogs = rows.filter { fits(it.type) && it.state != Load.Err && (it.type == "movie" || it.type == "series" || it.items.isNotEmpty()) }
-            if (catalogs.isEmpty()) items(3) { PosterRow("", emptyList(), loading = true, onOpen = {}) }
+            val asked = rows.filter { fits(it.type) }
+            if (asked.any { it.state == Load.Err } && asked.all { (it.state == Load.Err || it.state == Load.Ready) && it.items.isEmpty() }) {
+                item(key = "silent") { Empty(stringResource(R.string.addons_silent), stringResource(R.string.try_again)) { stremio.homeAgain() } }
+            } else if (catalogs.isEmpty()) items(3) { PosterRow("", emptyList(), loading = true, onOpen = {}) }
             items(catalogs, key = { "row:${it.key}:${it.index}" }) { row ->
                 if (row.state == Load.Ready && row.items.isEmpty()) return@items
                 PosterRow(
