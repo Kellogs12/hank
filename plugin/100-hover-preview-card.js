@@ -223,8 +223,11 @@
     },
 
     // A channel's picture is its logo (some addons send it as the background too)
+    channelArt(info) {
+      return info.type === "tv" && !!info.link?.closest?.('[class*="poster-shape-landscape"]');
+    },
     channelLogo(info, meta) {
-      if (info.type !== "tv") return "";
+      if (info.type !== "tv" || this.channelArt(info)) return "";
       const bg = artFor(meta, info.id, "background");
       const logo = artFor(meta, info.id, "logo");
       const poster = artworkUrl(info.poster);
@@ -237,9 +240,10 @@
       const playHref = info.type === "movie" ? `/detail/movie/${info.id}/${info.id}` : href;
       const bg = artFor(meta, info.id, "background");
       const channel = this.channelLogo(info, meta);
-      const logoUrl = channel || artFor(meta, info.id, "logo");
+      const art = this.channelArt(info);
+      const logoUrl = art ? "" : channel || artFor(meta, info.id, "logo");
       const poster = artworkUrl(info.poster); // (straight from the card's img: an addon's link, unchecked)
-      const media = [!channel && bg && `url('${bg}')`, !channel && poster && `url('${poster}')`].filter(Boolean).join(", ") || "none";
+      const media = [!channel && !art && bg && `url('${bg}')`, !channel && poster && `url('${poster}')`].filter(Boolean).join(", ") || "none";
       const score = scoreOf(meta);
       const length = info.type === "series"
         ? (meta.seasons ? t(meta.seasons > 1 ? "{n} Seasons" : "1 Season", { n: meta.seasons }) : "")
@@ -256,7 +260,7 @@
       return `<div class="dx-preview-aura" style="background-image:${esc(media)}"></div>
       <div class="dx-preview-inner">
         <div class="dx-preview-ghost"></div>
-        <div class="dx-preview-media${channel ? " is-channel" : ""}" data-href="${esc(href)}"${channel ? "" : ` style="background-image:${esc(media)}"`}>
+        <div class="dx-preview-media${channel ? " is-channel" : art ? " is-art" : ""}" data-href="${esc(href)}"${channel ? "" : ` style="background-image:${esc(media)}"`}>
           ${logoUrl ? `<img alt="" src="${esc(logoUrl)}">` : ""}
           <div class="dx-preview-name">${esc(name)}</div>
         </div>
@@ -268,6 +272,7 @@
             <button class="dx-round" data-hide aria-label="${esc(t("Hide this title"))}" data-tip="${esc(t("Hide this title"))}">${ICONS.eyeOff}</button>
             <button class="dx-round${info.canDismiss ? "" : " is-end"}" data-href="${esc(href)}" aria-label="${esc(t("More info"))}" data-tip="${esc(t("Episodes & info"))}">${ICONS.chevronDown}</button>
           </div>
+          ${art ? `<div class="dx-preview-channel">${esc(name)}</div>` : ""}
           <div class="dx-preview-facts">${facts}</div>
           ${genres.length ? `<div class="dx-preview-genres">${genres.map((g) => `<span>${esc(g)}</span>`).join("")}</div>` : ""}
         </div>
@@ -451,7 +456,7 @@
       if (title && meta.name) title.textContent = meta.name;
       const media = el.querySelector(".dx-preview-media");
       const logo = media?.querySelector("img");
-      const logoUrl = this.channelLogo(info, meta) || artFor(meta, info.id, "logo");
+      const logoUrl = this.channelArt(info) ? "" : this.channelLogo(info, meta) || artFor(meta, info.id, "logo");
       if (!logoUrl) { logo?.remove(); media?.classList.remove("has-logo"); }
       else if (logo && logo.src !== logoUrl) { media.classList.remove("has-logo"); logo.src = logoUrl; }
       this.wire(el);

@@ -578,6 +578,11 @@ body[data-dx-route="board"] #app [class*="board-container"] [class*="nav-content
     flex-basis: calc(100% / var(--dx-wide-cols, 4)) !important;
 }
 
+/* ...but channels are many, and read well small: as many to a row as posters */
+#app [class*="board-content-"]:not([class*="board-content-container"]) [class*="board-row-landscape"] > [class*="meta-items-container"][data-dx-channels] > * {
+    flex-basis: calc(100% / var(--dx-cols)) !important;
+}
+
 /* =====================================================================
    5. POSTER CARDS (everywhere)
    ===================================================================== */
@@ -729,18 +734,18 @@ body:not(.dx-discover-picked) #app [class*="discover-content"] [class*="meta-ite
 /* Live channels: their "poster" is a logo, or a wide banner. Filling a square with it cut the name off,
    so it sits whole on a TV-shaped tile, with the channel's name below (many channels share one picture).
    The tile is light enough for dark logos, and dark enough for white ones. */
-#app [class*="meta-item-container"] [class*="poster-container"][data-dx-channel],
-#app [data-dx-channels] [class*="meta-item-container"] [class*="poster-container"] {
+#app [class*="meta-item-container"] [class*="poster-container"][data-dx-channel="logo"],
+#app [data-dx-channels="logo"] [class*="meta-item-container"] [class*="poster-container"] {
     padding-top: 56.25% !important;
     background: linear-gradient(160deg, #565b68, #353943);
 }
 
-#app [class*="meta-item-container"] [data-dx-channel] [class*="poster-image-layer"] {
+#app [class*="meta-item-container"] [data-dx-channel="logo"] [class*="poster-image-layer"] {
     padding: 6% 9%;
     box-sizing: border-box;
 }
 
-#app [class*="meta-item-container"] [data-dx-channel] [class*="poster-image"]:is(img) {
+#app [class*="meta-item-container"] [data-dx-channel="logo"] [class*="poster-image"]:is(img) {
     width: 100%;
     height: 100%;
     object-fit: contain;
@@ -1693,6 +1698,18 @@ html[data-dx-lite] .dx-hero-dot.is-active::after {
 
 .dx-preview-media.is-channel .dx-preview-name {
     display: block;
+}
+
+/* a channel's artwork has its name on it: typed below instead */
+.dx-preview-media.is-art .dx-preview-name {
+    display: none;
+}
+
+.dx-preview-channel {
+    font-size: 1.05rem;
+    font-weight: 700;
+    line-height: 1.25;
+    color: #fff;
 }
 
 

@@ -77,10 +77,17 @@
     const info = cardInfo(card);
     const poster = card.querySelector('[class*="poster-container"]');
     if (!info || !poster) return;
-    poster.toggleAttribute("data-dx-channel", info.type === "tv");
+    // a channel's picture is wide artwork, or just its logo
+    const channel = info.type !== "tv" ? "" : /poster-shape-landscape/.test(card.className) ? "art" : "logo";
+    const mark = (el, name) => {
+      if ((el.dataset[name] || "") === channel) return;
+      if (channel) el.dataset[name] = channel;
+      else delete el.dataset[name];
+    };
+    mark(poster, "dxChannel");
     // (the row too: its cards still off screen aren't decorated yet, and would hold the row at a square's height)
     const line = card.closest('[class*="meta-row"]:not([class*="continue-watching-row"]) > [class*="meta-items-container"]');
-    if (line && line.hasAttribute("data-dx-channels") !== (info.type === "tv")) line.toggleAttribute("data-dx-channels");
+    if (line) mark(line, "dxChannels");
     crisp.card(card);
     const key = `${info.type}:${info.id}`;
     const known = coreMeta.get(info.type, info.id);

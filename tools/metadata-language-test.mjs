@@ -263,7 +263,7 @@ const wide = setup();
 wide.settings.wideContinue = true;
 await wide.metadataSource.refresh(); await wide.coreMeta.refresh(true);
 let wideNode;
-const poster = { querySelector: selector => selector.includes("dx-wide-art") ? wideNode : null, prepend: node => { wideNode = node; node.isConnected = true; }, toggleAttribute() {} };
+const poster = { querySelector: selector => selector.includes("dx-wide-art") ? wideNode : null, prepend: node => { wideNode = node; node.isConnected = true; }, dataset: {} };
 const row = { hasAttribute: () => true, toggleAttribute() {} };
 const wideCard = { ...card, querySelector: () => poster, closest: () => row };
 const domNode = () => ({ dataset: {}, style: {}, classList: { add() {}, remove() {} }, querySelector: () => null, innerHTML: "", isConnected: false, remove() { this.isConnected = false; wideNode = null; } });
