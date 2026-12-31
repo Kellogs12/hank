@@ -80,6 +80,7 @@ struct RootView: View {
                     .padding(.top, 8)
                     .transition(.move(edge: .top).combined(with: .opacity))
                     .onTapGesture { stremio.message = nil }
+                    .onAppear { AccessibilityNotification.Announcement(message).post() }
             }
         }
         .animation(.spring(duration: 0.35), value: stremio.message)

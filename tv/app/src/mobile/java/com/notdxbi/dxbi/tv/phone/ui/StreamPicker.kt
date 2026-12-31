@@ -1,5 +1,7 @@
 package com.notdxbi.dxbi.tv.phone.ui
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectable
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -181,7 +183,7 @@ fun StreamPicker(
 @Composable
 private fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
     Box(
-        Modifier.height(34.dp).clip(CircleShape).background(if (selected) Color.White else Dx.Raised).clickable(onClick = onClick).padding(horizontal = 14.dp),
+        Modifier.height(34.dp).clip(CircleShape).background(if (selected) Color.White else Dx.Raised).selectable(selected, role = Role.Button, onClick = onClick).padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
     ) { Text(label, color = if (selected) Color.Black else Dx.Text, style = MaterialTheme.typography.labelMedium) }
 }
@@ -224,7 +226,7 @@ private fun StreamRow(s: StreamOption, picked: Boolean, cache: Pair<String, Stri
                     Icons.Filled.MoreVert,
                     contentDescription = stringResource(R.string.more_ways_to_play),
                     tint = Dx.Muted,
-                    modifier = Modifier.padding(start = 4.dp).size(22.dp).clip(CircleShape).clickable { menu = true },
+                    modifier = Modifier.clip(CircleShape).clickable(role = Role.Button) { menu = true }.size(44.dp).padding(11.dp),
                 )
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(text = { Text(stringResource(R.string.play_external)) }, onClick = { menu = false; onPlayIn(Phone.Target.External) })

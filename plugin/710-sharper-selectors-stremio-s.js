@@ -251,6 +251,7 @@
     // …and the dx.bi app's (its window has its own buttons: see "THE DX.BI APP" in the theme)
     if (IN_APP) document.documentElement.classList.add("dx-app");
     // …and the app's picture-in-picture window (see miniPlayer)
+    nameLanguage();
     miniPlayer.init();
     // loadSettings applies the cached settings synchronously, so the intro sees the right accent/sound
     const loading = loadSettings();
@@ -281,6 +282,7 @@
     document.addEventListener("focusin", keyNav.onFocus, true);
     if (IN_TV) document.addEventListener("focusin", ringRoom.onFocus, true);
     highlight.start();
+    dialogs.start();
     for (const type of ["pointerdown", "mousedown", "touchstart"]) window.addEventListener(type, onPortalPress, { capture: true, passive: false });
     window.addEventListener("click", onPortalClick, true);
     portalSizer.observe(document.body, { childList: true });

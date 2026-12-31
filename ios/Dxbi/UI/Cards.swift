@@ -1,5 +1,12 @@
 import SwiftUI
 
+extension Title {
+    /** What VoiceOver says for a poster: its name, its place in a Top 10 and whether it's been watched */
+    func spoken(rank: Int? = nil) -> String {
+        [rank.map(String.init), name, watched ? String(localized: "Watched") : nil].compactMap { $0 }.joined(separator: ", ")
+    }
+}
+
 /** A title in a row: its poster, and (Netflix's Top 10) a large number in the corner */
 struct PosterCard: View {
     var title: Title
@@ -35,6 +42,8 @@ struct PosterCard: View {
         .clipShape(.rect(cornerRadius: 18))
         .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(.white.opacity(0.1)))
         .contentShape(.rect(cornerRadius: 18))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title.spoken(rank: rank))
     }
 }
 

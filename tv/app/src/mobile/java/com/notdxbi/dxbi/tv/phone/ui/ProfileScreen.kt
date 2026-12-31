@@ -1,5 +1,7 @@
 package com.notdxbi.dxbi.tv.phone.ui
 
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -190,7 +192,7 @@ private fun WhoIsWatching(stremio: Stremio, viewers: List<Viewer>, current: View
                         onClick = { if (!on) withPin { stremio.chooseViewer(v.id, it, wrongPin) } },
                         onLongClickLabel = stringResource(R.string.remove_viewer, v.name),
                         onLongClick = { if (viewers.size > 1) removing = v },
-                    ).padding(vertical = 4.dp),
+                    ).semantics { selected = on }.padding(vertical = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Box(Modifier.clip(RoundedCornerShape(12.dp)).background(if (on) Color.White else Color.Transparent).padding(2.dp)) {

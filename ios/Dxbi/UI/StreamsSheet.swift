@@ -84,7 +84,7 @@ struct StreamsSheet: View {
     private func pick(_ best: StreamOption) -> some View {
         Button { tap(best) } label: {
             HStack(spacing: 12) {
-                Image(systemName: "play.fill").font(.title2)
+                Image(systemName: "play.fill").font(.title2).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(choices?.sameAsLastTime == true ? "Play · Same as Last Time" : "Play the Best Stream").font(.headline)
                     Text([best.label, best.provider, best.sizeText].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
@@ -92,7 +92,7 @@ struct StreamsSheet: View {
                     if !best.filename.isEmpty { Text(best.filename).font(.footnote).opacity(0.6).lineLimit(2) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                if best.instant { Image(systemName: "bolt.fill").foregroundStyle(.green) }
+                if best.instant { Image(systemName: "bolt.fill").foregroundStyle(.green).accessibilityHidden(true) }
             }
             .padding(16)
             .foregroundStyle(.black)
@@ -128,6 +128,7 @@ struct StreamsSheet: View {
                 }
                 if all.contains(where: \.instant) && all.contains(where: { !$0.instant }) {
                     Button { instantOnly.toggle() } label: { chip(String(localized: "Instant Only"), on: instantOnly, menu: false) }
+                        .accessibilityAddTraits(instantOnly ? .isSelected : [])
                 }
             }
             .padding(.vertical, 4)
@@ -138,7 +139,7 @@ struct StreamsSheet: View {
     private func chip(_ text: String, on: Bool = false, menu: Bool = true) -> some View {
         HStack(spacing: 4) {
             Text(text)
-            if menu { Image(systemName: "chevron.down").font(.caption2.weight(.bold)) }
+            if menu { Image(systemName: "chevron.down").font(.caption2.weight(.bold)).accessibilityHidden(true) }
         }
         .font(.subheadline.weight(.semibold))
         .padding(.horizontal, 14)

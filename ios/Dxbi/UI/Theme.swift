@@ -65,6 +65,8 @@ struct TitleLogo: View {
                     .shadow(color: .black.opacity(0.5), radius: 10)
             }
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title.name)
     }
 }
 
@@ -151,6 +153,9 @@ struct SectionHeader: View {
         }
         .buttonStyle(.plain)
         .disabled(action == nil)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(action == nil ? .isHeader : [.isHeader, .isButton])
         .padding(.horizontal, Dx.gutter)
     }
 }

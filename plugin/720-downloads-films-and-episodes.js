@@ -885,16 +885,16 @@
 
     settingsHtml() {
       const p = this.prefs || { folder: "…", quality: "ask", autoDelete: "off", parallel: 2 };
-      const select = (key, options) => `<select data-pref="${key}">${options.map(([v, l]) => `<option value="${esc(v)}"${String(p[key]) === String(v) ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
+      const select = (key, name, options) => `<select data-pref="${key}" aria-label="${esc(t(name))}">${options.map(([v, l]) => `<option value="${esc(v)}"${String(p[key]) === String(v) ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
       return `<div class="dxd-settings">
         <div class="dxd-set"><div><b>${esc(t("Download folder"))}</b><small>${esc(t("Where new downloads are saved. Ones already saved stay where they are."))} ${p.free > 0 ? esc(t("{size} free there.", { size: this.size(p.free) })) : ""}</small><code>${esc(p.folder)}</code></div>
           <div class="dxd-set-btns"><button class="dxe-btn is-primary" data-a="pickFolder">${esc(t("Change…"))}</button><button class="dxe-btn" data-a="openFolder">${esc(t("Open"))}</button>${p.defaultFolder && p.folder !== p.defaultFolder ? `<button class="dxe-btn" data-a="resetFolder">${esc(t("Use the default"))}</button>` : ""}</div></div>
         <div class="dxd-set"><div><b>${esc(t("Quality"))}</b><small>${esc(t("What the Download buttons save. \"Ask each time\" lets you choose for every download, including picking the exact stream yourself."))}</small></div>
-          ${select("quality", [["ask", t("Ask each time")], ...DL_QUALITIES.map(([v, l]) => [v, t(l)])])}</div>
+          ${select("quality", "Quality", [["ask", t("Ask each time")], ...DL_QUALITIES.map(([v, l]) => [v, t(l)])])}</div>
         <div class="dxd-set"><div><b>${esc(t("Delete watched downloads"))}</b><small>${esc(t("A download counts as watched once you play it to the end in Hank. You can always delete any download yourself."))}</small></div>
-          ${select("autoDelete", [["off", t("Never: I'll delete them")], ["finished", t("As soon as I finish one")], ["day", t("A day after I finish one")]])}</div>
+          ${select("autoDelete", "Delete watched downloads", [["off", t("Never: I'll delete them")], ["finished", t("As soon as I finish one")], ["day", t("A day after I finish one")]])}</div>
         <div class="dxd-set"><div><b>${esc(t("Downloads at once"))}</b><small>${esc(t("More at once can be quicker on a fast connection."))}</small></div>
-          ${select("parallel", [[1, "1"], [2, "2"], [3, "3"], [4, "4"]])}</div>
+          ${select("parallel", "Downloads at once", [[1, "1"], [2, "2"], [3, "3"], [4, "4"]])}</div>
         <p class="dxe-note">${esc(t("Downloads are ordinary video files with their subtitles beside them, so other players can open them too. Debrid and direct streams download fastest; torrents download through Hank's streaming server from the people sharing them."))}</p>
       </div>`;
     },
@@ -1823,6 +1823,7 @@
       document.removeEventListener("focusin", keyNav.onFocus, true);
       document.removeEventListener("focusin", ringRoom.onFocus, true);
       highlight.stop();
+      dialogs.stop();
       keyNav.exit();
       for (const type of ["pointerdown", "mousedown", "touchstart"]) window.removeEventListener(type, onPortalPress, true);
       window.removeEventListener("click", onPortalClick, true);

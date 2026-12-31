@@ -1,5 +1,7 @@
 package com.notdxbi.dxbi.tv.phone
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectable
 import android.net.Uri
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.safeDrawing
@@ -358,10 +360,10 @@ private fun TabBar(tabs: List<Tab>, current: Tab, haze: HazeState, bottom: andro
         tabs.forEach { t ->
             val on = t == current
             Column(
-                Modifier.weight(1f).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onSelect(t) }.padding(vertical = 4.dp),
+                Modifier.weight(1f).selectable(on, interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Tab) { onSelect(t) }.padding(vertical = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Icon(if (on) t.on else t.off, contentDescription = stringResource(t.label), tint = if (on) Dx.Accent else Dx.Muted, modifier = Modifier.size(26.dp))
+                Icon(if (on) t.on else t.off, contentDescription = null, tint = if (on) Dx.Accent else Dx.Muted, modifier = Modifier.size(26.dp))
                 Spacer(Modifier.height(3.dp))
                 Text(
                     stringResource(t.label),
@@ -387,10 +389,10 @@ private fun TabRail(tabs: List<Tab>, current: Tab, onSelect: (Tab) -> Unit) {
         tabs.forEach { t ->
             val on = t == current
             Column(
-                Modifier.fillMaxWidth().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onSelect(t) }.padding(vertical = 8.dp),
+                Modifier.fillMaxWidth().selectable(on, interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Tab) { onSelect(t) }.padding(vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Icon(if (on) t.on else t.off, contentDescription = stringResource(t.label), tint = if (on) Dx.Accent else Dx.Muted, modifier = Modifier.size(26.dp))
+                Icon(if (on) t.on else t.off, contentDescription = null, tint = if (on) Dx.Accent else Dx.Muted, modifier = Modifier.size(26.dp))
                 Spacer(Modifier.height(3.dp))
                 Text(stringResource(t.label), color = if (on) Dx.Text else Dx.Muted, style = MaterialTheme.typography.labelSmall, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
             }

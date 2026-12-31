@@ -477,7 +477,7 @@ private fun Action(icon: ImageVector, label: String, enabled: Boolean = true, on
         Modifier.clip(RoundedCornerShape(8.dp)).clickable(enabled = enabled, onClick = onClick).padding(horizontal = 4.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(icon, contentDescription = label, tint = if (enabled) Dx.Text else Dx.Faint, modifier = Modifier.size(26.dp))
+        Icon(icon, contentDescription = null, tint = if (enabled) Dx.Text else Dx.Faint, modifier = Modifier.size(26.dp))
         Spacer(Modifier.height(4.dp))
         Text(label, color = Dx.Muted, style = MaterialTheme.typography.bodySmall, maxLines = 1)
     }

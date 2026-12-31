@@ -69,7 +69,8 @@ struct PlayerScreen: View {
         hideTask?.cancel()
         hideTask = Task {
             try? await Task.sleep(for: .seconds(4))
-            if !Task.isCancelled && !playback.paused && scrubbing == nil { visible = false }
+            // (with VoiceOver they stay: finding a button takes longer than that)
+            if !Task.isCancelled && !playback.paused && scrubbing == nil && !UIAccessibility.isVoiceOverRunning { visible = false }
         }
     }
 
@@ -461,6 +462,12 @@ private struct Scrubber: View {
             .animation(.snappy(duration: 0.15), value: dragging)
         }
         .frame(height: 30)
+        .accessibilityElement()
+        .accessibilityLabel("Seek bar")
+        .accessibilityValue(Duration.seconds(max(position, 0)).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide)))
+        .accessibilityAdjustableAction { direction in
+            onScrub(min(max(position + (direction == .increment ? 10 : -10), 0), max(duration, 0)), true)
+        }
     }
 }
 

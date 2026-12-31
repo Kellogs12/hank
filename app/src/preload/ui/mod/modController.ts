@@ -8,6 +8,7 @@ import { settingsAPI } from "../../api/settings";
 import { isNewLayout } from "../settings/newSettings";
 import { pluginOptionsModal } from "../../../components/plugin-settings-modal/pluginSettingsModal";
 import PluginSettingSchema from "../../../interfaces/PluginSettingSchema";
+import { makeAccessible } from "../accessibility";
 
 const logger = getLogger("ModController");
 
@@ -154,6 +155,7 @@ export const modController = {
 
                     const modalElement = document.getElementById(modalId);
                     if (!modalElement) return;
+                    makeAccessible(modalElement);
                     pluginOptionsModal.wire(modalElement);
 
                     const toggles = modalElement.querySelectorAll('.plugin-setting-toggle');

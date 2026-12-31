@@ -77,6 +77,10 @@
   let uiLang = (() => {
     try { return uiLanguage(JSON.parse(localStorage.getItem("profile") || "null")?.settings?.interfaceLanguage); } catch (_) { return -1; }
   })();
+  // Screen readers pick their voice by the page's language, which Stremio leaves out
+  const nameLanguage = () => { document.documentElement.lang = uiLang < 0 ? "en" : ["es", "fr", "de", "pt-BR", "it"][uiLang]; };
+  // "Reduce motion" on this device: nothing starts moving by itself
+  const calm = () => !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   let uiTable = null;
   function t(text, vars) {
     let out = text;

@@ -58,7 +58,7 @@ function setup() {
     };
     const realDate = Date;
     class Clock extends realDate { static now() { return now; } }
-    const document = { querySelector: () => null, querySelectorAll: () => [] };
+    const document = { documentElement: {}, querySelector: () => null, querySelectorAll: () => [] };
     const api = vm.runInNewContext(code, {
         URL, AbortSignal, Date: Clock, Promise, setTimeout: (fn, delay) => setTimeout(fn, delay === 900 || delay === 1200 ? 1 : delay), clearTimeout, settings, fetch,
         localStorage: { getItem: k => persisted.get(k) ?? null, setItem: (k, v) => persisted.set(k, v), removeItem: k => persisted.delete(k) },

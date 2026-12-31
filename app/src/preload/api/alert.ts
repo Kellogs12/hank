@@ -1,6 +1,7 @@
 import { ipcRenderer } from 'electron';
 import { getPromptModalTemplate } from '../../components/prompt-modal/promptModal';
 import { IPC_CHANNELS } from '../../constants';
+import { makeAccessible } from "../ui/accessibility";
 
 export const alertAPI = {
     showAlert: (alertType: string, title: string, message: string, buttons: string[]) => {
@@ -14,6 +15,7 @@ export const alertAPI = {
             document.body.insertAdjacentHTML('beforeend', html);
 
             const modal = document.getElementById(modalId);
+            makeAccessible(modal);
             const input = document.getElementById(`${modalId}-input`) as HTMLInputElement;
             const cancelBtn = document.getElementById(`${modalId}-cancel`);
             const saveBtn = document.getElementById(`${modalId}-save`);

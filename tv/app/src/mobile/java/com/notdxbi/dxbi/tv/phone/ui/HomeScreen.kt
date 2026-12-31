@@ -1,5 +1,7 @@
 package com.notdxbi.dxbi.tv.phone.ui
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectable
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -240,7 +242,7 @@ fun Pill(selected: Boolean, onClick: () -> Unit, content: @Composable () -> Unit
             .clip(CircleShape)
             .background(if (selected) Color.White.copy(alpha = 0.18f) else Color.Transparent)
             .border(1.dp, Color.White.copy(alpha = if (selected) 0f else 0.55f), CircleShape)
-            .clickable(onClick = onClick)
+            .selectable(selected, role = Role.Button, onClick = onClick)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) { content() }
@@ -251,8 +253,10 @@ private fun Billboard(slides: List<Title>, onOpen: (Title) -> Unit, onPlay: (Tit
     val pager = rememberPagerState { slides.size }
     val wide = billboardShape() > 1f
     // turns by itself, like the big screen's billboard
-    LaunchedEffect(slides.size) {
-        while (slides.size > 1) {
+    // (not with a screen reader, which would lose its place, or with the phone's animations off)
+    val still = calm()
+    LaunchedEffect(slides.size, still) {
+        while (slides.size > 1 && !still) {
             delay(8000)
             pager.animateScrollToPage((pager.currentPage + 1) % slides.size)
         }

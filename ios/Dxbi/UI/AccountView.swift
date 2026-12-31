@@ -211,7 +211,7 @@ struct AddonsView: View {
                     if !addon.isProtected {
                         Button(role: .destructive) { act(addon.transportUrl) { await stremio.uninstall(addon) } } label: { Label("Uninstall", systemImage: "trash") }
                     }
-                } label: { Image(systemName: "ellipsis.circle").font(.title3) }
+                } label: { Image(systemName: "ellipsis.circle").font(.title3).accessibilityLabel("More") }
             } else {
                 Button("Get") { act(addon.transportUrl) { await stremio.install(addon) } }
                     .dxGlassButton()

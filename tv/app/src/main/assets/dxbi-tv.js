@@ -107,6 +107,8 @@
     // (a phone on its side too: 1280 pixels across made everything tiny there)
     VIEWPORT = PHONE ? "width=device-width, initial-scale=1, user-scalable=no" : "width=1280, user-scalable=no";
     document.documentElement.classList.toggle("dx-phone", PHONE);
+    // (the phone apps draw their own screens over this page: a screen reader read out both)
+    if (PHONE && document.body) document.body.inert = true;
     document.documentElement.classList.toggle("dx-upright", upright());
     let meta = document.querySelector('meta[name="viewport"]');
     if (!meta) {
@@ -268,7 +270,7 @@
       el.innerHTML = `<div class="dxtv-sheet" role="dialog">
         <h2>${esc(title)}</h2>${message ? `<p>${esc(String(message).replace(/<[^>]+>/g, ""))}</p>` : ""}
         ${qr ? `<svg class="dxtv-qr" viewBox="-4 -4 37 37" aria-hidden="true"><path d="${qr}"/></svg>` : ""}
-        ${input != null ? `<input type="text" value="${esc(input)}">` : ""}
+        ${input != null ? `<input type="text" aria-label="${esc(title)}" value="${esc(input)}">` : ""}
         <div class="dxtv-buttons">${buttons.map((b, i) => `<button class="dxtv-btn" data-i="${i}">${esc(b)}</button>`).join("")}</div>
       </div>`;
       const field = el.querySelector("input");

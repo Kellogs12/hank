@@ -20,6 +20,7 @@ import { settingsAPI } from "../../api/settings";
 import PluginOption from "../../../interfaces/PluginSettingSchema";
 import { getThemeIcon, getPluginIcon, getAboutIcon } from "../../../utils/icons";
 import { getLogger } from "../../../utils/logger";
+import { makeAccessible } from "../accessibility";
 
 const logger = getLogger("NewSettings");
 
@@ -128,6 +129,7 @@ export function ensure(fill: () => void): void {
     ensureNav(classes);
     if (!enhanced) {
         enhanced = createEnhanced(classes);
+        makeAccessible(enhanced);
         built = false;
     }
     if (enhanced.parentElement !== pane) pane.appendChild(enhanced);
@@ -288,6 +290,7 @@ function ensureStyle(): void {
     #enhanced .dxn-select, #enhanced .dxn-input { width: 100%; height: 2.6rem; padding: 0 2.4rem 0 1.1rem; box-sizing: border-box; border: 0; border-radius: 2.7rem; background: rgba(255,255,255,.05); color: inherit; font: inherit; outline: none; appearance: none; cursor: pointer; text-overflow: ellipsis; }
     #enhanced .dxn-input { padding-right: 1.1rem; cursor: text; }
     #enhanced .dxn-select:hover, #enhanced .dxn-input:hover { background: rgba(255,255,255,.08); }
+    #enhanced .button-container-zVLH6:focus-visible { outline: 2px solid #fff !important; outline-offset: 2px; }
     #enhanced .dxn-select:focus-visible, #enhanced .dxn-input:focus { background: rgba(255,255,255,.1); }
     #enhanced .dxn-select option { background: #1b1b22; color: #fff; }
     #enhanced .dxn-row.is-hidden, #enhanced .dxn-section.is-hidden { display: none; }

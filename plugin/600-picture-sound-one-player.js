@@ -730,7 +730,7 @@
         </div>
         <div class="dxt-sec">
           <div class="dxt-label">${esc(t("Second subtitles"))}</div>
-          <select class="dxt-select">
+          <select class="dxt-select" aria-label="${esc(t("Second subtitles"))}">
             <option value="">${esc(t("Off"))}</option>
             ${langs.map(([code, name]) => `<option value="${esc(code)}"${code === p.sub2 ? " selected" : ""}>${esc(name)}</option>`).join("")}
           </select>

@@ -1,5 +1,7 @@
 package com.notdxbi.dxbi.tv.phone.ui
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -185,8 +187,8 @@ private fun QualityDialog(ask: Downloader.Ask, canChoose: Boolean, onDismiss: ()
                     }
                 }
                 item {
-                    Row(Modifier.fillMaxWidth().clickable { always = !always }, verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(always, { always = it }, colors = CheckboxDefaults.colors(checkedColor = Dx.Accent))
+                    Row(Modifier.fillMaxWidth().toggleable(always, role = Role.Checkbox) { always = it }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(always, null, colors = CheckboxDefaults.colors(checkedColor = Dx.Accent))
                         Text(stringResource(R.string.always_this_quality), color = Dx.Muted, style = MaterialTheme.typography.bodySmall)
                     }
                 }
@@ -359,12 +361,12 @@ private fun DownloadSettings() {
             ) { Downloads.setAutoDelete(context, it) }
         }
         item {
-            Row(Modifier.fillMaxWidth().clickable { Downloads.setWifiOnly(context, !s.wifiOnly) }.padding(horizontal = Gutter, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().toggleable(s.wifiOnly, role = Role.Switch) { Downloads.setWifiOnly(context, it) }.padding(horizontal = Gutter, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.wifi_only), color = Dx.Text, style = MaterialTheme.typography.titleSmall)
                     Text(stringResource(R.string.wifi_only_note), color = Dx.Faint, style = MaterialTheme.typography.bodySmall)
                 }
-                Switch(s.wifiOnly, { Downloads.setWifiOnly(context, it) }, colors = SwitchDefaults.colors(checkedTrackColor = Dx.Accent, checkedThumbColor = Color.White, uncheckedTrackColor = Dx.Raised))
+                Switch(s.wifiOnly, null, colors = SwitchDefaults.colors(checkedTrackColor = Dx.Accent, checkedThumbColor = Color.White, uncheckedTrackColor = Dx.Raised))
             }
         }
         item {

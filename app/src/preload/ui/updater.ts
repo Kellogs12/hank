@@ -3,6 +3,7 @@ import { IPC_CHANNELS } from "../../constants";
 import { getLogger } from "../../utils/logger";
 import Helpers from "../../utils/Helpers";
 import { alertAPI } from "../api/alert";
+import { makeAccessible } from "./accessibility";
 
 // The "Update available" popup. The main process (core/Updater.ts) looks for the release, and downloads,
 // checks and opens it.
@@ -38,6 +39,7 @@ export async function checkForUpdates(viewerAsked: boolean): Promise<void> {
         // (at startup the answer can come before Stremio has drawn its first page)
         const modals = await Helpers.waitForElm(".modals-container", 30000);
         modals.innerHTML = html;
+        makeAccessible(document.getElementById("updateModalContainer"));
         document.getElementById("updateModalContainer")?.querySelectorAll("[data-dismiss]")
             .forEach((el) => el.addEventListener("click", () => skip(latest)));
         const button = document.getElementById("download-update");
