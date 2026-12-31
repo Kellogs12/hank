@@ -1,15 +1,17 @@
 # Changelog
 
-## 3.9.1
-
-### All apps
-- **Live channels look right on Home.** Their logos were blown up to fill a square, which cut names off. Each logo now sits whole on a TV-shaped card, with the channel's name below, and an addon with wide artwork for its channels gets it edge to edge. The hover card shows a channel's logo once, not on top of itself.
-- **Shorter row names.** Rows no longer end in "- TV channel", or repeat themselves ("Star Wars Saga - StarWars").
+## Unreleased
 
 ### TV
 - **Something is always highlighted.** Opening a title, going Back or hiding a title left nothing lit until the next press, which then started from the top of the page. Now Home starts on *Play*, a title on its first episode or best stream, and Back returns to the title you opened.
 - **Up from search results reaches the search box.** It did nothing once Home had been open, which is always.
 - **The remote follows the sorted stream list.** With the streams sorted, Up from the top one jumped down a row, and the sort and filter buttons couldn't be reached.
+
+## 3.9.1
+
+### All apps
+- **Live channels look right on Home.** Their logos were blown up to fill a square, which cut names off. Each logo now sits whole on a TV-shaped card, with the channel's name below, and an addon with wide artwork for its channels gets it edge to edge. The hover card shows a channel's logo once, not on top of itself.
+- **Shorter row names.** Rows no longer end in "- TV channel", or repeat themselves ("Star Wars Saga - StarWars").
 
 ## 3.9.0
 
