@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### All apps
+- **Live channels look right on Home.** Their logos were blown up to fill a square, which cut names off. Each logo now sits whole on a TV-shaped card, with the channel's name below, and an addon with wide artwork for its channels gets it edge to edge. The hover card shows a channel's logo once, not on top of itself.
+- **Shorter row names.** Rows no longer end in "- TV channel", or repeat themselves ("Star Wars Saga - StarWars").
+
 ## 3.9.0
 
 ### All apps

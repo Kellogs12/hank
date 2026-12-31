@@ -35,10 +35,14 @@
       const t = box.querySelector(':scope > [class*="title"]') || box;
       const node = [...t.childNodes].find((n) => n.nodeType === 3 && n.nodeValue.trim());
       if (!node) continue;
-      const m = /^(.+) - (Movie|Series)$/.exec(node.nodeValue);
-      // (a name that already says it, "Public Domain Movies", keeps just the name)
+      const m = /^(.+) - (.+)$/.exec(node.nodeValue);
       if (!m) continue;
-      node.nodeValue = /\b(movies?|films?|series|shows?|anime)\b/i.test(m[1]) ? m[1] : `${m[1]} ${ROW_TYPE_NAMES[m[2]]}`;
+      const plain = (x) => x.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+      // (a name that already says it, "Public Domain Movies" or "Star Wars Saga - StarWars", keeps just
+      // the name; so do channels, whose cards say what they are)
+      if (ROW_TYPE_NAMES[m[2]]) node.nodeValue = /\b(movies?|films?|series|shows?|anime)\b/i.test(m[1]) ? m[1] : `${m[1]} ${ROW_TYPE_NAMES[m[2]]}`;
+      else if (m[2] === "TV channel" || (plain(m[2]) && plain(m[1]).includes(plain(m[2])))) node.nodeValue = m[1];
+      else continue;
       // (its tooltip too, where it has one)
       if (box.title && box.title !== node.nodeValue) box.title = node.nodeValue;
     }
@@ -73,6 +77,17 @@
     const info = cardInfo(card);
     const poster = card.querySelector('[class*="poster-container"]');
     if (!info || !poster) return;
+    // a channel's picture is wide artwork, or just its logo
+    const channel = info.type !== "tv" ? "" : /poster-shape-landscape/.test(card.className) ? "art" : "logo";
+    const mark = (el, name) => {
+      if ((el.dataset[name] || "") === channel) return;
+      if (channel) el.dataset[name] = channel;
+      else delete el.dataset[name];
+    };
+    mark(poster, "dxChannel");
+    // (the row too: its cards still off screen aren't decorated yet, and would hold the row at a square's height)
+    const line = card.closest('[class*="meta-row"]:not([class*="continue-watching-row"]) > [class*="meta-items-container"]');
+    if (line) mark(line, "dxChannels");
     crisp.card(card);
     const key = `${info.type}:${info.id}`;
     const known = coreMeta.get(info.type, info.id);
