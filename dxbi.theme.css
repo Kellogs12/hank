@@ -726,6 +726,31 @@ body:not(.dx-discover-picked) #app [class*="discover-content"] [class*="meta-ite
     display: none;
 }
 
+/* Live channels: their "poster" is a logo, or a wide banner. Filling a square with it cut the name off,
+   so it sits whole on a TV-shaped tile, with the channel's name below (many channels share one picture).
+   The tile is light enough for dark logos, and dark enough for white ones. */
+#app [class*="meta-item-container"] [class*="poster-container"][data-dx-channel],
+#app [data-dx-channels] [class*="meta-item-container"] [class*="poster-container"] {
+    padding-top: 56.25% !important;
+    background: linear-gradient(160deg, #565b68, #353943);
+}
+
+#app [class*="meta-item-container"] [data-dx-channel] [class*="poster-image-layer"] {
+    padding: 6% 9%;
+    box-sizing: border-box;
+}
+
+#app [class*="meta-item-container"] [data-dx-channel] [class*="poster-image"]:is(img) {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+#app [class*="board-content-"]:not([class*="board-content-container"]) [class*="meta-row"] [class*="meta-item-container"] [data-dx-channel] ~ [class*="title-bar-container"],
+#app [class*="search-content"] [class*="meta-row"] [class*="meta-item-container"] [data-dx-channel] ~ [class*="title-bar-container"] {
+    display: flex;
+}
+
 /* Progress */
 #app [class*="meta-item-container"] [class*="progress-bar-layer"] {
     left: 0.6rem;
@@ -1648,6 +1673,26 @@ html[data-dx-lite] .dx-hero-dot.is-active::after {
 
 .dx-preview-media.has-logo .dx-preview-name {
     display: none;
+}
+
+/* a channel without a picture of its own: its logo once, whole, above its name */
+.dx-preview-media.is-channel {
+    background: linear-gradient(160deg, #565b68, #353943);
+}
+
+.dx-preview-media.is-channel img {
+    left: 15%;
+    top: 9%;
+    width: 70%;
+    height: 58%;
+    max-width: none;
+    max-height: none;
+    object-position: center;
+    filter: none;
+}
+
+.dx-preview-media.is-channel .dx-preview-name {
+    display: block;
 }
 
 

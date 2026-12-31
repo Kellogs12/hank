@@ -85,3 +85,19 @@ const from = plugin.indexOf("  function artworkUrl(");
 const artworkUrl = new Function(`${plugin.slice(from, plugin.indexOf("\n  }\n", from) + 4)}; return artworkUrl;`)();
 assert.ok(!/["']/.test(artworkUrl(`https://x/a.jpg" onmouseover="alert(1)//`)), "quotes can't close the attribute");
 console.log("PASS the hover card's poster can't add markup");
+
+// Row names: Stremio adds the type ("Popular - Movie"); it goes, or reads better, when it says nothing new
+const rowFrom = plugin.indexOf("  const ROW_TYPE_NAMES = ");
+const rowCode = plugin.slice(rowFrom, plugin.indexOf("\n  }\n", rowFrom) + 4);
+const rowName = (name) => {
+  const node = { nodeType: 3, nodeValue: name };
+  const box = { querySelector: () => null, childNodes: [node] };
+  new Function("document", `${rowCode}; rowTitles();`)({ querySelectorAll: () => [box] });
+  return node.nodeValue;
+};
+for (const [from, to] of [
+  ["Popular - Movie", "Popular Films"], ["Public Domain Movies - Movie", "Public Domain Movies"],
+  ["Live Now: Australia - TV channel", "Live Now: Australia"], ["Star Wars Saga - StarWars", "Star Wars Saga"],
+  ["MCU Chronological Order - Marvel", "MCU Chronological Order - Marvel"], ["Top - 日本", "Top - 日本"],
+]) assert.equal(rowName(from), to);
+console.log("PASS row names drop a type that says nothing new");
