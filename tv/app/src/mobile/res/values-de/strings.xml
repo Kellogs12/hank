@@ -435,4 +435,16 @@
         <item quantity="other">%1$d Serien</item>
     </plurals>
     <string name="stats_privacy">Die Statistik bleibt auf diesem Handy (gespeichert mit Hanks Daten). Nur echte Wiedergabezeit zählt.</string>
+    <string name="about_hank">Über Hank</string>
+    <string name="about_note">Version, Bedingungen, Datenschutz und Lizenzen</string>
+    <string name="about_version">Version %1$s</string>
+    <string name="about_what">Mit Hank stöberst und schaust du in Stremio. Hank hostet und verlinkt keine Filme, Serien oder Streams: Sie kommen von den Addons, die du installierst, und für die bist du verantwortlich.</string>
+    <string name="about_not_affiliated">Hank steht in keiner Verbindung zu Stremio, Netflix, dx.bi oder einem der Dienste, mit denen es funktioniert.</string>
+    <string name="about_licence_text">Freie Software unter der GNU General Public License, Version 3 oder neuer, ohne Gewährleistung. Du darfst sie unter derselben Lizenz weitergeben und ändern.</string>
+    <string name="about_based_on">Basiert auf %1$s.</string>
+    <string name="about_terms">Nutzungsbedingungen</string>
+    <string name="about_privacy">Datenschutz</string>
+    <string name="about_licence">Lizenz</string>
+    <string name="about_parts">Teile von anderen</string>
+    <string name="about_source">Quellcode</string>
 </resources>

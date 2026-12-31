@@ -29,6 +29,11 @@ targets:
       # The engine the app runs underneath: the same scripts the Android apps use
       - path: ../dxbi.plugin.js
         buildPhase: resources
+      # The GPL asks for the licence and notices to come with the app
+      - path: ../LICENSE
+        buildPhase: resources
+      - path: ../NOTICE.md
+        buildPhase: resources
       - path: ../tv/app/src/main/assets/dxbi-tv.js
         buildPhase: resources
       - path: ../tv/app/src/mobile/assets/dxbi-engine.js

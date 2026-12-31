@@ -11,6 +11,7 @@
 - **Each viewer keeps their own subtitles.** Style, font, size, position and colours now follow whoever is watching, on each device. A new viewer starts with the look in use. Languages are still shared.
 - **Screen readers and keyboards can use Hank.** Dialogs have names, take the focus, keep Tab inside and give the focus back when they close. In the desktop app, the switches and buttons on Hank's own settings pages can be reached and pressed from the keyboard. On phones, switches, tabs and filters say whether they're on, posters are read by name, and the page working behind the app is no longer read out.
 - **Reduce motion is respected.** With it on, Home's featured titles stop turning by themselves, and trailers don't start on their own. The same goes for phones with a screen reader on.
+- **About Hank.** Every app now has a page with its version, what Hank is and isn't, and the terms, privacy policy, licence and source code. It's in the profile menu, and in Settings on TV, where a code opens the full texts on your phone.
 
 ### iPhone
 - **The search box is always there.** Search hid it until you pulled the page down.

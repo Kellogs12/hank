@@ -398,6 +398,7 @@
       // (the desktop app's Settings are its own, so the setup is here too)
       items.push(make("Guided setup", ICONS.check, grown(() => guidedSetup.open())));
       items.push(make("Report a problem", ICONS.bug, () => report.open()));
+      items.push(make("About Hank", ICONS.info, () => about.open()));
       template.before(...items);
     },
   };

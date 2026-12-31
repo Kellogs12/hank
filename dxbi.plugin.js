@@ -8721,6 +8721,8 @@
   .dxe-move svg { width: 1rem; height: 1rem; }
   .dxe-foot { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: 1rem 1.4rem 1.3rem; }
   .dxe-foot .dxe-spacer { flex: 1; }
+  .dxe-about p { margin: 0 0 .8rem; padding: 0 1.4rem; color: rgba(255,255,255,.75); font-size: .9rem; line-height: 1.55; }
+  .dxe-about a { text-decoration: none; }
   .dxe-btn { height: 2.5rem; padding: 0 1rem; display: inline-flex; align-items: center; gap: .4rem; border: 0; border-radius: .5rem; background: rgba(255,255,255,.1); color: #fff; font: 700 .86rem Inter, system-ui, sans-serif !important; cursor: pointer; }
   .dxe-btn:hover, .dxe-btn:focus-visible { background: rgba(255,255,255,.17); }
   .dxe-btn.is-primary { background: var(--dx-accent, #e50914); }
@@ -12896,6 +12898,45 @@
   };
 
   // ---------------------------------------------------------------------------
+  // About Hank: its version, what it is and isn't, and the terms, privacy policy, licence and source.
+  // (The phone apps have their own page with the same text: AboutScreen.kt, AboutView.swift)
+  // ---------------------------------------------------------------------------
+  const about = {
+    version: PLUGIN_VERSION,
+    REPO: "https://github.com/Kellogs12/hank",
+    links: () => [
+      [t("Terms of use"), "/blob/main/TERMS.md"],
+      [t("Privacy"), "/blob/main/PRIVACY.md"],
+      [t("Licence"), "/blob/main/LICENSE"],
+      [t("Parts by others"), "/blob/main/NOTICE.md"],
+      [t("Source code"), ""],
+    ].map(([name, path]) => [name, about.REPO + path]),
+    text: () => [
+      t("Hank is a way to browse and play in Stremio. It hosts and links to no films, shows or streams: they come from the addons you install, and you're responsible for those."),
+      t("Hank isn't affiliated with Stremio, Netflix, dx.bi or any service it works with."),
+      "This product uses the TMDB API but is not endorsed or certified by TMDB.", // (TMDB's own wording)
+      t("Free software under the GNU General Public License, version 3 or later, with no warranty. You can share and change it under the same licence.") + " " + t("Based on {name}.", { name: "dx.bi, Copyright (C) 2026 dx.bi" }),
+    ],
+
+    open() {
+      if (window.__dxbiTv && window.__dxbiTv.about) return window.__dxbiTv.about();
+      ensureExtrasStyle();
+      document.querySelectorAll(".dxe-about").forEach((n) => n.remove());
+      const el = document.createElement("div");
+      el.className = "dxe-modal dxe-about";
+      el.innerHTML = `
+        <div class="dxe-sheet" role="dialog" aria-label="${esc(t("About Hank"))}">
+          <div class="dxe-head"><b>${esc(t("About Hank"))}<small>${esc(t("Version {version}", { version: PLUGIN_VERSION }))}</small></b><button class="dxe-btn" data-act="close">${esc(t("Close"))}</button></div>
+          <div class="dxe-section">${this.text().map((p) => `<p>${esc(p)}</p>`).join("")}</div>
+          <div class="dxe-foot">${this.links().map(([name, url]) => `<a class="dxe-btn" href="${esc(url)}" target="_blank" rel="noreferrer">${esc(name)}</a>`).join("")}</div>
+        </div>`;
+      const close = () => el.remove();
+      el.addEventListener("click", (e) => { if (e.target === el || e.target.closest("[data-act=close]")) close(); });
+      el.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } });
+      document.body.append(el);
+    },
+  };
+  // ---------------------------------------------------------------------------
   // Watch stats: real viewing time, counted while a video is actually playing
   // ---------------------------------------------------------------------------
 
@@ -14623,6 +14664,7 @@
       // (the desktop app's Settings are its own, so the setup is here too)
       items.push(make("Guided setup", ICONS.check, grown(() => guidedSetup.open())));
       items.push(make("Report a problem", ICONS.bug, () => report.open()));
+      items.push(make("About Hank", ICONS.info, () => about.open()));
       template.before(...items);
     },
   };
@@ -21648,6 +21690,7 @@
     episodes,
     calendarFill,
     report,
+    about,
     // the app's own player: seconds just spent watching (Watch stats)
     statsPlayed: (sec) => stats.played(sec),
     // Scrobble hooks: on(fn) for trackers; emit(action, { type, metaId, videoId }, progress) from Hank's own players
@@ -22944,6 +22987,19 @@ vec4 hook() {
       "Debrid accounts": ["Cuentas debrid", "Comptes debrid", "Debrid-Konten", "Contas debrid", "Account debrid"],
       "Downloads": ["Descargas", "Téléchargements", "Downloads", "Downloads", "Download"],
       "Customise Home": ["Personalizar Inicio", "Personnaliser l’Accueil", "Startseite anpassen", "Personalizar o Início", "Personalizza la Home"],
+      "About Hank": ["Acerca de Hank", "À propos de Hank", "Über Hank", "Sobre o Hank", "Informazioni su Hank"],
+      "Version, terms, privacy and licences": ["Versión, condiciones, privacidad y licencias", "Version, conditions, confidentialité et licences", "Version, Bedingungen, Datenschutz und Lizenzen", "Versão, termos, privacidade e licenças", "Versione, termini, privacy e licenze"],
+      "Version {version}": ["Versión {version}", "Version {version}", "Version {version}", "Versão {version}", "Versione {version}"],
+      "Hank is a way to browse and play in Stremio. It hosts and links to no films, shows or streams: they come from the addons you install, and you're responsible for those.": ["Hank es una forma de explorar y reproducir en Stremio. No aloja ni enlaza películas, series ni streams: vienen de los addons que instalas, y tú eres responsable de ellos.", "Hank est une façon de parcourir et de lire dans Stremio. Il n’héberge aucun film, série ou flux et n’y renvoie pas : ils viennent des addons que vous installez, et vous en êtes responsable.", "Mit Hank stöberst und schaust du in Stremio. Hank hostet und verlinkt keine Filme, Serien oder Streams: Sie kommen von den Addons, die du installierst, und für die bist du verantwortlich.", "O Hank é uma forma de navegar e reproduzir no Stremio. Ele não hospeda nem aponta para filmes, séries ou streams: eles vêm dos addons que você instala, e você é responsável por eles.", "Hank è un modo per sfogliare e riprodurre in Stremio. Non ospita né collega film, serie o streaming: arrivano dagli addon che installi, e ne sei responsabile tu."],
+      "Hank isn't affiliated with Stremio, Netflix, dx.bi or any service it works with.": ["Hank no está afiliado a Stremio, Netflix, dx.bi ni a ningún servicio con el que funciona.", "Hank n’est affilié ni à Stremio, ni à Netflix, ni à dx.bi, ni à aucun service avec lequel il fonctionne.", "Hank steht in keiner Verbindung zu Stremio, Netflix, dx.bi oder einem der Dienste, mit denen es funktioniert.", "O Hank não é afiliado ao Stremio, à Netflix, ao dx.bi nem a nenhum serviço com que funciona.", "Hank non è affiliato a Stremio, Netflix, dx.bi o ad altri servizi con cui funziona."],
+      "Free software under the GNU General Public License, version 3 or later, with no warranty. You can share and change it under the same licence.": ["Software libre bajo la Licencia Pública General de GNU, versión 3 o posterior, sin garantía. Puedes compartirlo y modificarlo con la misma licencia.", "Logiciel libre sous licence publique générale GNU, version 3 ou ultérieure, sans garantie. Vous pouvez le partager et le modifier sous la même licence.", "Freie Software unter der GNU General Public License, Version 3 oder neuer, ohne Gewährleistung. Du darfst sie unter derselben Lizenz weitergeben und ändern.", "Software livre sob a Licença Pública Geral GNU, versão 3 ou posterior, sem garantia. Você pode compartilhar e modificar sob a mesma licença.", "Software libero con licenza GNU General Public License, versione 3 o successiva, senza garanzia. Puoi condividerlo e modificarlo con la stessa licenza."],
+      "Based on {name}.": ["Basado en {name}.", "Basé sur {name}.", "Basiert auf {name}.", "Baseado em {name}.", "Basato su {name}."],
+      "Terms of use": ["Condiciones de uso", "Conditions d’utilisation", "Nutzungsbedingungen", "Termos de uso", "Termini d’uso"],
+      "Privacy": ["Privacidad", "Confidentialité", "Datenschutz", "Privacidade", "Privacy"],
+      "Licence": ["Licencia", "Licence", "Lizenz", "Licença", "Licenza"],
+      "Parts by others": ["Partes de terceros", "Éléments de tiers", "Teile von anderen", "Partes de terceiros", "Parti di terzi"],
+      "Source code": ["Código fuente", "Code source", "Quellcode", "Código-fonte", "Codice sorgente"],
+      "Scan this with your phone for the terms, privacy policy, licence and source code, or go to {link}": ["Escanea esto con el móvil para ver las condiciones, la política de privacidad, la licencia y el código fuente, o ve a {link}", "Scannez ceci avec votre téléphone pour lire les conditions, la politique de confidentialité, la licence et le code source, ou allez sur {link}", "Scanne das mit deinem Handy für Bedingungen, Datenschutz, Lizenz und Quellcode, oder geh auf {link}", "Escaneie com o celular para ver os termos, a política de privacidade, a licença e o código-fonte, ou acesse {link}", "Scansiona con il telefono per termini, privacy, licenza e codice sorgente, oppure vai su {link}"],
       "Report a problem": ["Informar de un problema", "Signaler un problème", "Problem melden", "Relatar um problema", "Segnala un problema"],
       "End": ["Fin", "Fin", "Ende", "Fim", "Fine"],
       "Sleep timer: at the end of this one": ["Temporizador: al final de este", "Minuterie de veille : à la fin de celui-ci", "Sleep-Timer: am Ende von diesem", "Timer de desligamento: no fim deste", "Timer di spegnimento: alla fine di questo"],

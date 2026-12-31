@@ -134,6 +134,8 @@ androidComponents {
 
 val copyPlugin by tasks.registering(Copy::class) {
     from(pluginFile)
+    // the GPL asks for the licence and notices to come with the app
+    from(rootProject.file("../LICENSE"), rootProject.file("../NOTICE.md"))
     into(layout.buildDirectory.dir("generated/dxbiAssets"))
 }
 tasks.named("preBuild") { dependsOn(copyPlugin) }

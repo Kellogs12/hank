@@ -1033,6 +1033,7 @@
     episodes,
     calendarFill,
     report,
+    about,
     // the app's own player: seconds just spent watching (Watch stats)
     statsPlayed: (sec) => stats.played(sec),
     // Scrobble hooks: on(fn) for trackers; emit(action, { type, metaId, videoId }, progress) from Hank's own players
