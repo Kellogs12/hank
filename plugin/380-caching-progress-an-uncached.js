@@ -241,6 +241,7 @@
       });
       el.addEventListener("click", (e) => {
         if (e.target === el || e.target.closest("[data-act=close]")) this.close();
+        if (e.target.closest("[data-act=browse]")) { this.close(); location.hash = "#/discover"; }
         if (e.target.closest("[data-act=who]")) {
           this.close();
           whoIsWatching.open();
@@ -326,7 +327,7 @@
           <div class="dxe-cols">
             <div class="dxe-section"><div class="dxe-label">${esc(t("Most watched in {year}", { year }))}</div>
               ${top.length ? `<div class="dxe-top">${top.map((x, i) => `
-                <div class="dxe-top-row"><span class="dxe-num">${i + 1}</span>${x.p && /^https:/.test(x.p) ? `<img src="${esc(x.p)}" alt="" loading="lazy">` : '<div class="dxe-ph"></div>'}<div class="dxe-name">${esc(x.n || t("Untitled"))}<span>${esc(x.type === "series" ? t("Series") : t("Film"))} · ${esc(hoursText(x.ys))}</span></div></div>`).join("")}</div>` : `<p class="dxe-empty">${esc(t("Nothing yet this year. Start watching and it shows up here."))}</p>`}
+                <div class="dxe-top-row"><span class="dxe-num">${i + 1}</span>${x.p && /^https:/.test(x.p) ? `<img src="${esc(x.p)}" alt="" loading="lazy">` : '<div class="dxe-ph"></div>'}<div class="dxe-name">${esc(x.n || t("Untitled"))}<span>${esc(x.type === "series" ? t("Series") : t("Film"))} · ${esc(hoursText(x.ys))}</span></div></div>`).join("")}</div>` : `<p class="dxe-empty">${esc(t("Nothing yet this year. Start watching and it shows up here."))}</p><div class="dxe-next"><button class="dxe-btn" data-act="browse">${esc(t("Find something to watch"))}</button></div>`}
             </div>
             <div class="dxe-section"><div class="dxe-label">${esc(t("Top genres in {year}", { year }))}</div>
               ${genres.length ? `<div class="dxe-genres">${genres.map(([g, s]) => `<div class="dxe-genre"><span>${esc(g)}</span><i><b style="width:${Math.round((s / genreTotal) * 100)}%"></b></i><em>${Math.round((s / genreTotal) * 100)}%</em></div>`).join("")}</div>` : `<p class="dxe-empty">${esc(t("Genres appear once you've watched a few titles."))}</p>`}

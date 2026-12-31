@@ -152,6 +152,13 @@
   .dxe-label { color: rgba(255,255,255,.5); font: 700 .7rem/1 Inter, system-ui, sans-serif !important; letter-spacing: .08em; text-transform: uppercase; margin-bottom: .7rem; }
   .dxe-section { min-width: 0; }
   .dxe-note { margin: .4rem 0 0; color: rgba(255,255,255,.4); font: 500 .76rem/1.45 Inter, system-ui, sans-serif !important; }
+  .dx-next { display: flex; flex-direction: column; align-items: center; gap: .6rem; padding: 1.4rem 1.5rem; text-align: center; color: rgba(255,255,255,.7); font: 500 .95rem/1.5 Inter, system-ui, sans-serif; }
+  [class*="search-content"] > .dx-next, [class*="board-content"] > .dx-next { padding-top: 22vh; }
+  .dx-next b { color: #fff; font: 700 1.25rem/1.35 Inter, system-ui, sans-serif !important; overflow-wrap: anywhere; }
+  .dx-next p { margin: 0; }
+  .dx-next > div, .dxe-next { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; margin-top: .6rem; }
+  .dxe-next { justify-content: flex-start; }
+  [class*="message-container"]:has(+ .dx-next[data-instead]) [class*="message-label"], [class*="message-"]:not([class*="message-container"]):has(+ .dx-next[data-instead]) { display: none !important; }
   .dxe-empty { margin: 0; color: rgba(255,255,255,.45); font: 500 .84rem/1.45 Inter, system-ui, sans-serif !important; }
   .dxe-stats { flex: 1; overflow-y: auto; padding: .2rem 1.4rem 1.4rem; display: flex; flex-direction: column; gap: 1.5rem; }
   .dxe-tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: .7rem; }

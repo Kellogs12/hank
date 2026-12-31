@@ -36,7 +36,8 @@
       this.lit = this.nowhere(el) ? null : el;
       // a preview card's button goes when the card closes: the title it belongs to stays
       if (preview.el && preview.el.contains(el)) el = preview.card && preview.card.querySelector("a[href], [tabindex]");
-      if (!el || this.nowhere(el) || el.closest(this.DIALOGS)) return;
+      // (nor is Try again a place to come back to: the page it brings starts afresh)
+      if (!el || this.nowhere(el) || el.closest(this.DIALOGS) || el.closest(".dx-next")) return;
       const r = el.getBoundingClientRect();
       this.spots.delete(location.hash);
       this.spots.set(location.hash, { el, href: el.getAttribute("href"), x: r.left + r.width / 2, y: r.top + r.height / 2 });
@@ -67,7 +68,7 @@
       if (this.tries < 5) this.tries++;
       const next = this.pick(page);
       // (only the top bar so far: the page itself is still being drawn)
-      if (!next || (!page && next.closest(TOP_BAR) && now - this.since < 4000)) return;
+      if (!next || (next.closest(TOP_BAR) && !(page && page.el === next) && now - this.since < 4000)) return;
       if (next.tabIndex < 0) next.tabIndex = 0;
       next.focus({ preventScroll: true });
       if (!next.closest(".dx-hero")) next.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
