@@ -305,14 +305,15 @@ fun PlaybackSettingsScreen(stremio: Stremio, onBack: () -> Unit) {
     fun str(key: String) = settings.takeUnless { it.isNull(key) }?.optString(key)
 
     Column(Modifier.fillMaxSize().background(Dx.Background).windowInsetsPadding(WindowInsets.safeDrawing)) {
-        ScreenTitle(stringResource(R.string.playback_subtitles), onBack)
+        ScreenTitle(stringResource(R.string.player), onBack)
         LazyColumn(contentPadding = PaddingValues(bottom = 32.dp)) {
-            item { Group(stringResource(R.string.playback)) }
+            item { Group(stringResource(R.string.auto_play)) }
             item { Toggle(stringResource(R.string.binge), stringResource(R.string.binge_note), settings.optBoolean("bingeWatching", true)) { set("bingeWatching", it) } }
             item {
                 Pick(stringResource(R.string.next_episode_card), stringResource(R.string.next_episode_card_note), "${settings.optLong("nextVideoNotificationDuration", 35000) / 1000} s",
                     listOf(0L, 10000L, 20000L, 35000L, 60000L).map { it to if (it == 0L) stringResource(R.string.off) else "${it / 1000} s" }) { set("nextVideoNotificationDuration", it) }
             }
+            item { Group(stringResource(R.string.controls)) }
             item {
                 Pick(stringResource(R.string.seek_by), null, "${settings.optLong("seekTimeDuration", 10000) / 1000} s",
                     listOf(5000L, 10000L, 15000L, 30000L).map { it to "${it / 1000} s" }) { set("seekTimeDuration", it) }
@@ -334,7 +335,7 @@ fun PlaybackSettingsScreen(stremio: Stremio, onBack: () -> Unit) {
                 val up = server?.optString("state") == "Ready"
                 Line(
                     if (up) Icons.Filled.Check else Icons.Filled.Extension,
-                    stringResource(R.string.server_for_torrents),
+                    "URL",
                     (str("streamingServerUrl") ?: stringResource(R.string.not_set)) + " · " + stringResource(if (up) R.string.server_connected else R.string.server_not_answering),
                 ) { editingServer = true }
             }

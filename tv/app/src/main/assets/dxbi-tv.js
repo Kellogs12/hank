@@ -534,7 +534,7 @@
     problem.addEventListener("click", reportProblem);
     const server = document.createElement("button");
     server.className = "dxtv-row dxtv-settings-entry";
-    server.innerHTML = forDevice(entryRow("Streaming server for torrents", "Torrents play through Hank running on a computer on your network, or on this TV if you switch on Play torrents on this TV (Hank settings). Debrid streams don't need either", "Find"));
+    server.innerHTML = forDevice(entryRow("Streaming server", "Torrents play through Hank running on a computer on your network, or on this TV if you switch on Play torrents on this TV (Hank settings). Debrid streams don't need either", "Find"));
     server.addEventListener("click", () => findServer());
     const who = document.createElement("button");
     who.className = "dxtv-row dxtv-settings-entry";

@@ -111,7 +111,7 @@ fun SettingsScreen(stremio: Stremio, onBack: () -> Unit) {
     val moreGroup = stringResource(R.string.more)
     val other by stremio.playInOtherApp.collectAsState()
     val playIn = Setting("playIn", "select", stringResource(R.string.play_videos_in), stringResource(R.string.play_videos_in_note),
-        playerGroup, listOf(false to stringResource(R.string.hanks_player), true to stringResource(R.string.external_player_ask)), other)
+        playerGroup, listOf(false to stringResource(R.string.off), true to stringResource(R.string.external_player_ask)), other)
     val turnsOn by stremio.playerTurns.collectAsState()
     val playerTurns = Setting("playerTurns", "toggle", stringResource(R.string.turn_with_phone), stringResource(R.string.turn_with_phone_note),
         playerGroup, emptyList(), turnsOn)

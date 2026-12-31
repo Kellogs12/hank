@@ -1259,7 +1259,7 @@
       // One of homeRows' debrid files, by its id: { url, title } to play in the app's own player, or { error }
       async debridCloudPlay(id) {
         const { sites, sig } = debridCloud.wanted();
-        if (!sites.length) return { error: t("Your debrid cloud is off. Turn it on in Settings → Home.") };
+        if (!sites.length) return { error: t("Your debrid cloud is off. Turn it on in Hank settings → Home.") };
         const find = () => ((debridCloud.fresh(sig) || {}).list || []).find((x) => cloudId(x) === String(id));
         // (the list is only kept a while: fetch it again rather than say it's gone)
         if (!find()) await debridCloud.need(sites, sig);

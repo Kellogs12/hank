@@ -471,7 +471,7 @@
           ${tmdb.total > tmdb.reviews.length ? `<a class="dxr-link" href="${esc(tmdb.url)}" target="_blank" rel="noopener">${esc(t("All {n} reviews on TMDB", { n: tmdb.total }))}</a>` : ""}</div>`);
       } else if (tmdb && tmdb.error) {
         // (the error is one of ours, "TMDB didn't accept your key", or a bare status: t() passes unknown text through)
-        parts.push(`<div class="dxe-section"><div class="dxe-label">${esc(t("Audience reviews"))}</div><p class="dxr-note">${esc(t("{error}. Check the key in Settings → {section} → Plugins → Hank.", { error: t(tmdb.error), section: SETTINGS_SECTION }))}</p></div>`);
+        parts.push(`<div class="dxe-section"><div class="dxe-label">${esc(t("Audience reviews"))}</div><p class="dxr-note">${esc(t("{error}. Check the key in Hank settings.", { error: t(tmdb.error) }))}</p></div>`);
       } else if (tmdb) {
         parts.push(`<div class="dxe-section"><div class="dxe-label">${esc(t("Audience reviews"))}</div><p class="dxr-note">${esc(t("No one has reviewed this on TMDB yet."))}</p></div>`);
       }
@@ -480,9 +480,9 @@
       // one whole sentence for each mix of missing keys, so every language can order it its own way
       const noTmdb = !settings.tmdbKey.trim();
       const noMdb = !settings.mdblistKey.trim();
-      const hint = noTmdb && noMdb ? t("Want more? Add a free TMDB key for audience reviews and a free MDBList key for audience and Letterboxd scores in Settings → {section} → Plugins → Hank.", { section: SETTINGS_SECTION })
-        : noTmdb ? t("Want more? Add a free TMDB key for audience reviews in Settings → {section} → Plugins → Hank.", { section: SETTINGS_SECTION })
-        : noMdb ? t("Want more? Add a free MDBList key for audience and Letterboxd scores in Settings → {section} → Plugins → Hank.", { section: SETTINGS_SECTION }) : "";
+      const hint = noTmdb && noMdb ? t("Want more? Add a free TMDB key for audience reviews and a free MDBList key for audience and Letterboxd scores in Hank settings.")
+        : noTmdb ? t("Want more? Add a free TMDB key for audience reviews in Hank settings.")
+        : noMdb ? t("Want more? Add a free MDBList key for audience and Letterboxd scores in Hank settings.") : "";
       if (hint) parts.push(`<p class="dxr-note">${esc(hint)}</p>`);
       const credits = [data.fromMdblist ? t("Scores from MDBList") : scores.length ? t("Scores from Wikidata") : "", wiki && wiki.text && wiki.text.length ? t("Summary from Wikipedia (CC BY-SA)") : "", tmdb && tmdb.reviews ? t("This product uses the TMDB API but is not endorsed or certified by TMDB") : ""].filter(Boolean);
       if (credits.length) parts.push(`<p class="dxr-credit">${credits.map(esc).join(" · ")}</p>`);

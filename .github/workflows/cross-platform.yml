@@ -104,6 +104,9 @@ jobs:
       - name: The iPhone app's own text in every language
         run: node tools/ios-strings-test.mjs
 
+      - name: A setting has the same name in every app
+        run: node tools/settings-names-test.mjs
+
       - name: Check viewer sync
         # bash stops at the first failing test; Windows' default PowerShell only checks the last one
         shell: bash

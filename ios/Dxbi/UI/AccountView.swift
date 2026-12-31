@@ -118,7 +118,7 @@ struct AccountView: View {
                     NavigationLink { DebridView() } label: { Label("Debrid Accounts", systemImage: "key.fill") }
                     NavigationLink { CustomiseHomeView() } label: { Label("Customise Home", systemImage: "square.stack.3d.up.fill") }
                     NavigationLink { DxbiSettingsView() } label: { Label("Hank Settings", systemImage: "slider.horizontal.3") }
-                    NavigationLink { PlaybackSettingsView() } label: { Label("Playback", systemImage: "play.rectangle.fill") }
+                    NavigationLink { PlaybackSettingsView() } label: { Label("Player", systemImage: "play.rectangle.fill") }
                 }
                 Section {
                     NavigationLink { ReportView() } label: { Label("Report a Problem", systemImage: "exclamationmark.bubble.fill") }
@@ -308,16 +308,18 @@ struct PlaybackSettingsView: View {
         let settings = stremio.profileSettings
         List {
             Section {
-                Picker("Play videos in", selection: $stremio.otherApp) {
-                    Text("Hank").tag(String?.none)
+                Picker("Play in external player", selection: $stremio.otherApp) {
+                    Text("Off").tag(String?.none)
                     ForEach(OtherApp.all) { app in Text(app.name + (app.installed ? "" : String(localized: " (not installed)"))).tag(String?.some(app.id)) }
                 }
             } footer: {
                 Text("Hank's player plays almost anything. Another app keeps no watch progress in Stremio.")
             }
-            Section("Languages") {
-                LanguagePicker(title: "Audio", value: settings.string("audioLanguage")) { stremio.updateSettings(["audioLanguage": $0]) }
-                LanguagePicker(title: "Subtitles", value: settings.string("subtitlesLanguage")) { stremio.updateSettings(["subtitlesLanguage": $0]) }
+            Section("Audio") {
+                LanguagePicker(title: "Default Audio Track", value: settings.string("audioLanguage")) { stremio.updateSettings(["audioLanguage": $0]) }
+            }
+            Section("Subtitles") {
+                LanguagePicker(title: "Default Subtitles Language", value: settings.string("subtitlesLanguage")) { stremio.updateSettings(["subtitlesLanguage": $0]) }
             }
             Section {
                 TextField("http://192.168.1.10:11470", text: $server)
@@ -332,7 +334,7 @@ struct PlaybackSettingsView: View {
                 Text("Torrents need Stremio (or Hank) running on a computer: put its address here. Debrid streams play without one.")
             }
         }
-        .navigationTitle("Playback")
+        .navigationTitle("Player")
     }
 }
 
