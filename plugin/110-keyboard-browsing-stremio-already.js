@@ -14,8 +14,10 @@
   // The billboard's first button on the picture showing (the others' slides are hidden and can't be
   // focused, though they can count as visible while they fade)
   function heroButton() {
-    return document.querySelector(".dx-hero-slide.is-active .dx-btn")
-      || [...document.querySelectorAll(".dx-hero .dx-btn")].find((b) => b.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
+    const btn = document.querySelector(".dx-hero-slide.is-active .dx-btn");
+    // (Home stays in the page, hidden, behind Search: its button can't take focus from there)
+    if (btn) return btn.checkVisibility() ? btn : null;
+    return [...document.querySelectorAll(".dx-hero .dx-btn")].find((b) => b.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
   }
 
   // TV: the ring around what the remote is on is drawn just outside it, and a box that clips what
@@ -192,12 +194,7 @@
             return;
           }
         }
-        const seen = this.onScreen(document.body);
-        const pick = seen.find((n) => n.matches(".dx-hero .dx-btn"))
-          || seen.find((n) => n.closest('[class*="meta-item-container"]'))
-          || seen.filter((n) => !n.closest(TOP_BAR))
-            .sort((a, b) => { const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect(); return (ra.top + ra.left / 4) - (rb.top + rb.left / 4); })[0]
-          || seen[0];
+        const pick = this.start();
         if (!pick) return;
         e.preventDefault();
         e.stopImmediatePropagation();
@@ -260,6 +257,19 @@
       } else next.scrollIntoView({ block: listed && this.DIRS[e.key][1] ? "center" : "nearest", inline: "nearest", behavior: SCROLL });
     },
 
+    // Where the remote starts on a screen, among what can be seen: the billboard, the first stream
+    // or episode, or the first title; otherwise the top of the page before the top bar
+    start() {
+      const seen = this.onScreen(document.body);
+      const top = (n) => n.getBoundingClientRect().top;
+      return seen.find((n) => n.matches(".dx-hero .dx-btn"))
+        || seen.filter((n) => n.matches(`${dpage.ITEM}, ${dpage.VIDEO}`)).sort((a, b) => top(a) - top(b))[0]
+        || seen.find((n) => n.closest('[class*="meta-item-container"]'))
+        || seen.filter((n) => !n.closest(TOP_BAR))
+          .sort((a, b) => { const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect(); return (ra.top + ra.left / 4) - (rb.top + rb.left / 4); })[0]
+        || seen[0];
+    },
+
     // The nearest box around `from` that can still scroll the key's way (the page itself last)
     scroller(from, e) {
       const [dx, dy] = this.DIRS[e.key];
@@ -281,7 +291,12 @@
       const kind = (n) => (String(n.className).split(" ")[0] || "").replace(/-[A-Za-z0-9_]{5}$/, "");
       const k = kind(focused);
       if (!parent || !k) return undefined;
-      const items = [...parent.children].filter((n) => n.checkVisibility());
+      // (in the order they're seen: the stream list is sorted on screen only, and in page order Up from
+      // the top stream went down a row and the sort buttons above couldn't be reached)
+      const items = [...parent.children].filter((n) => n.checkVisibility())
+        .map((n) => ({ n, r: n.getBoundingClientRect() }))
+        .sort((x, y) => (Math.abs(x.r.top - y.r.top) < 4 ? x.r.left - y.r.left : x.r.top - y.r.top))
+        .map((x) => x.n);
       const i = items.indexOf(focused);
       if (items.length < 2 || i < 0 || items.some((n) => kind(n) !== k)) return undefined;
       const a = focused.getBoundingClientRect();

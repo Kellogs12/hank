@@ -280,6 +280,7 @@
     document.addEventListener("keydown", keyNav.onKey, true);
     document.addEventListener("focusin", keyNav.onFocus, true);
     if (IN_TV) document.addEventListener("focusin", ringRoom.onFocus, true);
+    highlight.start();
     for (const type of ["pointerdown", "mousedown", "touchstart"]) window.addEventListener(type, onPortalPress, { capture: true, passive: false });
     window.addEventListener("click", onPortalClick, true);
     portalSizer.observe(document.body, { childList: true });

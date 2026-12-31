@@ -2474,8 +2474,10 @@
   // The billboard's first button on the picture showing (the others' slides are hidden and can't be
   // focused, though they can count as visible while they fade)
   function heroButton() {
-    return document.querySelector(".dx-hero-slide.is-active .dx-btn")
-      || [...document.querySelectorAll(".dx-hero .dx-btn")].find((b) => b.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
+    const btn = document.querySelector(".dx-hero-slide.is-active .dx-btn");
+    // (Home stays in the page, hidden, behind Search: its button can't take focus from there)
+    if (btn) return btn.checkVisibility() ? btn : null;
+    return [...document.querySelectorAll(".dx-hero .dx-btn")].find((b) => b.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
   }
 
   // TV: the ring around what the remote is on is drawn just outside it, and a box that clips what
@@ -2652,12 +2654,7 @@
             return;
           }
         }
-        const seen = this.onScreen(document.body);
-        const pick = seen.find((n) => n.matches(".dx-hero .dx-btn"))
-          || seen.find((n) => n.closest('[class*="meta-item-container"]'))
-          || seen.filter((n) => !n.closest(TOP_BAR))
-            .sort((a, b) => { const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect(); return (ra.top + ra.left / 4) - (rb.top + rb.left / 4); })[0]
-          || seen[0];
+        const pick = this.start();
         if (!pick) return;
         e.preventDefault();
         e.stopImmediatePropagation();
@@ -2720,6 +2717,19 @@
       } else next.scrollIntoView({ block: listed && this.DIRS[e.key][1] ? "center" : "nearest", inline: "nearest", behavior: SCROLL });
     },
 
+    // Where the remote starts on a screen, among what can be seen: the billboard, the first stream
+    // or episode, or the first title; otherwise the top of the page before the top bar
+    start() {
+      const seen = this.onScreen(document.body);
+      const top = (n) => n.getBoundingClientRect().top;
+      return seen.find((n) => n.matches(".dx-hero .dx-btn"))
+        || seen.filter((n) => n.matches(`${dpage.ITEM}, ${dpage.VIDEO}`)).sort((a, b) => top(a) - top(b))[0]
+        || seen.find((n) => n.closest('[class*="meta-item-container"]'))
+        || seen.filter((n) => !n.closest(TOP_BAR))
+          .sort((a, b) => { const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect(); return (ra.top + ra.left / 4) - (rb.top + rb.left / 4); })[0]
+        || seen[0];
+    },
+
     // The nearest box around `from` that can still scroll the key's way (the page itself last)
     scroller(from, e) {
       const [dx, dy] = this.DIRS[e.key];
@@ -2741,7 +2751,12 @@
       const kind = (n) => (String(n.className).split(" ")[0] || "").replace(/-[A-Za-z0-9_]{5}$/, "");
       const k = kind(focused);
       if (!parent || !k) return undefined;
-      const items = [...parent.children].filter((n) => n.checkVisibility());
+      // (in the order they're seen: the stream list is sorted on screen only, and in page order Up from
+      // the top stream went down a row and the sort buttons above couldn't be reached)
+      const items = [...parent.children].filter((n) => n.checkVisibility())
+        .map((n) => ({ n, r: n.getBoundingClientRect() }))
+        .sort((x, y) => (Math.abs(x.r.top - y.r.top) < 4 ? x.r.left - y.r.left : x.r.top - y.r.top))
+        .map((x) => x.n);
       const i = items.indexOf(focused);
       if (items.length < 2 || i < 0 || items.some((n) => kind(n) !== k)) return undefined;
       const a = focused.getBoundingClientRect();
@@ -3301,6 +3316,94 @@
       this.shield = null;
       // a card the keyboard opened gives way to whatever the mouse points at next
       if (preview.card) preview.scheduleClose();
+    },
+  };
+
+  // ---------------------------------------------------------------------------
+  // TV: something is always highlighted. Opening a title, going Back, hiding a title or a page
+  // drawing itself again took away what the remote was on, and nothing was lit until the next press
+  // (which then started from the top of the page). Each screen's last place is kept, so Back returns
+  // to the title you opened.
+  // ---------------------------------------------------------------------------
+  const highlight = {
+    spots: new Map(), // address → { el, href, x, y }
+    DIALOGS: '.dxe-modal, .dxtv-modal, .dxe-who, .dxe-report, .dxe-theatre, .dxp-panel.is-open, .dxp-joining.is-on, .dx-still, [class*="modal-container"], [class*="menu-container"], [role="listbox"]',
+    since: 0,
+    tries: 0,
+    timer: 0,
+    pointer: -Infinity,
+    lit: null, // known to be a real highlight: not measured again on every check
+
+    start() {
+      // (the phone apps draw their own screens; this page is out of sight there)
+      if (!IN_TV || document.documentElement.classList.contains("dx-phone")) return;
+      document.addEventListener("focusin", highlight.onFocus, true);
+      window.addEventListener("pointermove", highlight.onPointer, { passive: true });
+      this.timer = setInterval(() => this.check(), 250);
+    },
+
+    stop() {
+      clearInterval(this.timer);
+      document.removeEventListener("focusin", highlight.onFocus, true);
+      window.removeEventListener("pointermove", highlight.onPointer);
+    },
+
+    onPointer: () => { highlight.pointer = performance.now(); },
+    onFocus: (e) => highlight.keep(e.target),
+
+    keep(el) {
+      this.since = 0;
+      this.tries = 0;
+      this.lit = this.nowhere(el) ? null : el;
+      // a preview card's button goes when the card closes: the title it belongs to stays
+      if (preview.el && preview.el.contains(el)) el = preview.card && preview.card.querySelector("a[href], [tabindex]");
+      if (!el || this.nowhere(el) || el.closest(this.DIALOGS)) return;
+      const r = el.getBoundingClientRect();
+      this.spots.delete(location.hash);
+      this.spots.set(location.hash, { el, href: el.getAttribute("href"), x: r.left + r.width / 2, y: r.top + r.height / 2 });
+      if (this.spots.size > 20) this.spots.delete(this.spots.keys().next().value);
+    },
+
+    // Nothing highlighted: no focus, or focus on Stremio's page container (the size of the screen)
+    nowhere(el) {
+      if (!el || el === document.body) return true;
+      const r = el.getBoundingClientRect();
+      return r.width >= window.innerWidth * 0.8 && r.height >= window.innerHeight * 0.6;
+    },
+
+    check() {
+      if (this.lit && document.activeElement === this.lit) return;
+      const route = currentRoute();
+      // (an air mouse is moving its own pointer: no highlight until a direction is pressed)
+      if (!this.nowhere(document.activeElement) || route === "player" || document.hidden || this.pointer > keyNav.lastPress || document.querySelector(".dx-splash")) {
+        this.since = 0;
+        return;
+      }
+      const now = performance.now();
+      if (!this.since) this.since = now;
+      // Stremio's own moves come first, and a title's streams or episodes are worth a short wait
+      const page = this.spots.get(location.hash);
+      const loading = !page && route === "detail" && !document.querySelector(`${dpage.ITEM}, ${dpage.VIDEO}`);
+      if (now - this.since < (loading ? 4000 : 240) + this.tries * 1000) return;
+      if (this.tries < 5) this.tries++;
+      const next = this.pick(page);
+      // (only the top bar so far: the page itself is still being drawn)
+      if (!next || (!page && next.closest(TOP_BAR) && now - this.since < 4000)) return;
+      if (next.tabIndex < 0) next.tabIndex = 0;
+      next.focus({ preventScroll: true });
+      if (!next.closest(".dx-hero")) next.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+    },
+
+    pick(spot) {
+      const drawn = (n) => n.isConnected && n.checkVisibility({ visibilityProperty: true });
+      if (!spot || [...document.querySelectorAll(this.DIALOGS)].some((n) => n.checkVisibility({ visibilityProperty: true, opacityProperty: true }))) return keyNav.start();
+      if (drawn(spot.el)) return spot.el;
+      const far = (n) => { const r = n.getBoundingClientRect(); return Math.hypot(r.left + r.width / 2 - spot.x, r.top + r.height / 2 - spot.y); };
+      const nearest = (list) => list.reduce((a, b) => (a && far(a) <= far(b) ? a : b), null);
+      // the same title drawn again, else whatever took its place
+      return nearest(spot.href ? [...document.querySelectorAll(`#app a[href="${CSS.escape(spot.href)}"]`)].filter(drawn) : [])
+        || nearest(keyNav.onScreen(document.body).filter((n) => !n.closest(TOP_BAR)))
+        || keyNav.start();
     },
   };
 
@@ -20207,6 +20310,7 @@
     document.addEventListener("keydown", keyNav.onKey, true);
     document.addEventListener("focusin", keyNav.onFocus, true);
     if (IN_TV) document.addEventListener("focusin", ringRoom.onFocus, true);
+    highlight.start();
     for (const type of ["pointerdown", "mousedown", "touchstart"]) window.addEventListener(type, onPortalPress, { capture: true, passive: false });
     window.addEventListener("click", onPortalClick, true);
     portalSizer.observe(document.body, { childList: true });
@@ -22080,6 +22184,7 @@
       document.removeEventListener("keydown", keyNav.onKey, true);
       document.removeEventListener("focusin", keyNav.onFocus, true);
       document.removeEventListener("focusin", ringRoom.onFocus, true);
+      highlight.stop();
       keyNav.exit();
       for (const type of ["pointerdown", "mousedown", "touchstart"]) window.removeEventListener(type, onPortalPress, true);
       window.removeEventListener("click", onPortalClick, true);

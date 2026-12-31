@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### TV
+- **Something is always highlighted.** Opening a title, going Back or hiding a title left nothing lit until the next press, which then started from the top of the page. Now Home starts on *Play*, a title on its first episode or best stream, and Back returns to the title you opened.
+- **Up from search results reaches the search box.** It did nothing once Home had been open, which is always.
+- **The remote follows the sorted stream list.** With the streams sorted, Up from the top one jumped down a row, and the sort and filter buttons couldn't be reached.
+
 ## 3.9.1
 
 ### All apps

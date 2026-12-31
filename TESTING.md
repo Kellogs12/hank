@@ -99,6 +99,7 @@ First measurements, 30 December 2026, before 3.9.0. Seconds from launch to Hank'
 | Library folders | `library-folders`, `shared-lists` |
 | Parental PIN and kids profiles | `kids-pin` |
 | Update addresses and signatures | `integrity`, `plugin-signature` |
+| TV remote | `tv-highlight`, `tv-remote` |
 | Stream filters | `stream-filter-test.cjs` (needs Electron) |
 
 ## Before a release

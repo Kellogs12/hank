@@ -1821,6 +1821,7 @@
       document.removeEventListener("keydown", keyNav.onKey, true);
       document.removeEventListener("focusin", keyNav.onFocus, true);
       document.removeEventListener("focusin", ringRoom.onFocus, true);
+      highlight.stop();
       keyNav.exit();
       for (const type of ["pointerdown", "mousedown", "touchstart"]) window.removeEventListener(type, onPortalPress, true);
       window.removeEventListener("click", onPortalClick, true);
