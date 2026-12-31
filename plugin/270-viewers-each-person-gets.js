@@ -24,6 +24,7 @@
     },
     save(v) {
       store.set("viewers", v);
+      subtitleLook.follow();
     },
     // Sync takes two viewers with the same name for one person and merges them, so one device
     // never has two (a rename to "Dad " next to "Dad" would lose one's progress and stats)
@@ -97,3 +98,49 @@
     },
   };
 
+  // How subtitles look, for each viewer ("subtitleLook:<viewer>"): Hank's style and font, and Stremio's
+  // size, position and colours. The settings in use belong to one viewer ("subtitleLookOf"). When
+  // another one is picked, theirs are kept and the new viewer's are put back; a viewer with none yet
+  // starts with what's there. Not synced: the size that suits a TV is wrong on a phone.
+  const subtitleLook = {
+    HANK: ["subtitleStyle", "subtitleFont", "subtitleCustomFont"],
+    STREMIO: ["subtitlesSize", "subtitlesOffset", "subtitlesBold", "subtitlesOpacity", "subtitlesFont",
+      "subtitlesTextColor", "subtitlesBackgroundColor", "subtitlesOutlineColor", "assSubtitlesStyling"],
+    queue: Promise.resolve(),
+
+    // One at a time: a quick second switch waits for the first
+    follow() {
+      return (this.queue = this.queue.then(() => this.move()).catch((err) => log("subtitle look not switched", err)));
+    },
+
+    async move() {
+      await store.ready;
+      const id = viewers.current().id;
+      const owner = store.get("subtitleLookOf", null);
+      if (owner === id) return;
+      if (!owner) return void store.set("subtitleLookOf", id);
+      // (Stremio's core can still be starting when "Who's watching?" is answered)
+      let current = null;
+      for (let i = 0; i < 20 && !current; i++) {
+        if (i) await new Promise((r) => setTimeout(r, 500));
+        const { getState } = core();
+        const ctx = getState ? await getState("ctx").catch(() => null) : null;
+        current = ctx && ctx.profile && ctx.profile.settings;
+      }
+      if (!current) return; // the next start tries again
+      const pick = (from, keys) => Object.fromEntries(keys.filter((k) => from[k] !== undefined).map((k) => [k, from[k]]));
+      if (viewers.list().list.some((v) => v.id === owner)) {
+        store.set(`subtitleLook:${owner}`, { hank: pick(settings, this.HANK), stremio: pick(current, this.STREMIO) });
+      }
+      const look = store.get(`subtitleLook:${id}`, null);
+      if (look) {
+        const hank = pick(look.hank || {}, this.HANK);
+        Object.assign(settings, hank);
+        persistSettings();
+        if (API) for (const [k, v] of Object.entries(hank)) await Promise.resolve(API.saveSetting(k, v)).catch(() => {});
+        applySubtitleStyle();
+        await core().dispatch({ action: "Ctx", args: { action: "UpdateSettings", args: { ...current, ...pick(look.stremio || {}, this.STREMIO) } } });
+      }
+      store.set("subtitleLookOf", id);
+    },
+  };

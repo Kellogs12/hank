@@ -8,6 +8,7 @@
 - **Hank recovers from a start without internet.** The Android TV and phone apps stayed stuck until you closed them, even once the connection was back. They now keep trying.
 - **A setting has one name everywhere.** The phones called Stremio's own settings something else: *Playback & subtitles* on Android and *Playback* on iPhone are now both **Player**, as in Stremio, with Stremio's names inside. Desktop's *Customise* page is now **Hank settings**, as in the other apps, and the download settings read the same on Android as on a computer.
 - **Directions to a setting are right.** Several pointed to a place that no longer exists, such as *Settings → Hank → Plugins → Hank*, or used a page name Stremio doesn't use in your language.
+- **Each viewer keeps their own subtitles.** Style, font, size, position and colours now follow whoever is watching, on each device. A new viewer starts with the look in use. Languages are still shared.
 
 ### iPhone
 - **The search box is always there.** Search hid it until you pulled the page down.

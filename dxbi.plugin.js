@@ -431,7 +431,7 @@
     { key: "rememberPlayback", type: "toggle", label: t("Remember volume, speed & fit"), description: t("Every stream starts at the volume, speed and Fit / Crop / Stretch you last used."), defaultValue: DEFAULTS.rememberPlayback },
     { key: "playerKeys", type: "toggle", label: t("Extra keyboard shortcuts"), description: t("0–9 jump to 0–90% of the video, and ? shows every shortcut."), defaultValue: DEFAULTS.playerKeys },
     { key: "watchStats", type: "toggle", label: t("Watch stats"), description: t("Counts how long you watch (on this PC only). See them under your profile menu → Your stats."), defaultValue: DEFAULTS.watchStats },
-    { key: "whoIsWatching", type: "toggle", label: t("Who's watching?"), description: t("With more than one viewer, choose who's watching at start. Each viewer has their own library, stats, volume and party name."), defaultValue: DEFAULTS.whoIsWatching },
+    { key: "whoIsWatching", type: "toggle", label: t("Who's watching?"), description: t("With more than one viewer, choose who's watching at start. Each viewer has their own library, stats, volume, subtitle style and party name."), defaultValue: DEFAULTS.whoIsWatching },
     { key: "sleepTimer", type: "toggle", label: t("Sleep timer"), description: t("Pauses the video after 15, 30, 45 or 60 minutes, or at the end of this episode. On a computer or iPhone it's the moon in the player; on a TV or Android phone, under Speed."), defaultValue: DEFAULTS.sleepTimer },
     { key: "stillWatching", type: "toggle", label: t("Ask \"Are you still watching?\""), description: t("When a new episode or film starts and nobody has touched anything for 90 minutes, it waits for you before playing on."), defaultValue: DEFAULTS.stillWatching },
     { key: "pauseInfo", type: "toggle", label: t("Info when paused"), description: t("Paused for a few seconds, the title, episode, year, runtime, rating, a short synopsis and the cast fade in over the video. Play or any key hides it. Not during a watch party."), defaultValue: DEFAULTS.pauseInfo },
@@ -11302,6 +11302,9 @@
           delete store.data[k];
         }
       }
+      // (the look in use is still that person's)
+      const look = aliases[store.get("subtitleLookOf", null)];
+      if (look) store.set("subtitleLookOf", look);
       store.saveLocal();
     },
 
@@ -11372,6 +11375,7 @@
       stats.load();
       restrict.apply();
       viewerLibrary.switched();
+      subtitleLook.follow();
       if ([...changed].some((k) => /^(viewers|kidsAllow|hidden:)/.test(k))) hero.reset();
       if (whoIsWatching.el) whoIsWatching.render();
       scheduleSync();
@@ -11450,6 +11454,7 @@
     },
     save(v) {
       store.set("viewers", v);
+      subtitleLook.follow();
     },
     // Sync takes two viewers with the same name for one person and merges them, so one device
     // never has two (a rename to "Dad " next to "Dad" would lose one's progress and stats)
@@ -11523,6 +11528,52 @@
     },
   };
 
+  // How subtitles look, for each viewer ("subtitleLook:<viewer>"): Hank's style and font, and Stremio's
+  // size, position and colours. The settings in use belong to one viewer ("subtitleLookOf"). When
+  // another one is picked, theirs are kept and the new viewer's are put back; a viewer with none yet
+  // starts with what's there. Not synced: the size that suits a TV is wrong on a phone.
+  const subtitleLook = {
+    HANK: ["subtitleStyle", "subtitleFont", "subtitleCustomFont"],
+    STREMIO: ["subtitlesSize", "subtitlesOffset", "subtitlesBold", "subtitlesOpacity", "subtitlesFont",
+      "subtitlesTextColor", "subtitlesBackgroundColor", "subtitlesOutlineColor", "assSubtitlesStyling"],
+    queue: Promise.resolve(),
+
+    // One at a time: a quick second switch waits for the first
+    follow() {
+      return (this.queue = this.queue.then(() => this.move()).catch((err) => log("subtitle look not switched", err)));
+    },
+
+    async move() {
+      await store.ready;
+      const id = viewers.current().id;
+      const owner = store.get("subtitleLookOf", null);
+      if (owner === id) return;
+      if (!owner) return void store.set("subtitleLookOf", id);
+      // (Stremio's core can still be starting when "Who's watching?" is answered)
+      let current = null;
+      for (let i = 0; i < 20 && !current; i++) {
+        if (i) await new Promise((r) => setTimeout(r, 500));
+        const { getState } = core();
+        const ctx = getState ? await getState("ctx").catch(() => null) : null;
+        current = ctx && ctx.profile && ctx.profile.settings;
+      }
+      if (!current) return; // the next start tries again
+      const pick = (from, keys) => Object.fromEntries(keys.filter((k) => from[k] !== undefined).map((k) => [k, from[k]]));
+      if (viewers.list().list.some((v) => v.id === owner)) {
+        store.set(`subtitleLook:${owner}`, { hank: pick(settings, this.HANK), stremio: pick(current, this.STREMIO) });
+      }
+      const look = store.get(`subtitleLook:${id}`, null);
+      if (look) {
+        const hank = pick(look.hank || {}, this.HANK);
+        Object.assign(settings, hank);
+        persistSettings();
+        if (API) for (const [k, v] of Object.entries(hank)) await Promise.resolve(API.saveSetting(k, v)).catch(() => {});
+        applySubtitleStyle();
+        await core().dispatch({ action: "Ctx", args: { action: "UpdateSettings", args: { ...current, ...pick(look.stremio || {}, this.STREMIO) } } });
+      }
+      store.set("subtitleLookOf", id);
+    },
+  };
   // ---------------------------------------------------------------------------
   // A library for each viewer. The Stremio account has one library, so dx.bi remembers who added
   // or played each title ("libraryOwners": id → viewer ids) and filters what Stremio's core hands
@@ -11934,7 +11985,7 @@
             <button class="dxe-who-btn" data-manage>${esc(t(this.managing ? "Done" : "Manage viewers"))}</button>
             ${this.managing ? `<button class="dxe-who-btn" data-pin>${esc(t(parentPin.isSet() ? "Change parental PIN" : "Set parental PIN"))}</button>` : ""}
           </div>
-          <p class="dxe-who-note">${esc(t("Each viewer has their own watch stats, volume, hidden titles and watch-party name. A kids profile only shows titles rated for its age, without Settings or Addons. Each viewer also has their own library and Continue Watching (a new viewer starts empty); addons are shared. Set a parental PIN so kids can't switch profiles."))}</p>
+          <p class="dxe-who-note">${esc(t("Each viewer has their own watch stats, volume, subtitle style, hidden titles and watch-party name. A kids profile only shows titles rated for its age, without Settings or Addons. Each viewer also has their own library and Continue Watching (a new viewer starts empty); addons are shared. Set a parental PIN so kids can't switch profiles."))}</p>
         </div>`;
       this.takeFocus(place);
     },
@@ -20456,7 +20507,7 @@
     store.load().then(() => {
       cloudSync.start();
       stats.load();
-      setTimeout(() => subtitlesStart.apply().catch(() => { /* core not ready */ }), 3000);
+      setTimeout(() => subtitleLook.follow().then(() => subtitlesStart.apply()).catch(() => { /* core not ready */ }), 3000);
       if (!miniPlayer.info) whoIsWatching.maybeShow().catch(() => { /* nothing to show */ });
       // a shared list's link that opened Hank: shown once the intro is out of the way
       setTimeout(() => sharedLists.fromHash(), 2500);
@@ -22546,7 +22597,7 @@ vec4 hook() {
       "Watch stats": ["Estadísticas de visionado", "Statistiques de visionnage", "Seh-Statistiken", "Estatísticas de exibição", "Statistiche di visione"],
       "Counts how long you watch (on this PC only). See them under your profile menu → Your stats.": ["Cuenta cuánto tiempo ves (solo en este PC). Míralas en el menú de tu perfil → Tus estadísticas.", "Compte votre temps de visionnage (sur ce PC uniquement). À voir dans le menu de votre profil → Vos statistiques.", "Zählt, wie lange du schaust (nur auf diesem PC). Zu sehen im Profilmenü → Deine Statistik.", "Conta quanto tempo você assiste (só neste PC). Veja no menu do seu perfil → Suas estatísticas.", "Conta quanto guardi (solo su questo PC). Le trovi nel menu del profilo → Le tue statistiche."],
       "Who's watching?": ["¿Quién está viendo?", "Qui regarde ?", "Wer schaut gerade?", "Quem está assistindo?", "Chi sta guardando?"],
-      "With more than one viewer, choose who's watching at start. Each viewer has their own library, stats, volume and party name.": ["Con más de un perfil, elige quién está viendo al empezar. Cada perfil tiene su propia biblioteca, estadísticas, volumen y nombre en las sesiones.", "Avec plus d’un profil, choisissez qui regarde au démarrage. Chaque profil a sa propre bibliothèque, ses statistiques, son volume et son nom en soirée.", "Bei mehr als einem Profil wählst du beim Start, wer schaut. Jedes Profil hat eigene Bibliothek, Statistik, Lautstärke und Party-Namen.", "Com mais de um perfil, escolha quem está assistindo ao abrir. Cada perfil tem sua própria biblioteca, estatísticas, volume e nome nas sessões.", "Con più di un profilo, scegli chi sta guardando all’avvio. Ogni profilo ha la sua libreria, le sue statistiche, il volume e il nome nelle sessioni."],
+      "With more than one viewer, choose who's watching at start. Each viewer has their own library, stats, volume, subtitle style and party name.": ["Con más de un perfil, elige quién está viendo al empezar. Cada perfil tiene su propia biblioteca, estadísticas, volumen, estilo de subtítulos y nombre en las sesiones.", "Avec plus d’un profil, choisissez qui regarde au démarrage. Chaque profil a sa propre bibliothèque, ses statistiques, son volume, son style de sous-titres et son nom en soirée.", "Bei mehr als einem Profil wählst du beim Start, wer schaut. Jedes Profil hat eigene Bibliothek, Statistik, Lautstärke, eigenen Untertitelstil und Party-Namen.", "Com mais de um perfil, escolha quem está assistindo ao abrir. Cada perfil tem sua própria biblioteca, estatísticas, volume, estilo de legenda e nome nas sessões.", "Con più di un profilo, scegli chi sta guardando all’avvio. Ogni profilo ha la sua libreria, le sue statistiche, il volume, lo stile dei sottotitoli e il nome nelle sessioni."],
       "Sleep timer": ["Temporizador", "Minuterie de veille", "Sleep-Timer", "Timer de desligamento", "Timer di spegnimento"],
       "Pauses the video after 15, 30, 45 or 60 minutes, or at the end of this episode. On a computer or iPhone it's the moon in the player; on a TV or Android phone, under Speed.": ["Pausa el vídeo tras 15, 30, 45 o 60 minutos, o al final de este episodio. En un ordenador o iPhone es la luna del reproductor; en una TV o un móvil Android, en Velocidad.", "Met la vidéo en pause après 15, 30, 45 ou 60 minutes, ou à la fin de cet épisode. Sur ordinateur ou iPhone, c’est la lune dans le lecteur ; sur TV ou téléphone Android, sous Vitesse.", "Pausiert das Video nach 15, 30, 45 oder 60 Minuten oder am Ende dieser Folge. Auf Computer oder iPhone ist es der Mond im Player, auf Fernseher oder Android-Handy unter Tempo.", "Pausa o vídeo depois de 15, 30, 45 ou 60 minutos, ou no fim deste episódio. No computador ou iPhone é a lua no player; na TV ou num celular Android, em Velocidade.", "Mette in pausa il video dopo 15, 30, 45 o 60 minuti, o alla fine di questo episodio. Su computer o iPhone è la luna nel player; su TV o telefono Android, in Velocità."],
       "Ask \"Are you still watching?\"": ["Preguntar \"¿Sigues viendo?\"", "Demander « Vous regardez toujours ? »", "„Schaust du noch?“ fragen", "Perguntar \"Ainda está assistindo?\"", "Chiedi \"Stai ancora guardando?\""],
@@ -22763,7 +22814,7 @@ vec4 hook() {
       "Manage viewers": ["Gestionar perfiles", "Gérer les profils", "Profile verwalten", "Gerenciar perfis", "Gestisci profili"],
       "Change parental PIN": ["Cambiar el PIN parental", "Modifier le code PIN parental", "Kindersicherungs-PIN ändern", "Alterar o PIN parental", "Cambia il PIN parentale"],
       "Set parental PIN": ["Definir PIN parental", "Définir un code PIN parental", "Kindersicherungs-PIN festlegen", "Definir PIN parental", "Imposta PIN parentale"],
-      "Each viewer has their own watch stats, volume, hidden titles and watch-party name. A kids profile only shows titles rated for its age, without Settings or Addons. Each viewer also has their own library and Continue Watching (a new viewer starts empty); addons are shared. Set a parental PIN so kids can't switch profiles.": ["Cada perfil tiene sus propias estadísticas, volumen, títulos ocultos y nombre en las sesiones de Ver juntos. Un perfil infantil solo muestra títulos aptos para su edad, sin Ajustes ni Complementos. Cada perfil tiene además su propia biblioteca y su Seguir viendo (un perfil nuevo empieza vacío); los complementos se comparten. Define un PIN parental para que los niños no puedan cambiar de perfil.", "Chaque profil a ses propres statistiques, son volume, ses titres masqués et son nom en soirée ciné. Un profil enfant n’affiche que les titres adaptés à son âge, sans Paramètres ni Extensions. Chaque profil a aussi sa propre bibliothèque et son Reprendre (un nouveau profil démarre vide) ; les extensions sont partagées. Définissez un code PIN parental pour que les enfants ne puissent pas changer de profil.", "Jedes Profil hat eigene Seh-Statistiken, Lautstärke, ausgeblendete Titel und einen eigenen Watchparty-Namen. Ein Kinderprofil zeigt nur Titel, die für sein Alter freigegeben sind, ohne Einstellungen oder Add-ons. Jedes Profil hat außerdem eine eigene Bibliothek und ein eigenes Weiterschauen (ein neues Profil startet leer); Add-ons werden geteilt. Lege eine Kindersicherungs-PIN fest, damit Kinder nicht das Profil wechseln können.", "Cada perfil tem suas próprias estatísticas, volume, títulos ocultos e nome nas sessões. Um perfil infantil só mostra títulos indicados para a idade dele, sem Configurações nem Complementos. Cada perfil também tem sua própria biblioteca e seu Continuar assistindo (um perfil novo começa vazio); os complementos são compartilhados. Defina um PIN parental para as crianças não trocarem de perfil.", "Ogni profilo ha le sue statistiche, il volume, i titoli nascosti e il nome nelle sessioni di Guarda insieme. Un profilo bambini mostra solo titoli adatti alla sua età, senza Impostazioni né Addon. Ogni profilo ha anche la sua libreria e il suo Continua a guardare (un profilo nuovo parte vuoto); gli addon sono condivisi. Imposta un PIN parentale perché i bambini non possano cambiare profilo."],
+      "Each viewer has their own watch stats, volume, subtitle style, hidden titles and watch-party name. A kids profile only shows titles rated for its age, without Settings or Addons. Each viewer also has their own library and Continue Watching (a new viewer starts empty); addons are shared. Set a parental PIN so kids can't switch profiles.": ["Cada perfil tiene sus propias estadísticas, volumen, estilo de subtítulos, títulos ocultos y nombre en las sesiones de Ver juntos. Un perfil infantil solo muestra títulos aptos para su edad, sin Ajustes ni Complementos. Cada perfil tiene además su propia biblioteca y su Seguir viendo (un perfil nuevo empieza vacío); los complementos se comparten. Define un PIN parental para que los niños no puedan cambiar de perfil.", "Chaque profil a ses propres statistiques, son volume, son style de sous-titres, ses titres masqués et son nom en soirée ciné. Un profil enfant n’affiche que les titres adaptés à son âge, sans Paramètres ni Extensions. Chaque profil a aussi sa propre bibliothèque et son Reprendre (un nouveau profil démarre vide) ; les extensions sont partagées. Définissez un code PIN parental pour que les enfants ne puissent pas changer de profil.", "Jedes Profil hat eigene Seh-Statistiken, Lautstärke, eigenen Untertitelstil, ausgeblendete Titel und einen eigenen Watchparty-Namen. Ein Kinderprofil zeigt nur Titel, die für sein Alter freigegeben sind, ohne Einstellungen oder Add-ons. Jedes Profil hat außerdem eine eigene Bibliothek und ein eigenes Weiterschauen (ein neues Profil startet leer); Add-ons werden geteilt. Lege eine Kindersicherungs-PIN fest, damit Kinder nicht das Profil wechseln können.", "Cada perfil tem suas próprias estatísticas, volume, estilo de legenda, títulos ocultos e nome nas sessões. Um perfil infantil só mostra títulos indicados para a idade dele, sem Configurações nem Complementos. Cada perfil também tem sua própria biblioteca e seu Continuar assistindo (um perfil novo começa vazio); os complementos são compartilhados. Defina um PIN parental para as crianças não trocarem de perfil.", "Ogni profilo ha le sue statistiche, il volume, lo stile dei sottotitoli, i titoli nascosti e il nome nelle sessioni di Guarda insieme. Un profilo bambini mostra solo titoli adatti alla sua età, senza Impostazioni né Addon. Ogni profilo ha anche la sua libreria e il suo Continua a guardare (un profilo nuovo parte vuoto); gli addon sono condivisi. Imposta un PIN parentale perché i bambini non possano cambiare profilo."],
       "Hidden for {name}": ["Ocultos para {name}", "Masqués pour {name}", "Ausgeblendet für {name}", "Ocultos para {name}", "Nascosti per {name}"],
       "Show again": ["Volver a mostrar", "Réafficher", "Wieder zeigen", "Mostrar de novo", "Mostra di nuovo"],
       "Nothing hidden. Hide a title from its hover card or its page.": ["No hay nada oculto. Oculta un título desde su tarjeta de vista previa o su página.", "Rien de masqué. Masquez un titre depuis sa carte d’aperçu ou sa page.", "Nichts ausgeblendet. Blende einen Titel über seine Vorschaukarte oder seine Seite aus.", "Nada oculto. Oculte um título pelo cartão de prévia ou pela página dele.", "Niente di nascosto. Nascondi un titolo dalla sua scheda di anteprima o dalla sua pagina."],
