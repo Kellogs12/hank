@@ -50,7 +50,12 @@ keyNav.lastPress = -Infinity;
 search.focus();
 later(5000);
 assert.equal(document.activeElement, search);
+const takesFocus = play.focus;
+play.focus = () => {}; // still fading in
 hero = play;
+later(250);
+assert.equal(document.activeElement, search);
+play.focus = takesFocus;
 later(250);
 assert.equal(document.activeElement, play, "Home starts on Play, however late it comes");
 search.focus();

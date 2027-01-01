@@ -1,6 +1,5 @@
 package com.notdxbi.dxbi.tv
 
-import android.accessibilityservice.AccessibilityServiceInfo
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.graphics.Bitmap
@@ -11,7 +10,6 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
-import android.view.accessibility.AccessibilityManager
 import android.webkit.CookieManager
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
@@ -75,9 +73,7 @@ class MainActivity : AppCompatActivity() {
 
         // Debug builds can be inspected from a computer (chrome://inspect)
         if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) WebView.setWebContentsDebuggingEnabled(true)
-        web = object : WebView(this) {
-            override fun getAccessibilityNodeProvider() = if (onlyKeyWatchers()) null else super.getAccessibilityNodeProvider()
-        }
+        web = WebView(this)
         val root = FrameLayout(this)
         root.addView(web, webSize())
         root.setBackgroundColor(getColor(R.color.background))
@@ -201,19 +197,11 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         hideSystemBars()
         if (::web.isInitialized) {
-            web.requestFocus()
+            // (asked while it has focus, the page looks for its first place to focus all over again:
+            // many seconds of blank screen on a stick, back from the player to a long stream list)
+            if (!web.isFocused) web.requestFocus()
             Updates.onResume(this)
         }
-    }
-
-    // Some launchers are accessibility services that only watch keys and windows (Projectivy, for one).
-    // Any service at all makes the WebView describe the whole page again each time it changes: seconds of
-    // blank screen on a TV stick, back from the player to a title with hundreds of streams. With only
-    // those on, it isn't asked to; any other service (TalkBack, VoiceView, Switch Access) gets the page.
-    private fun onlyKeyWatchers(): Boolean {
-        val on = getSystemService(AccessibilityManager::class.java)
-            .getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
-        return on.isNotEmpty() && on.all { it.feedbackType == AccessibilityServiceInfo.FEEDBACK_HAPTIC }
     }
 
     // Android is running short of memory (1.5–2 GB sticks, most often with the player open over the

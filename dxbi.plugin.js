@@ -3409,8 +3409,9 @@
       if (keyNav.lastPress > -Infinity || this.pointer > -Infinity || currentRoute() !== "board") return void (this.landed = true);
       const play = heroButton();
       if (!play || document.querySelector(".dx-splash") || this.dialog()) return;
-      this.landed = true;
       play.focus({ preventScroll: true });
+      if (document.activeElement !== play) return; // (still fading in: the next check tries again)
+      this.landed = true;
       play.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
     },
 
@@ -20598,6 +20599,9 @@
     const loading = loadSettings();
     splash();
     loading.finally(scheduleSync);
+    // Stremio's router looks through the whole page for a <base> tag for every link it draws, and there
+    // is none: 3 seconds on a TV stick with 500 streams listed. An empty one, found at once, changes no address.
+    if (!document.querySelector("base")) document.head.prepend(Object.assign(document.createElement("base"), { id: "dx-base" }));
     mo.observe(document.getElementById("app") || document.body, { childList: true, subtree: true });
     const titleEl = document.querySelector("title");
     if (titleEl) onTitle.observe(titleEl, { childList: true, characterData: true, subtree: true });
@@ -22477,7 +22481,7 @@
       document.querySelectorAll(".dxe-new-ep, .dxe-filler, .dxe-menu-item").forEach((el) => el.remove());
       skip.reset();
       addonTools.close();
-      for (const id of ["dx-extras-style", "dx-sub-style", "dx-focus-style"]) document.getElementById(id)?.remove();
+      for (const id of ["dx-extras-style", "dx-sub-style", "dx-focus-style", "dx-base"]) document.getElementById(id)?.remove();
       document.querySelectorAll(".dxe-skip, .dxe-addon-btn, .dx-pip").forEach((el) => el.remove());
       onTitle.disconnect();
       document.removeEventListener("scroll", onScroll, { capture: true });

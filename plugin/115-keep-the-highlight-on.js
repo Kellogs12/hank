@@ -82,8 +82,9 @@
       if (keyNav.lastPress > -Infinity || this.pointer > -Infinity || currentRoute() !== "board") return void (this.landed = true);
       const play = heroButton();
       if (!play || document.querySelector(".dx-splash") || this.dialog()) return;
-      this.landed = true;
       play.focus({ preventScroll: true });
+      if (document.activeElement !== play) return; // (still fading in: the next check tries again)
+      this.landed = true;
       play.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
     },
 

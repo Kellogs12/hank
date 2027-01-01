@@ -1801,7 +1801,7 @@
       document.querySelectorAll(".dxe-new-ep, .dxe-filler, .dxe-menu-item").forEach((el) => el.remove());
       skip.reset();
       addonTools.close();
-      for (const id of ["dx-extras-style", "dx-sub-style", "dx-focus-style"]) document.getElementById(id)?.remove();
+      for (const id of ["dx-extras-style", "dx-sub-style", "dx-focus-style", "dx-base"]) document.getElementById(id)?.remove();
       document.querySelectorAll(".dxe-skip, .dxe-addon-btn, .dx-pip").forEach((el) => el.remove());
       onTitle.disconnect();
       document.removeEventListener("scroll", onScroll, { capture: true });

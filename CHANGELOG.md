@@ -18,7 +18,7 @@
 - **The search box is always there.** Search hid it until you pulled the page down.
 
 ### TV
-- **Much less blank screen after a video.** With a launcher such as Projectivy on the TV, closing the player left the screen blank for seconds on a title with a long stream list: Android had the whole page described to the launcher again each time. Screen readers still get the page.
+- **Much less blank screen after a video.** Closing the player left the screen blank for 7 seconds or more on a title with a long stream list. On a Fire TV with 500 streams listed it now takes 3 to 4.
 - **Something is always highlighted.** Opening a title, going Back or hiding a title left nothing lit until the next press, which then started from the top of the page. Now Home starts on *Play*, a title on its first episode or best stream, and Back returns to the title you opened.
 - **Up from search results reaches the top bar.** It did nothing once Home had been open, which is always.
 - **The remote follows the sorted stream list.** With the streams sorted, Up from the top one jumped down a row, and the sort and filter buttons couldn't be reached.

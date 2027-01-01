@@ -257,6 +257,9 @@
     const loading = loadSettings();
     splash();
     loading.finally(scheduleSync);
+    // Stremio's router looks through the whole page for a <base> tag for every link it draws, and there
+    // is none: 3 seconds on a TV stick with 500 streams listed. An empty one, found at once, changes no address.
+    if (!document.querySelector("base")) document.head.prepend(Object.assign(document.createElement("base"), { id: "dx-base" }));
     mo.observe(document.getElementById("app") || document.body, { childList: true, subtree: true });
     const titleEl = document.querySelector("title");
     if (titleEl) onTitle.observe(titleEl, { childList: true, characterData: true, subtree: true });
