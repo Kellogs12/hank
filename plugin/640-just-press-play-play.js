@@ -79,6 +79,7 @@
       const next = on && s.duration > 0 && s.timeOffset / s.duration >= 0.92 ? aired[aired.indexOf(on) + 1] : null;
       return { video: next || on || aired[0] || meta.videos[0], resume: !next && !!on && s.timeOffset > 0 };
     },
+    plays: (href, videoId) => String(href).split("?")[0].split("/").pop() === encodeURIComponent(videoId),
     pathTo: (meta, video) => `/detail/series/${encodeURIComponent(meta.id)}/${encodeURIComponent(video.id)}`,
 
     // Play on a whole series: on to that episode
@@ -144,7 +145,9 @@
       const text = [verb, where].filter(Boolean).join(" ");
       const label = btn.querySelector("span");
       if (label.textContent !== text) label.textContent = text;
-      if (btn.hidden) btn.hidden = false;
+      // Stremio's own "Resume S1 E2" goes straight back to the last stream: one button for the same episode
+      const own = [...document.querySelectorAll('#app a[class*="play-button"][href^="#/player/"]')].some((a) => this.plays(a.getAttribute("href"), video.id));
+      if (btn.hidden !== own) btn.hidden = own;
     },
 
     status(text) {

@@ -4380,17 +4380,22 @@ html[data-dx-rows] [class*="streams-list-container"] [class*="stream-placeholder
     display: none !important;
 }
 
-#app .dxq-play[data-dx-native] {
+/* (and Stremio's own "Resume S1 E2", which goes straight back to the last stream) */
+#app .dxq-play[data-dx-native],
+#app [class*="actions-"] > a[class*="play-button"] {
     background: #fff;
     color: #000;
 }
 
-#app .dxq-play[data-dx-native] * {
+#app .dxq-play[data-dx-native] *,
+#app [class*="actions-"] > a[class*="play-button"] * {
     color: #000;
 }
 
 #app .dxq-play[data-dx-native]:hover,
-#app .dxq-play[data-dx-native]:focus-visible {
+#app .dxq-play[data-dx-native]:focus-visible,
+#app [class*="actions-"] > a[class*="play-button"]:hover,
+#app [class*="actions-"] > a[class*="play-button"]:focus-visible {
     background: rgba(255, 255, 255, 0.8);
 }
 

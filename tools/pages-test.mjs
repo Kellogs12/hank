@@ -30,6 +30,9 @@ assert.equal(at({ video_id: "tt1:1:2", timeOffset: 2900, duration: 3000 }), "pla
 assert.equal(at({ video_id: "tt1:2:1", timeOffset: 2900, duration: 3000 }), "resume 2x1", "the next isn't out yet");
 assert.equal(at({ video_id: "tt1:1:2", timeOffset: 0, duration: 0 }), "play 1x2", "set to an episode not started");
 assert.equal(at({ video_id: "gone", timeOffset: 5, duration: 10 }), "play 1x1");
+// Stremio's own Resume button for the same episode: Hank's steps aside, and only then
+assert.ok(quickPlay.plays("#/player/abc/x/y/series/tt1/tt1%3A1%3A2", "tt1:1:2"));
+assert.ok(!quickPlay.plays("#/player/abc/x/y/series/tt1/tt1%3A1%3A2", "tt1:1:3"));
 console.log("PASS Play on a series means the episode the viewer is on");
 
 const shown = (...queries) => { const s = { searchHistory: queries.map((query) => ({ query })) }; search.filter(s); return s.searchHistory.map((x) => x.query); };
