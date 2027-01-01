@@ -75,6 +75,12 @@
     }) || null;
   }
 
+  // IMDb's stand-in for a title nobody has described yet isn't a description
+  function synopsis(meta) {
+    const text = String(meta?.description || "").trim();
+    return /^(plot unknown|add a plot)\W*$/i.test(text) ? "" : text;
+  }
+
   function slimMeta(meta) {
     if (!meta) return null;
     return {

@@ -253,9 +253,9 @@
         meta.releaseInfo ? `<span>${esc(String(meta.releaseInfo).replace(/^(.*)–$/, (m, start) => t("{start}–now", { start })))}</span>` : "",
         length ? `<span>${esc(length)}</span>` : "",
         info.type === "movie" && runtimeMinutes(meta.runtime) ? `<span class="dx-ends-at">${esc(endsAtText(runtimeMinutes(meta.runtime)))}</span>` : "",
-        `<span class="dx-hd">HD</span>`,
       ].join("");
       const genres = (meta.genres || []).slice(0, 3);
+      const plot = synopsis(meta);
       // (esc too: an addon's link can carry "&#39;", which the style attribute would read as a quote)
       return `<div class="dx-preview-aura" style="background-image:${esc(media)}"></div>
       <div class="dx-preview-inner">
@@ -275,6 +275,7 @@
           ${art ? `<div class="dx-preview-channel">${esc(name)}</div>` : ""}
           <div class="dx-preview-facts">${facts}</div>
           ${genres.length ? `<div class="dx-preview-genres">${genres.map((g) => `<span>${esc(g)}</span>`).join("")}</div>` : ""}
+          ${plot ? `<p class="dx-preview-desc">${esc(plot)}</p>` : ""}
         </div>
       </div>`;
     },

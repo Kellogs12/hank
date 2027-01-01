@@ -98,6 +98,9 @@ jobs:
       - name: The TV remote always has a place
         run: node tools/tv-remote-test.mjs
 
+      - name: One set of text sizes, gaps, corners and motion
+        run: node tools/look-test.mjs
+
       - name: Empty and failed screens offer a next step
         run: node tools/next-step-test.mjs
 
