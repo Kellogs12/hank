@@ -1,9 +1,9 @@
 # Changelog
 
-## Unreleased
+## 3.11.0
 
-### All apps
-- **A Top 10 you can't miss.** On TV and desktop, big outlined numbers stand behind the posters of Home's first row. They were small, and sat on top of the artwork.
+### TV and desktop
+- **A Top 10 you can't miss.** Big outlined numbers stand behind the posters of Home's first row. They were small, and sat on top of the artwork.
 - **Previews say what it's about.** The card that opens over a title now has a short synopsis. Its *HD* mark is gone: it was on every title, whatever the streams were.
 - **A calmer billboard.** It no longer says *Film* or *Series* twice, and titles whose only description is "Plot unknown." stay off it.
 - **Rows match.** *Airing this week* has the same title, edges and card size as the other rows, and search results are named like Home's rows ("Popular Films"). Stremio's own row arrows, which doubled Hank's, are hidden. *See All* no longer runs into the page marks on long rows.
