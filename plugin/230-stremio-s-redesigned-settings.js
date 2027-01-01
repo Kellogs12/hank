@@ -74,7 +74,9 @@
         }
       }
       const text = a.querySelector('[class*="item-label"]') || a.lastElementChild;
-      if (text) text.textContent = IN_TV ? "Hank" : t("Hank settings");
+      // (the copied item's title would still say Interface)
+      a.title = IN_TV ? "Hank" : t("Hank settings");
+      if (text) text.textContent = a.title;
       group.append(l, a);
       first.before(group);
     },

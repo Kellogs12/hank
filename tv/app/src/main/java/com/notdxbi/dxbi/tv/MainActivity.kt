@@ -197,7 +197,9 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         hideSystemBars()
         if (::web.isInitialized) {
-            web.requestFocus()
+            // (asked while it has focus, the page looks for its first place to focus all over again:
+            // many seconds of blank screen on a stick, back from the player to a long stream list)
+            if (!web.isFocused) web.requestFocus()
             Updates.onResume(this)
         }
     }
