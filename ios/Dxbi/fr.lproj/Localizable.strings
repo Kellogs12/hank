@@ -321,3 +321,14 @@
 "This stream's link can't be played here." = "Le lien de ce flux ne peut pas être lu ici.";
 "More" = "Plus";
 "Seek bar" = "Barre de progression";
+"About Hank" = "À propos de Hank";
+"Version %@" = "Version %@";
+"Hank is a way to browse and play in Stremio. It hosts and links to no films, shows or streams: they come from the addons you install, and you're responsible for those." = "Hank est une façon de parcourir et de lire dans Stremio. Il n’héberge aucun film, série ou flux et n’y renvoie pas : ils viennent des addons que vous installez, et vous en êtes responsable.";
+"Hank isn't affiliated with Stremio, Netflix, dx.bi or any service it works with." = "Hank n’est affilié ni à Stremio, ni à Netflix, ni à dx.bi, ni à aucun service avec lequel il fonctionne.";
+"Free software under the GNU General Public License, version 3 or later, with no warranty. You can share and change it under the same licence." = "Logiciel libre sous licence publique générale GNU, version 3 ou ultérieure, sans garantie. Vous pouvez le partager et le modifier sous la même licence.";
+"Based on %@." = "Basé sur %@.";
+"Terms of Use" = "Conditions d’utilisation";
+"Privacy" = "Confidentialité";
+"Licence" = "Licence";
+"Parts by Others" = "Éléments de tiers";
+"Source Code" = "Code source";

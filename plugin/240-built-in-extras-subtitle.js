@@ -50,6 +50,8 @@
   .dxe-move svg { width: 1rem; height: 1rem; }
   .dxe-foot { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: 1rem 1.4rem 1.3rem; }
   .dxe-foot .dxe-spacer { flex: 1; }
+  .dxe-about p { margin: 0 0 .8rem; padding: 0 1.4rem; color: rgba(255,255,255,.75); font-size: .9rem; line-height: 1.55; }
+  .dxe-about a { text-decoration: none; }
   .dxe-btn { height: 2.5rem; padding: 0 1rem; display: inline-flex; align-items: center; gap: .4rem; border: 0; border-radius: .5rem; background: rgba(255,255,255,.1); color: #fff; font: 700 .86rem Inter, system-ui, sans-serif !important; cursor: pointer; }
   .dxe-btn:hover, .dxe-btn:focus-visible { background: rgba(255,255,255,.17); }
   .dxe-btn.is-primary { background: var(--dx-accent, #e50914); }

@@ -1,5 +1,7 @@
 package com.notdxbi.dxbi.tv.phone.ui
 
+import com.notdxbi.dxbi.tv.BuildConfig
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import android.widget.Toast
@@ -40,6 +42,7 @@ import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.filled.VideoLibrary
@@ -113,6 +116,8 @@ fun ProfileScreen(
     val continueWatching by stremio.continueWatching.collectAsState()
     var reporting by rememberSaveable { mutableStateOf(false) }
     if (reporting) ReportDialog(stremio) { reporting = false }
+    var about by rememberSaveable { mutableStateOf(false) }
+    if (about) AboutDialog { about = false }
     var tracking by rememberSaveable { mutableStateOf(false) }
     if (tracking) TrackingDialog(stremio) { tracking = false }
     var debrid by rememberSaveable { mutableStateOf(false) }
@@ -149,6 +154,7 @@ fun ProfileScreen(
                 Line(Icons.Filled.Settings, stringResource(R.string.hank_settings), stringResource(R.string.profile_settings_note), onClick = onSettings)
                 Line(Icons.Filled.Subtitles, stringResource(R.string.player), stringResource(R.string.profile_playback_note), onClick = onStremioSettings)
                 Line(Icons.Filled.BugReport, stringResource(R.string.report_problem), stringResource(R.string.profile_report_note)) { reporting = true }
+                Line(Icons.Filled.Info, stringResource(R.string.about_hank), stringResource(R.string.about_note)) { about = true }
                 // (signing out of a guest session goes back to the sign-in screen)
                 if (account?.signedIn == true) Line(Icons.AutoMirrored.Filled.ExitToApp, stringResource(R.string.sign_out), account?.email) { stremio.signOut() }
                 else Line(Icons.AutoMirrored.Filled.ExitToApp, stringResource(R.string.sign_in), stringResource(R.string.profile_sign_in_note)) { stremio.signOut() }
@@ -412,6 +418,37 @@ private fun ReportDialog(stremio: Stremio, onClose: () -> Unit) {
             }) { Text(stringResource(if (sending) R.string.sending else R.string.send_report)) }
         },
         dismissButton = { if (code == null) TextButton(enabled = !sending, onClick = onClose) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+/** About Hank: its version, what it is and isn't, and the full texts (the same words as the plugin's about) */
+@Composable
+private fun AboutDialog(onClose: () -> Unit) {
+    val context = LocalContext.current
+    val repo = "https://github.com/Kellogs12/hank"
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(stringResource(R.string.about_hank)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                val lines = listOf(
+                    stringResource(R.string.about_version, BuildConfig.VERSION_NAME),
+                    stringResource(R.string.about_what),
+                    stringResource(R.string.about_not_affiliated),
+                    "This product uses the TMDB API but is not endorsed or certified by TMDB.", // (TMDB's own wording)
+                    stringResource(R.string.about_licence_text) + " " + stringResource(R.string.about_based_on, "dx.bi, Copyright (C) 2026 dx.bi"),
+                )
+                for (line in lines) Text(line, color = Dx.Muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(bottom = 10.dp))
+                val links = listOf(
+                    R.string.about_terms to "/blob/main/TERMS.md", R.string.about_privacy to "/blob/main/PRIVACY.md", R.string.about_licence to "/blob/main/LICENSE",
+                    R.string.about_parts to "/blob/main/NOTICE.md", R.string.about_source to "",
+                )
+                for ((name, path) in links) {
+                    Text(stringResource(name), color = Dx.Text, style = MaterialTheme.typography.titleSmall, modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { openLink(context, repo + path) }.padding(vertical = 14.dp))
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.ok)) } },
     )
 }
 

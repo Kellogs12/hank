@@ -122,6 +122,7 @@ struct AccountView: View {
                 }
                 Section {
                     NavigationLink { ReportView() } label: { Label("Report a Problem", systemImage: "exclamationmark.bubble.fill") }
+                    NavigationLink { AboutView() } label: { Label("About Hank", systemImage: "info.circle.fill") }
                 }
                 Section {
                     if stremio.account?.signedIn == true {

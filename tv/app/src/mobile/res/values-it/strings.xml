@@ -444,4 +444,16 @@
         <item quantity="other">%1$d serie</item>
     </plurals>
     <string name="stats_privacy">Le statistiche restano su questo telefono (salvate con i dati di Hank). Conta solo il tempo di riproduzione effettivo.</string>
+    <string name="about_hank">Informazioni su Hank</string>
+    <string name="about_note">Versione, termini, privacy e licenze</string>
+    <string name="about_version">Versione %1$s</string>
+    <string name="about_what">Hank è un modo per sfogliare e riprodurre in Stremio. Non ospita né collega film, serie o streaming: arrivano dagli addon che installi, e ne sei responsabile tu.</string>
+    <string name="about_not_affiliated">Hank non è affiliato a Stremio, Netflix, dx.bi o ad altri servizi con cui funziona.</string>
+    <string name="about_licence_text">Software libero con licenza GNU General Public License, versione 3 o successiva, senza garanzia. Puoi condividerlo e modificarlo con la stessa licenza.</string>
+    <string name="about_based_on">Basato su %1$s.</string>
+    <string name="about_terms">Termini d’uso</string>
+    <string name="about_privacy">Privacy</string>
+    <string name="about_licence">Licenza</string>
+    <string name="about_parts">Parti di terzi</string>
+    <string name="about_source">Codice sorgente</string>
 </resources>
