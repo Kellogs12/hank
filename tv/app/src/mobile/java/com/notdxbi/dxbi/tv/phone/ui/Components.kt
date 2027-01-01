@@ -1,5 +1,9 @@
 package com.notdxbi.dxbi.tv.phone.ui
 
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -69,6 +73,20 @@ val PosterWidth: Dp
         return ((screen - Gutter) / 2.7f - PosterGap).coerceIn(112.dp, 180.dp)
     }
 
+/** Nothing should move by itself: a screen reader is on, or the phone's animations are off */
+@Composable
+fun calm(): Boolean {
+    val context = LocalContext.current
+    val reader by produceState(false) {
+        val manager = context.getSystemService(android.view.accessibility.AccessibilityManager::class.java)
+        val listener = android.view.accessibility.AccessibilityManager.TouchExplorationStateChangeListener { value = it }
+        value = manager.isTouchExplorationEnabled
+        manager.addTouchExplorationStateChangeListener(listener)
+        awaitDispose { manager.removeTouchExplorationStateChangeListener(listener) }
+    }
+    return reader || android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+}
+
 /** A placeholder that gently pulses while something loads */
 @Composable
 fun Modifier.shimmer(): Modifier {
@@ -95,7 +113,7 @@ fun Art(url: String?, name: String, modifier: Modifier, shape: RoundedCornerShap
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(10.dp),
         )
-        if (url != null) AsyncImage(model = url, contentDescription = name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        if (url != null) AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
     }
 }
 
@@ -138,10 +156,10 @@ fun RowHeader(title: String, onMore: (() -> Unit)? = null) {
         ).padding(start = Gutter, end = 8.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(title, style = MaterialTheme.typography.titleLarge, color = Dx.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(title, style = MaterialTheme.typography.titleLarge, color = Dx.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).semantics { heading() })
         if (onMore != null) {
             Text(stringResource(R.string.see_all).uppercase(), style = MaterialTheme.typography.labelLarge, color = Dx.Muted, modifier = Modifier.padding(start = 12.dp))
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(R.string.see_all), tint = Dx.Muted)
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Dx.Muted)
         }
     }
 }

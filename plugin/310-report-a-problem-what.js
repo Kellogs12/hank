@@ -173,11 +173,14 @@
       document.querySelectorAll(".dxe-report").forEach((n) => n.remove());
       const el = document.createElement("div");
       el.className = "dxe-report";
-      for (const type of ["keydown", "keyup", "keypress"]) el.addEventListener(type, (e) => e.stopPropagation());
+      for (const type of ["keydown", "keyup", "keypress"]) el.addEventListener(type, (e) => {
+        e.stopPropagation();
+        if (e.type === "keydown" && e.key === "Escape") el.remove();
+      });
       el.innerHTML = `<div class="dxe-report-card" role="dialog" aria-label="${esc(t("Report a problem"))}">
         <h2>${esc(t("Report a problem"))}</h2>
         <p>${esc(t("Say what went wrong and what you were doing. Hank adds the details that help fix it: its version, your device, your settings, addon names, how many titles are in your library, and recent errors. No e-mail, passwords, keys or stream links are sent."))}</p>
-        <textarea rows="5" maxlength="1500" placeholder="${esc(t("e.g. The calendar is empty, even though my library has shows that are airing"))}"></textarea>
+        <textarea rows="5" maxlength="1500" aria-label="${esc(t("Report a problem"))}" placeholder="${esc(t("e.g. The calendar is empty, even though my library has shows that are airing"))}"></textarea>
         <div class="dxe-report-btns"><span class="dxe-report-status"></span><button class="dxe-btn" data-cancel>${esc(t("Cancel"))}</button><button class="dxe-btn is-primary" data-send>${esc(t("Send report"))}</button></div>
       </div>`;
       const status = el.querySelector(".dxe-report-status");

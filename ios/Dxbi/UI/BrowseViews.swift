@@ -19,6 +19,8 @@ struct PosterGrid: View {
                             }
                         }
                         .zoomSource(title.id)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(title.spoken())
                 }
                 .buttonStyle(.plain)
                 .contextMenu { TitleMenu(title: title) }

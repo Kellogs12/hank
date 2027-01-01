@@ -77,6 +77,10 @@
   let uiLang = (() => {
     try { return uiLanguage(JSON.parse(localStorage.getItem("profile") || "null")?.settings?.interfaceLanguage); } catch (_) { return -1; }
   })();
+  // Screen readers pick their voice by the page's language, which Stremio leaves out
+  const nameLanguage = () => { document.documentElement.lang = uiLang < 0 ? "en" : ["es", "fr", "de", "pt-BR", "it"][uiLang]; };
+  // "Reduce motion" on this device: nothing starts moving by itself
+  const calm = () => !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   let uiTable = null;
   function t(text, vars) {
     let out = text;
@@ -1110,6 +1114,7 @@
         this.language = language;
         // (Hank's own text follows a language change from here on; the settings list on the next start)
         uiLang = uiLanguage(language);
+        nameLanguage();
         this.addons = addons;
         this.generation++;
         addonMetaCache.clear();
@@ -1304,7 +1309,7 @@
         this.items.map((m, i) => this.slideHtml(m, i)).join("") +
         `<div class="dx-hero-shade"></div>` +
         `<div class="dx-hero-dots">${this.items.map((m, i) => `<button class="dx-hero-dot" data-i="${i}" aria-label="${esc(m.name)}"></button>`).join("")}</div>`;
-      const interval = parseInt(settings.billboardInterval, 10);
+      const interval = calm() ? 0 : parseInt(settings.billboardInterval, 10);
       el.style.setProperty("--dx-hero-interval", (interval || 9) + "s");
       if (!interval) el.classList.add("is-static");
 
@@ -1390,7 +1395,7 @@
 
     schedule() {
       clearTimeout(this.timer);
-      const seconds = parseInt(settings.billboardInterval, 10);
+      const seconds = calm() ? 0 : parseInt(settings.billboardInterval, 10);
       if (!seconds || this.items.length < 2) return;
       this.timer = setTimeout(() => this.tick(), seconds * 1000);
     },
@@ -3409,6 +3414,74 @@
     },
   };
 
+  // ---------------------------------------------------------------------------
+  // Hank's dialogs, for a keyboard or a screen reader: each has a name, takes the focus when it
+  // opens, keeps Tab inside, and gives the focus back when it closes. (On a TV the remote's own
+  // code does the moving: see highlight.)
+  // ---------------------------------------------------------------------------
+  const dialogs = {
+    ROOT: ".dxe-modal, .dxe-report, .dxe-who, .dxtv-modal",
+    CONTROLS: 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    outside: null, // what had the focus before the dialog
+    observer: null,
+
+    start() {
+      document.addEventListener("focusin", dialogs.onFocus, true);
+      window.addEventListener("keydown", dialogs.onKey, true);
+      this.observer = new MutationObserver((records) => {
+        for (const r of records) {
+          for (const n of r.addedNodes) if (n.nodeType === 1 && n.matches(this.ROOT)) this.opened(n);
+          for (const n of r.removedNodes) if (n.nodeType === 1 && n.matches(this.ROOT)) this.closed();
+        }
+      });
+      this.observer.observe(document.body, { childList: true });
+    },
+
+    stop() {
+      if (this.observer) this.observer.disconnect();
+      document.removeEventListener("focusin", dialogs.onFocus, true);
+      window.removeEventListener("keydown", dialogs.onKey, true);
+    },
+
+    top() {
+      return [...document.querySelectorAll(this.ROOT)].pop() || null;
+    },
+
+    onFocus: (e) => { if (!e.target.closest(dialogs.ROOT)) dialogs.outside = e.target; },
+
+    opened(root) {
+      const box = root.querySelector('[role="dialog"]') || root;
+      box.setAttribute("role", "dialog");
+      box.setAttribute("aria-modal", "true");
+      const heading = box.querySelector("h1, h2");
+      if (!box.hasAttribute("aria-label") && heading) box.setAttribute("aria-label", heading.textContent.trim());
+      if (IN_TV) return;
+      // (most put the focus on their first field themselves)
+      setTimeout(() => {
+        if (!root.isConnected || root.contains(document.activeElement)) return;
+        box.tabIndex = -1;
+        box.style.outline = "none";
+        box.focus({ preventScroll: true });
+      }, 60);
+    },
+
+    closed() {
+      const lost = !document.activeElement || document.activeElement === document.body;
+      if (!IN_TV && lost && !this.top() && this.outside && this.outside.isConnected) this.outside.focus({ preventScroll: true });
+    },
+
+    onKey: (e) => {
+      const root = e.key === "Tab" && dialogs.top();
+      if (!root) return;
+      const all = [...root.querySelectorAll(dialogs.CONTROLS)].filter((n) => n.getClientRects().length);
+      const at = all.indexOf(document.activeElement);
+      const inside = root.contains(document.activeElement);
+      const last = all.length - 1;
+      if (inside && (e.shiftKey ? at > 0 : at < last && (at >= 0 || last >= 0))) return;
+      e.preventDefault();
+      if (last >= 0) all[e.shiftKey ? last : 0].focus();
+    },
+  };
   // ---------------------------------------------------------------------------
   // Reviews on the title page: critics' scores by the IMDb rating, and a Reviews button with
   // Wikipedia's summary of what critics said. Wikidata and Wikipedia need no key. With a free
@@ -8875,7 +8948,7 @@
   .dxe-hidden-row { display: flex; align-items: center; gap: .9rem; padding: .5rem; border-radius: .5rem; background: rgba(255,255,255,.05); color: #fff; text-align: left; }
   .dxe-hidden-row img { width: 2.6rem; height: 3.9rem; object-fit: cover; border-radius: .25rem; background: #222; }
   .dxe-hidden-row span { flex: 1; font: 600 .95rem Inter, system-ui, sans-serif !important; }
-  .dxe-who-note { margin: 0; max-width: 34rem; color: rgba(255,255,255,.35); font: 500 .82rem/1.5 Inter, system-ui, sans-serif !important; }
+  .dxe-who-note { margin: 0; max-width: 34rem; color: rgba(255,255,255,.62); font: 500 .82rem/1.5 Inter, system-ui, sans-serif !important; }
 
   .dxe-airing { position: relative; padding: 0 var(--dx-gutter, 3.5rem); margin: 1.4rem 0 .6rem; font-family: Inter, system-ui, sans-serif; }
   .dxe-airing-head { display: flex; align-items: baseline; gap: .9rem; margin-bottom: .7rem; }
@@ -12790,11 +12863,14 @@
       document.querySelectorAll(".dxe-report").forEach((n) => n.remove());
       const el = document.createElement("div");
       el.className = "dxe-report";
-      for (const type of ["keydown", "keyup", "keypress"]) el.addEventListener(type, (e) => e.stopPropagation());
+      for (const type of ["keydown", "keyup", "keypress"]) el.addEventListener(type, (e) => {
+        e.stopPropagation();
+        if (e.type === "keydown" && e.key === "Escape") el.remove();
+      });
       el.innerHTML = `<div class="dxe-report-card" role="dialog" aria-label="${esc(t("Report a problem"))}">
         <h2>${esc(t("Report a problem"))}</h2>
         <p>${esc(t("Say what went wrong and what you were doing. Hank adds the details that help fix it: its version, your device, your settings, addon names, how many titles are in your library, and recent errors. No e-mail, passwords, keys or stream links are sent."))}</p>
-        <textarea rows="5" maxlength="1500" placeholder="${esc(t("e.g. The calendar is empty, even though my library has shows that are airing"))}"></textarea>
+        <textarea rows="5" maxlength="1500" aria-label="${esc(t("Report a problem"))}" placeholder="${esc(t("e.g. The calendar is empty, even though my library has shows that are airing"))}"></textarea>
         <div class="dxe-report-btns"><span class="dxe-report-status"></span><button class="dxe-btn" data-cancel>${esc(t("Cancel"))}</button><button class="dxe-btn is-primary" data-send>${esc(t("Send report"))}</button></div>
       </div>`;
       const status = el.querySelector(".dxe-report-status");
@@ -16913,7 +16989,7 @@
     // delay, so YouTube's own start-up (a few seconds) made every choice feel the same, and the late
     // details arriving restarted the countdown from zero.
     schedule(el, info, meta, token) {
-      if (!settings.trailers) return;
+      if (!settings.trailers || calm()) return;
       // (already on its way for this card: the late details don't start it again)
       if (token === this.token && (this.timer || this.frame)) return;
       this.warm();
@@ -18390,7 +18466,7 @@
         </div>
         <div class="dxt-sec">
           <div class="dxt-label">${esc(t("Second subtitles"))}</div>
-          <select class="dxt-select">
+          <select class="dxt-select" aria-label="${esc(t("Second subtitles"))}">
             <option value="">${esc(t("Off"))}</option>
             ${langs.map(([code, name]) => `<option value="${esc(code)}"${code === p.sub2 ? " selected" : ""}>${esc(name)}</option>`).join("")}
           </select>
@@ -20455,6 +20531,7 @@
     // …and the dx.bi app's (its window has its own buttons: see "THE DX.BI APP" in the theme)
     if (IN_APP) document.documentElement.classList.add("dx-app");
     // …and the app's picture-in-picture window (see miniPlayer)
+    nameLanguage();
     miniPlayer.init();
     // loadSettings applies the cached settings synchronously, so the intro sees the right accent/sound
     const loading = loadSettings();
@@ -20485,6 +20562,7 @@
     document.addEventListener("focusin", keyNav.onFocus, true);
     if (IN_TV) document.addEventListener("focusin", ringRoom.onFocus, true);
     highlight.start();
+    dialogs.start();
     for (const type of ["pointerdown", "mousedown", "touchstart"]) window.addEventListener(type, onPortalPress, { capture: true, passive: false });
     window.addEventListener("click", onPortalClick, true);
     portalSizer.observe(document.body, { childList: true });
@@ -21422,16 +21500,16 @@
 
     settingsHtml() {
       const p = this.prefs || { folder: "…", quality: "ask", autoDelete: "off", parallel: 2 };
-      const select = (key, options) => `<select data-pref="${key}">${options.map(([v, l]) => `<option value="${esc(v)}"${String(p[key]) === String(v) ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
+      const select = (key, name, options) => `<select data-pref="${key}" aria-label="${esc(t(name))}">${options.map(([v, l]) => `<option value="${esc(v)}"${String(p[key]) === String(v) ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
       return `<div class="dxd-settings">
         <div class="dxd-set"><div><b>${esc(t("Download folder"))}</b><small>${esc(t("Where new downloads are saved. Ones already saved stay where they are."))} ${p.free > 0 ? esc(t("{size} free there.", { size: this.size(p.free) })) : ""}</small><code>${esc(p.folder)}</code></div>
           <div class="dxd-set-btns"><button class="dxe-btn is-primary" data-a="pickFolder">${esc(t("Change…"))}</button><button class="dxe-btn" data-a="openFolder">${esc(t("Open"))}</button>${p.defaultFolder && p.folder !== p.defaultFolder ? `<button class="dxe-btn" data-a="resetFolder">${esc(t("Use the default"))}</button>` : ""}</div></div>
         <div class="dxd-set"><div><b>${esc(t("Quality"))}</b><small>${esc(t("What the Download buttons save. \"Ask each time\" lets you choose for every download, including picking the exact stream yourself."))}</small></div>
-          ${select("quality", [["ask", t("Ask each time")], ...DL_QUALITIES.map(([v, l]) => [v, t(l)])])}</div>
+          ${select("quality", "Quality", [["ask", t("Ask each time")], ...DL_QUALITIES.map(([v, l]) => [v, t(l)])])}</div>
         <div class="dxd-set"><div><b>${esc(t("Delete watched downloads"))}</b><small>${esc(t("A download counts as watched once you play it to the end in Hank. You can always delete any download yourself."))}</small></div>
-          ${select("autoDelete", [["off", t("Never: I'll delete them")], ["finished", t("As soon as I finish one")], ["day", t("A day after I finish one")]])}</div>
+          ${select("autoDelete", "Delete watched downloads", [["off", t("Never: I'll delete them")], ["finished", t("As soon as I finish one")], ["day", t("A day after I finish one")]])}</div>
         <div class="dxd-set"><div><b>${esc(t("Downloads at once"))}</b><small>${esc(t("More at once can be quicker on a fast connection."))}</small></div>
-          ${select("parallel", [[1, "1"], [2, "2"], [3, "3"], [4, "4"]])}</div>
+          ${select("parallel", "Downloads at once", [[1, "1"], [2, "2"], [3, "3"], [4, "4"]])}</div>
         <p class="dxe-note">${esc(t("Downloads are ordinary video files with their subtitles beside them, so other players can open them too. Debrid and direct streams download fastest; torrents download through Hank's streaming server from the people sharing them."))}</p>
       </div>`;
     },
@@ -22360,6 +22438,7 @@
       document.removeEventListener("focusin", keyNav.onFocus, true);
       document.removeEventListener("focusin", ringRoom.onFocus, true);
       highlight.stop();
+      dialogs.stop();
       keyNav.exit();
       for (const type of ["pointerdown", "mousedown", "touchstart"]) window.removeEventListener(type, onPortalPress, true);
       window.removeEventListener("click", onPortalClick, true);

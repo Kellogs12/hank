@@ -9,6 +9,8 @@
 - **A setting has one name everywhere.** The phones called Stremio's own settings something else: *Playback & subtitles* on Android and *Playback* on iPhone are now both **Player**, as in Stremio, with Stremio's names inside. Desktop's *Customise* page is now **Hank settings**, as in the other apps, and the download settings read the same on Android as on a computer.
 - **Directions to a setting are right.** Several pointed to a place that no longer exists, such as *Settings → Hank → Plugins → Hank*, or used a page name Stremio doesn't use in your language.
 - **Each viewer keeps their own subtitles.** Style, font, size, position and colours now follow whoever is watching, on each device. A new viewer starts with the look in use. Languages are still shared.
+- **Screen readers and keyboards can use Hank.** Dialogs have names, take the focus, keep Tab inside and give the focus back when they close. In the desktop app, the switches and buttons on Hank's own settings pages can be reached and pressed from the keyboard. On phones, switches, tabs and filters say whether they're on, posters are read by name, and the page working behind the app is no longer read out.
+- **Reduce motion is respected.** With it on, Home's featured titles stop turning by themselves, and trailers don't start on their own. The same goes for phones with a screen reader on.
 
 ### iPhone
 - **The search box is always there.** Search hid it until you pulled the page down.

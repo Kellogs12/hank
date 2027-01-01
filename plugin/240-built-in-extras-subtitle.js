@@ -277,7 +277,7 @@
   .dxe-hidden-row { display: flex; align-items: center; gap: .9rem; padding: .5rem; border-radius: .5rem; background: rgba(255,255,255,.05); color: #fff; text-align: left; }
   .dxe-hidden-row img { width: 2.6rem; height: 3.9rem; object-fit: cover; border-radius: .25rem; background: #222; }
   .dxe-hidden-row span { flex: 1; font: 600 .95rem Inter, system-ui, sans-serif !important; }
-  .dxe-who-note { margin: 0; max-width: 34rem; color: rgba(255,255,255,.35); font: 500 .82rem/1.5 Inter, system-ui, sans-serif !important; }
+  .dxe-who-note { margin: 0; max-width: 34rem; color: rgba(255,255,255,.62); font: 500 .82rem/1.5 Inter, system-ui, sans-serif !important; }
 
   .dxe-airing { position: relative; padding: 0 var(--dx-gutter, 3.5rem); margin: 1.4rem 0 .6rem; font-family: Inter, system-ui, sans-serif; }
   .dxe-airing-head { display: flex; align-items: baseline; gap: .9rem; margin-bottom: .7rem; }

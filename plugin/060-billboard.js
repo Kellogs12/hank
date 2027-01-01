@@ -27,6 +27,7 @@
         this.language = language;
         // (Hank's own text follows a language change from here on; the settings list on the next start)
         uiLang = uiLanguage(language);
+        nameLanguage();
         this.addons = addons;
         this.generation++;
         addonMetaCache.clear();
@@ -221,7 +222,7 @@
         this.items.map((m, i) => this.slideHtml(m, i)).join("") +
         `<div class="dx-hero-shade"></div>` +
         `<div class="dx-hero-dots">${this.items.map((m, i) => `<button class="dx-hero-dot" data-i="${i}" aria-label="${esc(m.name)}"></button>`).join("")}</div>`;
-      const interval = parseInt(settings.billboardInterval, 10);
+      const interval = calm() ? 0 : parseInt(settings.billboardInterval, 10);
       el.style.setProperty("--dx-hero-interval", (interval || 9) + "s");
       if (!interval) el.classList.add("is-static");
 
@@ -307,7 +308,7 @@
 
     schedule() {
       clearTimeout(this.timer);
-      const seconds = parseInt(settings.billboardInterval, 10);
+      const seconds = calm() ? 0 : parseInt(settings.billboardInterval, 10);
       if (!seconds || this.items.length < 2) return;
       this.timer = setTimeout(() => this.tick(), seconds * 1000);
     },

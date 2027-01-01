@@ -31,7 +31,7 @@
     // delay, so YouTube's own start-up (a few seconds) made every choice feel the same, and the late
     // details arriving restarted the countdown from zero.
     schedule(el, info, meta, token) {
-      if (!settings.trailers) return;
+      if (!settings.trailers || calm()) return;
       // (already on its way for this card: the late details don't start it again)
       if (token === this.token && (this.timer || this.frame)) return;
       this.warm();

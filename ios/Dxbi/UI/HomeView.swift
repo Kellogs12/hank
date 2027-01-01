@@ -113,6 +113,7 @@ struct HomeView: View {
                     }
                     .dxGlassButton()
                     .tint(on ? .white : nil)
+                    .accessibilityAddTraits(on ? .isSelected : [])
                 }
             }
             .padding(.horizontal, Dx.gutter)
@@ -184,6 +185,8 @@ struct Shelf<Content: View>: View {
                     }
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(title)
+                .accessibilityAddTraits(.isHeader)
                 .padding(.horizontal, Dx.gutter)
             } else {
                 SectionHeader(title: title)
@@ -239,6 +242,8 @@ private struct Billboard: View {
     @State private var index = 0
     @State private var drag: CGFloat = 0
     @State private var opened: TitleRef?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
     private var current: Title { titles[min(index, titles.count - 1)] }
 
@@ -272,7 +277,9 @@ private struct Billboard: View {
                 }
         )
         // turns by itself; any change (a swipe too) starts the wait again
-        .task(id: "\(index)-\(titles.count)") {
+        // (not with VoiceOver, which would lose its place, or with Reduce Motion on)
+        .task(id: "\(index)-\(titles.count)-\(reduceMotion || voiceOver)") {
+            if reduceMotion || voiceOver { return }
             try? await Task.sleep(for: .seconds(8))
             if !Task.isCancelled && titles.count > 1 { go(index + 1) }
         }

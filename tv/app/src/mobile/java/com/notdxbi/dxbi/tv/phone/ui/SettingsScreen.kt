@@ -1,5 +1,7 @@
 package com.notdxbi.dxbi.tv.phone.ui
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -188,13 +190,10 @@ private fun SettingRow(s: Setting, onToggle: (Boolean) -> Unit, onPick: (Any?) -
     // (long explanations stay two lines; a press on them shows all of it)
     var whole by remember(s.key) { mutableStateOf(false) }
     Row(
-        Modifier.fillMaxWidth().clickable {
-            when (s.type) {
-                "toggle" -> onToggle(s.value != true)
-                "select" -> menu = true
-                else -> onEdit()
-            }
-        }.padding(horizontal = Gutter, vertical = 12.dp),
+        Modifier.fillMaxWidth().then(
+            if (s.type == "toggle") Modifier.toggleable(s.value == true, role = Role.Switch, onValueChange = onToggle)
+            else Modifier.clickable(role = Role.Button) { if (s.type == "select") menu = true else onEdit() },
+        ).padding(horizontal = Gutter, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -209,7 +208,7 @@ private fun SettingRow(s: Setting, onToggle: (Boolean) -> Unit, onPick: (Any?) -
         when (s.type) {
             "toggle" -> Switch(
                 checked = s.value == true,
-                onCheckedChange = onToggle,
+                onCheckedChange = null,
                 colors = SwitchDefaults.colors(checkedTrackColor = Dx.Accent, checkedThumbColor = Color.White, uncheckedTrackColor = Dx.Raised),
             )
             "select" -> Box {

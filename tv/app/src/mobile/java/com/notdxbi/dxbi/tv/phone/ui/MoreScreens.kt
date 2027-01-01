@@ -1,5 +1,10 @@
 package com.notdxbi.dxbi.tv.phone.ui
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.selection.selectable
 import android.content.Intent
 import androidx.compose.ui.res.stringResource
 import com.notdxbi.dxbi.tv.R
@@ -88,7 +93,7 @@ import java.util.Locale
 fun ScreenTitle(title: String, onBack: (() -> Unit)? = null, actions: @Composable () -> Unit = {}) {
     Row(Modifier.fillMaxWidth().height(60.dp).padding(start = if (onBack == null) Gutter else 0.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.player_back), tint = Dx.Text) }
-        Text(title, style = if (onBack == null) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge, color = Dx.Text, modifier = Modifier.weight(1f))
+        Text(title, style = if (onBack == null) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge, color = Dx.Text, modifier = Modifier.weight(1f).semantics { heading() })
         actions()
     }
 }
@@ -99,7 +104,7 @@ fun Choices(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
     LazyRow(contentPadding = PaddingValues(horizontal = Gutter), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         itemsIndexed(options) { i, label ->
             Box(
-                Modifier.height(34.dp).clip(CircleShape).background(if (i == selected) Color.White else Dx.Raised).clickable { onSelect(i) }.padding(horizontal = 16.dp),
+                Modifier.height(34.dp).clip(CircleShape).background(if (i == selected) Color.White else Dx.Raised).selectable(i == selected, role = Role.Tab) { onSelect(i) }.padding(horizontal = 16.dp),
                 contentAlignment = Alignment.Center,
             ) { Text(label, color = if (i == selected) Color.Black else Dx.Text, style = MaterialTheme.typography.labelMedium) }
         }
@@ -363,16 +368,16 @@ fun PlaybackSettingsScreen(stremio: Stremio, onBack: () -> Unit) {
 
 @Composable
 private fun Group(title: String) =
-    Text(title.uppercase(), color = Dx.Accent, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(start = Gutter, top = 22.dp, bottom = 4.dp))
+    Text(title.uppercase(), color = Dx.Accent, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(start = Gutter, top = 22.dp, bottom = 4.dp).semantics { heading() })
 
 @Composable
 private fun Toggle(title: String, note: String?, on: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable { onChange(!on) }.padding(horizontal = Gutter, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().toggleable(on, role = Role.Switch, onValueChange = onChange).padding(horizontal = Gutter, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title, color = Dx.Text, style = MaterialTheme.typography.titleSmall)
             note?.let { Text(it, color = Dx.Faint, style = MaterialTheme.typography.bodySmall) }
         }
-        Switch(on, onChange, colors = SwitchDefaults.colors(checkedTrackColor = Dx.Accent, checkedThumbColor = Color.White, uncheckedTrackColor = Dx.Raised))
+        Switch(on, null, colors = SwitchDefaults.colors(checkedTrackColor = Dx.Accent, checkedThumbColor = Color.White, uncheckedTrackColor = Dx.Raised))
     }
 }
 

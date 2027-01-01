@@ -266,6 +266,7 @@ struct TitleView: View {
             } label: {
                 Image(systemName: "ellipsis").font(.system(size: 20, weight: .semibold)).frame(width: 36, height: 36)
             }
+            .accessibilityLabel("More")
             .dxGlassButton()
             .buttonBorderShape(.circle)
         }
@@ -395,6 +396,7 @@ struct TitleView: View {
                 ZStack {
                     Text(name.split(separator: " ").compactMap(\.first).prefix(2).map(String.init).joined())
                         .font(.title2.weight(.semibold))
+                        .accessibilityHidden(true)
                     if let photo, let url = URL(string: photo) {
                         AsyncImage(url: url) { phase in
                             if let image = phase.image { image.resizable().scaledToFill() }
