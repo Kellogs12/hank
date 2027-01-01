@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.10.0
 
 ### All apps
 - **Empty screens say why, and what to do next.** A search with no results was a blank page on TV and desktop, and a catalog that didn't load showed "Env: Failed to fetch". Now search, Discover, a title, your library, downloads, stats and Live TV each say what happened, with a button: *Try again*, *Browse Discover*, *Show everything*, *Clear filters* or *Find addons*.
