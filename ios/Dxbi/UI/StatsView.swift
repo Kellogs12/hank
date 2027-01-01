@@ -12,8 +12,14 @@ struct StatsView: View {
             if let s = stats {
                 content(s)
             } else if loaded {
-                ContentUnavailableView("Watch Stats Are Off", systemImage: "chart.bar", description: Text("Turn on Watch stats in Hank Settings to count how long you watch."))
-                    .padding(.top, 60)
+                ContentUnavailableView {
+                    Label("Watch Stats Are Off", systemImage: "chart.bar")
+                } description: {
+                    Text("Turn on Watch stats in Hank Settings to count how long you watch.")
+                } actions: {
+                    NavigationLink("Hank Settings") { DxbiSettingsView() }.buttonStyle(.bordered)
+                }
+                .padding(.top, 60)
             } else {
                 ProgressView().padding(60)
             }
@@ -53,6 +59,7 @@ struct StatsView: View {
                 let top = s.objects("top")
                 if top.isEmpty {
                     Text("Nothing yet this year. Start watching and it shows up here.").foregroundStyle(Dx.muted)
+                    Button("Browse Discover") { stremio.browseDiscover() }.buttonStyle(.bordered)
                 }
                 ForEach(Array(top.enumerated()), id: \.offset) { i, t in
                     HStack(spacing: 14) {

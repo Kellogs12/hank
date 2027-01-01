@@ -77,7 +77,12 @@ struct SearchView: View {
                         if stremio.search.contains(where: { $0.state == .loading }) || stremio.search.isEmpty {
                             ProgressView().frame(maxWidth: .infinity).padding(40)
                         } else {
-                            ContentUnavailableView.search(text: searched)
+                            if stremio.search.allSatisfy({ $0.state == .failed }) {
+                                AddonsSilent { stremio.searchAgain(searched) }
+                            } else {
+                                ContentUnavailableView.search(text: searched)
+                                Button("Browse Discover") { stremio.browseDiscover() }.buttonStyle(.bordered).frame(maxWidth: .infinity)
+                            }
                         }
                     }
                 }
@@ -86,7 +91,8 @@ struct SearchView: View {
         .padding(.bottom, 30)
         .screenBackground()
         .navigationTitle("Search")
-        .searchable(text: $query, prompt: "Films, shows, people")
+        // (always there: it was hidden until the page was pulled down)
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Films, shows, people")
         .onSubmit(of: .search, run)
         // a name tapped on a title's page
         .onChange(of: stremio.pendingSearch, initial: true) { _, q in
@@ -145,7 +151,7 @@ struct DiscoverView: View {
                     pickers(d)
                     PosterGrid(items: d.items) { if d.nextPage { stremio.discoverMore() } }
                     if d.state == .loading { ProgressView().frame(maxWidth: .infinity).padding() }
-                    if d.state == .failed { ContentUnavailableView("Nothing here", systemImage: "square.grid.2x2", description: Text("This catalog has nothing for that choice.")) }
+                    DiscoverEmpty(d: d)
                 } else {
                     ProgressView().frame(maxWidth: .infinity).padding(60)
                 }
@@ -156,6 +162,7 @@ struct DiscoverView: View {
         .navigationTitle("Discover")
         .onAppear { stremio.discoverStart() }
         .onChange(of: stremio.allRows.count) { stremio.discoverStart() }
+        .onChange(of: stremio.ready) { stremio.discoverStart() }
     }
 
     private func pickers(_ d: Discover) -> some View {
@@ -209,6 +216,41 @@ struct DiscoverView: View {
     }
 }
 
+/** Discover or a See All with no titles: why, and what to do about it */
+private struct DiscoverEmpty: View {
+    @Environment(Stremio.self) private var stremio
+    var d: Discover
+
+    var body: some View {
+        if d.items.isEmpty && d.state == .failed {
+            AddonsSilent { stremio.discoverAgain() }
+        } else if d.items.isEmpty && d.state == .ready {
+            ContentUnavailableView {
+                Label("Nothing here", systemImage: "square.grid.2x2")
+            } description: {
+                Text("This catalog has nothing for that choice.")
+            } actions: {
+                if d.genre != nil { Button("Show Everything") { stremio.discoverGenre(nil) }.buttonStyle(.bordered) }
+            }
+        }
+    }
+}
+
+/** No addon answered: usually the internet connection */
+struct AddonsSilent: View {
+    var again: () -> Void
+
+    var body: some View {
+        ContentUnavailableView {
+            Label("Your Addons Didn't Answer", systemImage: "wifi.exclamationmark")
+        } description: {
+            Text("Check your internet connection, then try again.")
+        } actions: {
+            Button("Try Again", action: again).buttonStyle(.bordered)
+        }
+    }
+}
+
 /** A row's See All */
 struct BrowseView: View {
     @Environment(Stremio.self) private var stremio
@@ -220,6 +262,7 @@ struct BrowseView: View {
             if let d = stremio.discover {
                 PosterGrid(items: d.items) { if d.nextPage { stremio.discoverMore() } }
                 if d.state == .loading { ProgressView().padding() }
+                DiscoverEmpty(d: d)
             }
         }
         .padding(.bottom, 30)
@@ -248,7 +291,13 @@ struct LibraryView: View {
                 .pickerStyle(.segmented)
                 .padding(.horizontal, 16)
                 if stremio.library.isEmpty {
-                    ContentUnavailableView("Your Library Is Empty", systemImage: "rectangle.stack", description: Text("Tap + on a title to keep it here."))
+                    ContentUnavailableView {
+                        Label("Your Library Is Empty", systemImage: "rectangle.stack")
+                    } description: {
+                        Text("Tap + on a title to keep it here.")
+                    } actions: {
+                        Button("Browse Discover") { stremio.browseDiscover() }.buttonStyle(.bordered)
+                    }
                 } else {
                     PosterGrid(items: stremio.library) { stremio.libraryMore() }
                 }

@@ -20,6 +20,8 @@
       el.addEventListener("click", (e) => {
         const ch = e.target.closest("[data-ch]");
         if (e.target === el || e.target.closest("[data-act=close]")) this.close();
+        else if (e.target.closest("[data-act=again]")) this.open();
+        else if (e.target.closest("[data-act=addons]")) { this.close(); location.hash = "#/addons"; }
         else if (ch) {
           this.close();
           location.hash = `#/detail/tv/${encodeURIComponent(ch.dataset.ch)}`;
@@ -28,8 +30,14 @@
       document.body.append(el);
       this.el = el;
       this.load(el).catch(() => {
-        if (this.el === el) el.querySelector(".dxtv-body").innerHTML = `<p class="dxe-empty">${esc(t("Couldn't load the channels. Try again in a moment."))}</p>`;
+        if (this.el === el) this.nothing(el, t("Couldn't load the channels. Try again in a moment."), "again");
       });
+    },
+
+    // Why there are no channels, and what to do about it (the remote goes to it)
+    nothing(el, text, act) {
+      el.querySelector(".dxtv-body").innerHTML = `<p class="dxe-empty">${esc(text)}</p><div class="dxe-next"><button class="dxe-btn is-primary" data-act="${act}">${esc(t(act === "again" ? "Try again" : "Find addons"))}</button></div>`;
+      if (IN_TV) el.querySelector(".dxe-next button").focus({ preventScroll: true });
     },
 
     close() {
@@ -49,7 +57,7 @@
       }
       const body = el.querySelector(".dxtv-body");
       if (!lists.length) {
-        body.innerHTML = `<p class="dxe-empty">${esc(t("None of your addons has TV channels."))}</p>`;
+        this.nothing(el, t("None of your addons has TV channels."), "addons");
         return;
       }
       await Promise.all(lists.map(async (l) => {
@@ -59,7 +67,7 @@
       if (this.el !== el) return;
       const found = lists.filter((l) => l.metas.length);
       if (!found.length) {
-        body.innerHTML = `<p class="dxe-empty">${esc(t("Your TV addons have no channels right now."))}</p>`;
+        this.nothing(el, t("Your TV addons have no channels right now."), "again");
         return;
       }
       body.innerHTML = found.map((l) => `<div class="dxe-section"><div class="dxe-label">${esc(l.name)}</div><div class="dxtv-grid">${l.metas.map((m) => {

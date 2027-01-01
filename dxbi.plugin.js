@@ -2725,6 +2725,7 @@
       return seen.find((n) => n.matches(".dx-hero .dx-btn"))
         || seen.filter((n) => n.matches(`${dpage.ITEM}, ${dpage.VIDEO}`)).sort((a, b) => top(a) - top(b))[0]
         || seen.find((n) => n.closest('[class*="meta-item-container"]'))
+        || seen.find((n) => n.matches(".dx-next .is-primary"))
         || seen.filter((n) => !n.closest(TOP_BAR))
           .sort((a, b) => { const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect(); return (ra.top + ra.left / 4) - (rb.top + rb.left / 4); })[0]
         || seen[0];
@@ -3357,7 +3358,8 @@
       this.lit = this.nowhere(el) ? null : el;
       // a preview card's button goes when the card closes: the title it belongs to stays
       if (preview.el && preview.el.contains(el)) el = preview.card && preview.card.querySelector("a[href], [tabindex]");
-      if (!el || this.nowhere(el) || el.closest(this.DIALOGS)) return;
+      // (nor is Try again a place to come back to: the page it brings starts afresh)
+      if (!el || this.nowhere(el) || el.closest(this.DIALOGS) || el.closest(".dx-next")) return;
       const r = el.getBoundingClientRect();
       this.spots.delete(location.hash);
       this.spots.set(location.hash, { el, href: el.getAttribute("href"), x: r.left + r.width / 2, y: r.top + r.height / 2 });
@@ -3388,7 +3390,7 @@
       if (this.tries < 5) this.tries++;
       const next = this.pick(page);
       // (only the top bar so far: the page itself is still being drawn)
-      if (!next || (!page && next.closest(TOP_BAR) && now - this.since < 4000)) return;
+      if (!next || (next.closest(TOP_BAR) && !(page && page.el === next) && now - this.since < 4000)) return;
       if (next.tabIndex < 0) next.tabIndex = 0;
       next.focus({ preventScroll: true });
       if (!next.closest(".dx-hero")) next.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
@@ -8518,6 +8520,7 @@
     if (currentRoute() !== "player") {
       steps.push(() => castTo.leftPlayer(), () => cloudSync.watch(), () => hero.ensure(), filterRows, () => homeLayout.ensure(), () => myList.ensure(), () => forYou.ensure(), () => debridCloud.ensure(), () => letterboxd.ensure(), updateAllArrows, syncCards, () => librarySort.ensure(), () => surprise.ensure(), () => libraryWatched.ensure(), () => libraryFolders.ensure(), applyWatchedTitles);
     }
+    steps.push(() => { nextStep.ensure().catch(() => { /* next sync */ }); });
     // One failing step must never stop the others
     for (const step of steps) {
       try { step(); } catch (err) { log("sync step failed", err); }
@@ -8527,7 +8530,7 @@
   const mo = new MutationObserver((records) => {
     for (const r of records) {
       // Ignore changes we made ourselves
-      if (r.target.closest && r.target.closest(".dx-hero, .dx-preview, .dx-row-pages, .dxe-airing, .dxe-upnext, .dxe-playhelp, .dxe-placeholder, .dxe-skip, .dxe-trailer, .dx-wide-art, .dx-player-title, .dx-player-flash, .dx-streambar, .dx-stream-empty, .dx-scrub, .dx-enhance-subs, .dx-player-toast, .dxp-nav-btn, .dxp-player-btn, .dxt-panel, .dx-sub2, .dxl-tools, .dxe-theatre, .dx-scores, .dx-reviews-btn, .dx-hide-btn, .dxe-kids-block, .dxe-toast, .dx-ends, .dx-cal-item, .dxe-report, .dxl-empty, .dxw-settings, .dxs-page")) continue;
+      if (r.target.closest && r.target.closest(".dx-hero, .dx-next, .dx-preview, .dx-row-pages, .dxe-airing, .dxe-upnext, .dxe-playhelp, .dxe-placeholder, .dxe-skip, .dxe-trailer, .dx-wide-art, .dx-player-title, .dx-player-flash, .dx-streambar, .dx-stream-empty, .dx-scrub, .dx-enhance-subs, .dx-player-toast, .dxp-nav-btn, .dxp-player-btn, .dxt-panel, .dx-sub2, .dxl-tools, .dxe-theatre, .dx-scores, .dx-reviews-btn, .dx-hide-btn, .dxe-kids-block, .dxe-toast, .dx-ends, .dx-cal-item, .dxe-report, .dxl-empty, .dxw-settings, .dxs-page")) continue;
       if (IN_TV && onlyCardMarks(r)) continue;
       scheduleSync();
       // Library's watched filters hide titles in the same frame Stremio draws them (a whole sync
@@ -8747,6 +8750,13 @@
   .dxe-label { color: rgba(255,255,255,.5); font: 700 .7rem/1 Inter, system-ui, sans-serif !important; letter-spacing: .08em; text-transform: uppercase; margin-bottom: .7rem; }
   .dxe-section { min-width: 0; }
   .dxe-note { margin: .4rem 0 0; color: rgba(255,255,255,.4); font: 500 .76rem/1.45 Inter, system-ui, sans-serif !important; }
+  .dx-next { display: flex; flex-direction: column; align-items: center; gap: .6rem; padding: 1.4rem 1.5rem; text-align: center; color: rgba(255,255,255,.7); font: 500 .95rem/1.5 Inter, system-ui, sans-serif; }
+  [class*="search-content"] > .dx-next, [class*="board-content"] > .dx-next { padding-top: 22vh; }
+  .dx-next b { color: #fff; font: 700 1.25rem/1.35 Inter, system-ui, sans-serif !important; overflow-wrap: anywhere; }
+  .dx-next p { margin: 0; }
+  .dx-next > div, .dxe-next { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; margin-top: .6rem; }
+  .dxe-next { justify-content: flex-start; }
+  [class*="message-container"]:has(+ .dx-next[data-instead]) [class*="message-label"], [class*="message-"]:not([class*="message-container"]):has(+ .dx-next[data-instead]) { display: none !important; }
   .dxe-empty { margin: 0; color: rgba(255,255,255,.45); font: 500 .84rem/1.45 Inter, system-ui, sans-serif !important; }
   .dxe-stats { flex: 1; overflow-y: auto; padding: .2rem 1.4rem 1.4rem; display: flex; flex-direction: column; gap: 1.5rem; }
   .dxe-tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: .7rem; }
@@ -14329,6 +14339,7 @@
       });
       el.addEventListener("click", (e) => {
         if (e.target === el || e.target.closest("[data-act=close]")) this.close();
+        if (e.target.closest("[data-act=browse]")) { this.close(); location.hash = "#/discover"; }
         if (e.target.closest("[data-act=who]")) {
           this.close();
           whoIsWatching.open();
@@ -14414,7 +14425,7 @@
           <div class="dxe-cols">
             <div class="dxe-section"><div class="dxe-label">${esc(t("Most watched in {year}", { year }))}</div>
               ${top.length ? `<div class="dxe-top">${top.map((x, i) => `
-                <div class="dxe-top-row"><span class="dxe-num">${i + 1}</span>${x.p && /^https:/.test(x.p) ? `<img src="${esc(x.p)}" alt="" loading="lazy">` : '<div class="dxe-ph"></div>'}<div class="dxe-name">${esc(x.n || t("Untitled"))}<span>${esc(x.type === "series" ? t("Series") : t("Film"))} · ${esc(hoursText(x.ys))}</span></div></div>`).join("")}</div>` : `<p class="dxe-empty">${esc(t("Nothing yet this year. Start watching and it shows up here."))}</p>`}
+                <div class="dxe-top-row"><span class="dxe-num">${i + 1}</span>${x.p && /^https:/.test(x.p) ? `<img src="${esc(x.p)}" alt="" loading="lazy">` : '<div class="dxe-ph"></div>'}<div class="dxe-name">${esc(x.n || t("Untitled"))}<span>${esc(x.type === "series" ? t("Series") : t("Film"))} · ${esc(hoursText(x.ys))}</span></div></div>`).join("")}</div>` : `<p class="dxe-empty">${esc(t("Nothing yet this year. Start watching and it shows up here."))}</p><div class="dxe-next"><button class="dxe-btn" data-act="browse">${esc(t("Find something to watch"))}</button></div>`}
             </div>
             <div class="dxe-section"><div class="dxe-label">${esc(t("Top genres in {year}", { year }))}</div>
               ${genres.length ? `<div class="dxe-genres">${genres.map(([g, s]) => `<div class="dxe-genre"><span>${esc(g)}</span><i><b style="width:${Math.round((s / genreTotal) * 100)}%"></b></i><em>${Math.round((s / genreTotal) * 100)}%</em></div>`).join("")}</div>` : `<p class="dxe-empty">${esc(t("Genres appear once you've watched a few titles."))}</p>`}
@@ -14818,6 +14829,8 @@
       el.addEventListener("click", (e) => {
         const ch = e.target.closest("[data-ch]");
         if (e.target === el || e.target.closest("[data-act=close]")) this.close();
+        else if (e.target.closest("[data-act=again]")) this.open();
+        else if (e.target.closest("[data-act=addons]")) { this.close(); location.hash = "#/addons"; }
         else if (ch) {
           this.close();
           location.hash = `#/detail/tv/${encodeURIComponent(ch.dataset.ch)}`;
@@ -14826,8 +14839,14 @@
       document.body.append(el);
       this.el = el;
       this.load(el).catch(() => {
-        if (this.el === el) el.querySelector(".dxtv-body").innerHTML = `<p class="dxe-empty">${esc(t("Couldn't load the channels. Try again in a moment."))}</p>`;
+        if (this.el === el) this.nothing(el, t("Couldn't load the channels. Try again in a moment."), "again");
       });
+    },
+
+    // Why there are no channels, and what to do about it (the remote goes to it)
+    nothing(el, text, act) {
+      el.querySelector(".dxtv-body").innerHTML = `<p class="dxe-empty">${esc(text)}</p><div class="dxe-next"><button class="dxe-btn is-primary" data-act="${act}">${esc(t(act === "again" ? "Try again" : "Find addons"))}</button></div>`;
+      if (IN_TV) el.querySelector(".dxe-next button").focus({ preventScroll: true });
     },
 
     close() {
@@ -14847,7 +14866,7 @@
       }
       const body = el.querySelector(".dxtv-body");
       if (!lists.length) {
-        body.innerHTML = `<p class="dxe-empty">${esc(t("None of your addons has TV channels."))}</p>`;
+        this.nothing(el, t("None of your addons has TV channels."), "addons");
         return;
       }
       await Promise.all(lists.map(async (l) => {
@@ -14857,7 +14876,7 @@
       if (this.el !== el) return;
       const found = lists.filter((l) => l.metas.length);
       if (!found.length) {
-        body.innerHTML = `<p class="dxe-empty">${esc(t("Your TV addons have no channels right now."))}</p>`;
+        this.nothing(el, t("Your TV addons have no channels right now."), "again");
         return;
       }
       body.innerHTML = found.map((l) => `<div class="dxe-section"><div class="dxe-label">${esc(l.name)}</div><div class="dxtv-grid">${l.metas.map((m) => {
@@ -19510,6 +19529,110 @@
   };
 
   // ---------------------------------------------------------------------------
+  // Empty and failed screens say what happened and offer a next step. Stremio left a search with no
+  // results blank, and showed its own error codes ("EmptyContent", "Env: Failed to fetch") with
+  // nothing to press, which on a TV left the remote with nowhere to go.
+  // ---------------------------------------------------------------------------
+  const nextStep = {
+    ACTIONS: {
+      again: ["Try again", () => nextStep.again()],
+      search: ["Search again", () => {
+        const box = [...document.querySelectorAll('#app input[class*="search-input"]')].find((n) => n.checkVisibility());
+        if (box) { box.focus(); box.select(); }
+      }],
+      whole: ["Show everything", () => { location.hash = location.hash.split("?")[0]; }],
+      discover: ["Browse Discover", () => { location.hash = "#/discover"; }],
+      back: ["Go back", () => history.back()],
+    },
+
+    // Stremio asks its addons again only when the page is opened again (without adding a step to Back)
+    again() {
+      const here = location.hash;
+      if (currentRoute() === "board") { location.reload(); return; }
+      location.replace("#/");
+      setTimeout(() => { if (currentRoute() === "board") location.replace(here); }, 150);
+    },
+
+    // What Stremio says about each row: "loading", "failed" (nobody answered), "empty" or "full"
+    rowsSay(state) {
+      const says = (state && state.catalogs || []).flat().map((c) => {
+        const content = c && c.content;
+        if (!content || content.type === "Loading") return "loading";
+        if (content.type === "Err") return /EmptyContent/.test(JSON.stringify(content.content)) ? "empty" : "failed";
+        return Array.isArray(content.content) && content.content.length ? "full" : "empty";
+      });
+      if (says.includes("full")) return "full";
+      if (says.includes("loading")) return "loading";
+      return says.length && says.every((x) => x === "failed") ? "failed" : "empty";
+    },
+
+    // → { after or into (where it goes), key, text, note, actions } for the screen showing, or null
+    async find() {
+      // (Stremio's message is hidden once this has taken its place: it still counts)
+      const shown = (q) => [...document.querySelectorAll(q)].find((n) => n.checkVisibility() || (n.nextElementSibling && n.nextElementSibling.matches(".dx-next") && n.nextElementSibling.checkVisibility())) || null;
+      const offline = t("Check your internet connection, then try again.");
+      const route = currentRoute();
+      if (route === "search" || route === "board") {
+        const query = new URLSearchParams(location.hash.split("?")[1] || "").get("search");
+        const into = shown(route === "search" ? '#app [class*="search-content"]' : '#app [class*="board-content-"]:not([class*="board-content-container"])');
+        if (!into || (route === "search" && !query) || [...into.querySelectorAll('[class*="meta-item-container"]')].some((n) => n.checkVisibility())) return null;
+        const says = this.rowsSay(await core().getState(route).catch(() => null));
+        if (says === "failed") return { into, text: t("Your addons didn't answer."), note: offline, actions: ["again"] };
+        if (says !== "empty" || route === "board") return null;
+        return { into, text: t("Nothing found for \"{query}\".", { query }), note: t("Check the spelling, or try fewer words."), actions: ["search", "discover"] };
+      }
+      if (route === "discover") {
+        const after = shown('#app [class*="discover-content"] [class*="message-container"]');
+        if (!after) return null;
+        const said = after.textContent;
+        const narrowed = location.hash.includes("?");
+        if (/EmptyContent/.test(said)) return { after, text: t("This catalog has nothing for that choice."), actions: narrowed ? ["whole", "discover"] : ["discover"] };
+        if (/^\s*(Env|Serde|UnexpectedResponse|Other)\b/.test(said)) return { after, text: t("This addon isn't answering."), note: offline, actions: ["again", "discover"] };
+        return null;
+      }
+      if (route === "detail") {
+        const after = shown('#app [class*="details-"] [class*="content-"] [class*="message-"]:not(section *), #app [class*="metadetails-container"] [class*="meta-message-container"]');
+        if (after) return { after, text: t("Couldn't load this title."), note: offline, actions: ["again", "back"] };
+        // (Stremio's own Install addons is there already)
+        const none = shown('#app section[class*="streams-"] [class*="message-"] [class*="install-button-"]');
+        return none && { after: none, actions: ["again"] };
+      }
+      if (route === "library") {
+        const filtered = shown("#app .dxl-empty");
+        if (filtered) return { after: filtered, actions: ["whole", "discover"] };
+        const after = shown('#app [class*="library-container"] [class*="message-container"]');
+        return after && !after.querySelector('a[href], [class*="button"]') ? { after, actions: ["discover"] } : null;
+      }
+      return null;
+    },
+
+    async ensure() {
+      const hash = location.hash;
+      const found = await this.find();
+      if (location.hash !== hash) return; // moved on meanwhile: the next sync looks again
+      const old = [...document.querySelectorAll(".dx-next")];
+      const key = found && JSON.stringify([hash, found.text, found.actions]);
+      const place = found && (found.into || found.after.parentElement);
+      const kept = found && old.find((n) => n.dataset.key === key && n.parentElement === place);
+      for (const n of old) if (n !== kept) n.remove();
+      if (!found || kept) return;
+      const el = document.createElement("div");
+      el.className = "dx-next";
+      el.dataset.key = key;
+      if (found.text) el.dataset.instead = "";
+      el.setAttribute("role", "status");
+      el.innerHTML = `${found.text ? `<b>${esc(found.text)}</b>` : ""}${found.note ? `<p>${esc(found.note)}</p>` : ""}<div>${found.actions.map((a, i) => `<button type="button" class="dxe-btn${i ? "" : " is-primary"}" data-next="${a}">${esc(t(this.ACTIONS[a][0]))}</button>`).join("")}</div>`;
+      el.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-next]");
+        if (b) this.ACTIONS[b.dataset.next][1]();
+      });
+      ensureExtrasStyle();
+      if (found.into) found.into.prepend(el);
+      else found.after.after(el);
+    },
+  };
+
+  // ---------------------------------------------------------------------------
   // Library folders: each viewer's own folders of library titles (synced as folders:<viewer>), shown
   // as a row under the library's filters, with every title in one marked watched or unwatched at once.
   // ---------------------------------------------------------------------------
@@ -21116,6 +21239,7 @@
 
     onPageClick(e, el) {
       if (e.target === el || e.target.closest("[data-act=close]")) return this.close();
+      if (e.target.closest("[data-act=browse]")) { this.close(); location.hash = "#/discover"; return; }
       const tab = e.target.closest("[data-tab]");
       if (tab) { this.tab = tab.dataset.tab; this.refreshPage(true); return; }
       const b = e.target.closest("[data-a]");
@@ -21211,7 +21335,7 @@
     listHtml() {
       const list = this.visible();
       if (!list.length) {
-        return `<div class="dxd-empty">${DL_ICONS.down}<b>${esc(t("No downloads yet"))}</b><p>${esc(t("On a film, press Download. On a series, press ⬇ on an episode, or Download season. You choose the quality each time (or once, in Settings), or press ⬇ on any stream in the list to download exactly that one."))}</p></div>`;
+        return `<div class="dxd-empty">${DL_ICONS.down}<b>${esc(t("No downloads yet"))}</b><p>${esc(t("On a film, press Download. On a series, press ⬇ on an episode, or Download season. You choose the quality each time (or once, in Settings), or press ⬇ on any stream in the list to download exactly that one."))}</p><div class="dxe-next" style="justify-content:center"><button class="dxe-btn" data-act="browse">${esc(t("Find something to watch"))}</button></div></div>`;
       }
       const watched = list.filter((x) => x.watchedAt && x.state === "done").length;
       const groups = new Map();
@@ -22913,6 +23037,18 @@ vec4 hook() {
       "Unknown": ["Desconocida", "Inconnue", "Unbekannt", "Desconhecida", "Sconosciuta"],
       "Other": ["Otra", "Autre", "Andere", "Outra", "Altra"],
       "No streams match these filters.": ["Ninguna fuente coincide con estos filtros.", "Aucun flux ne correspond à ces filtres.", "Keine Streams passen zu diesen Filtern.", "Nenhuma fonte corresponde a esses filtros.", "Nessuno stream corrisponde a questi filtri."],
+      "Find something to watch": ["Buscar algo que ver", "Trouver quelque chose à regarder", "Etwas zum Ansehen finden", "Encontrar algo para assistir", "Trova qualcosa da guardare"],
+      "Search again": ["Buscar otra vez", "Nouvelle recherche", "Neu suchen", "Buscar de novo", "Cerca di nuovo"],
+      "Show everything": ["Mostrar todo", "Tout afficher", "Alles anzeigen", "Mostrar tudo", "Mostra tutto"],
+      "Browse Discover": ["Explorar Descubrir", "Parcourir Découvrir", "In Entdecken stöbern", "Explorar Descobrir", "Sfoglia Scopri"],
+      "Find addons": ["Buscar addons", "Trouver des addons", "Addons finden", "Encontrar addons", "Trova addon"],
+      "Check your internet connection, then try again.": ["Comprueba tu conexión a internet y vuelve a intentarlo.", "Vérifiez votre connexion internet, puis réessayez.", "Prüfe deine Internetverbindung und versuche es dann erneut.", "Verifique sua conexão com a internet e tente de novo.", "Controlla la connessione a internet, poi riprova."],
+      "Your addons didn't answer.": ["Tus addons no respondieron.", "Vos addons n’ont pas répondu.", "Deine Addons haben nicht geantwortet.", "Seus addons não responderam.", "I tuoi addon non hanno risposto."],
+      "Nothing found for \"{query}\".": ["No se encontró nada para «{query}».", "Aucun résultat pour « {query} ».", "Nichts gefunden für „{query}“.", "Nada encontrado para “{query}”.", "Nessun risultato per “{query}”."],
+      "Check the spelling, or try fewer words.": ["Revisa la ortografía o prueba con menos palabras.", "Vérifiez l’orthographe ou essayez avec moins de mots.", "Prüfe die Schreibweise oder versuche es mit weniger Wörtern.", "Confira a ortografia ou tente com menos palavras.", "Controlla l’ortografia o prova con meno parole."],
+      "This catalog has nothing for that choice.": ["Este catálogo no tiene nada para esa opción.", "Ce catalogue n’a rien pour ce choix.", "Dieser Katalog hat nichts zu dieser Auswahl.", "Este catálogo não tem nada para essa escolha.", "Questo catalogo non ha nulla per questa scelta."],
+      "This addon isn't answering.": ["Este addon no responde.", "Cet addon ne répond pas.", "Dieses Addon antwortet nicht.", "Este addon não está respondendo.", "Questo addon non risponde."],
+      "Couldn't load this title.": ["No se pudo cargar este título.", "Impossible de charger ce titre.", "Dieser Titel konnte nicht geladen werden.", "Não foi possível carregar este título.", "Impossibile caricare questo titolo."],
       "Clear filters": ["Quitar filtros", "Effacer les filtres", "Filter löschen", "Limpar filtros", "Cancella filtri"],
       "Quality": ["Calidad", "Qualité", "Qualität", "Qualidade", "Qualità"],
       "Language": ["Idioma", "Langue", "Sprache", "Idioma", "Lingua"],

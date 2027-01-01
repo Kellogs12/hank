@@ -18,6 +18,7 @@ Use Real-Debrid from one internet connection at a time: it can suspend an accoun
 | T4 | Debrid playback | Debrid accounts: add a Real-Debrid or TorBox key, then play a cached release | It plays | untested |
 | T5 | Caching progress | Pick a release marked *Add to my debrid* | *Caching …%* goes up, then *Cached: play* | untested |
 | T6 | Remind me | *Remind me* on a show with an episode due soon; leave Hank open | A message on the TV at the air time | untested |
+| T7 | Empty screens | Search for *zzzqqq*. Then turn the Wi-Fi off, open a title you haven't opened before, turn it back on and press *Try again* | Both say what happened, the remote reaches the buttons, and the title loads | untested |
 
 ### iPhone
 

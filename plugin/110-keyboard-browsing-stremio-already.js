@@ -265,6 +265,7 @@
       return seen.find((n) => n.matches(".dx-hero .dx-btn"))
         || seen.filter((n) => n.matches(`${dpage.ITEM}, ${dpage.VIDEO}`)).sort((a, b) => top(a) - top(b))[0]
         || seen.find((n) => n.closest('[class*="meta-item-container"]'))
+        || seen.find((n) => n.matches(".dx-next .is-primary"))
         || seen.filter((n) => !n.closest(TOP_BAR))
           .sort((a, b) => { const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect(); return (ra.top + ra.left / 4) - (rb.top + rb.left / 4); })[0]
         || seen[0];

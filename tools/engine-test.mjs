@@ -32,6 +32,7 @@ const states = {
       },
       { id: "x", name: "Later", type: "series", addon: { manifest: { name: "Other" } }, content: null },
       { id: "y", name: "Broken", type: "movie", addon: { manifest: { name: "Bad" } }, content: { type: "Err", content: "nope" } },
+      { id: "e", name: "Empty", type: "movie", addon: { manifest: { name: "None" } }, content: { type: "Err", content: { type: "EmptyContent" } } },
     ],
   },
   continue_watching_preview: {
@@ -94,8 +95,8 @@ const ask = async (id, op, args) => {
   return sent.find((m) => m.id === id);
 };
 const board = (await ask(2, "get", { field: "board" })).data;
-assert.equal(board.catalogs.length, 3);
-assert.deepEqual(board.catalogs.map((c) => c.state), ["Ready", "None", "Err"]);
+assert.equal(board.catalogs.length, 4);
+assert.deepEqual(board.catalogs.map((c) => c.state), ["Ready", "None", "Err", "Ready"], "an addon with nothing to show has answered");
 const film = board.catalogs[0].items[0];
 assert.equal(film.imdb, "7.5");
 assert.deepEqual(film.genres, ["Drama"]);

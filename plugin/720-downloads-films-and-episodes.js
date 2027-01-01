@@ -753,6 +753,7 @@
 
     onPageClick(e, el) {
       if (e.target === el || e.target.closest("[data-act=close]")) return this.close();
+      if (e.target.closest("[data-act=browse]")) { this.close(); location.hash = "#/discover"; return; }
       const tab = e.target.closest("[data-tab]");
       if (tab) { this.tab = tab.dataset.tab; this.refreshPage(true); return; }
       const b = e.target.closest("[data-a]");
@@ -848,7 +849,7 @@
     listHtml() {
       const list = this.visible();
       if (!list.length) {
-        return `<div class="dxd-empty">${DL_ICONS.down}<b>${esc(t("No downloads yet"))}</b><p>${esc(t("On a film, press Download. On a series, press ⬇ on an episode, or Download season. You choose the quality each time (or once, in Settings), or press ⬇ on any stream in the list to download exactly that one."))}</p></div>`;
+        return `<div class="dxd-empty">${DL_ICONS.down}<b>${esc(t("No downloads yet"))}</b><p>${esc(t("On a film, press Download. On a series, press ⬇ on an episode, or Download season. You choose the quality each time (or once, in Settings), or press ⬇ on any stream in the list to download exactly that one."))}</p><div class="dxe-next" style="justify-content:center"><button class="dxe-btn" data-act="browse">${esc(t("Find something to watch"))}</button></div></div>`;
       }
       const watched = list.filter((x) => x.watchedAt && x.state === "done").length;
       const groups = new Map();

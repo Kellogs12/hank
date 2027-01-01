@@ -24,6 +24,8 @@
   // Views: what each model looks like to the native screens
   // ---------------------------------------------------------------------------
   const loadable = (l) => (!l ? "None" : l.type);
+  // A catalog that answered with nothing isn't one that failed to answer
+  const catalogState = (l) => (l && l.type === "Err" && /EmptyContent/.test(JSON.stringify(l.content)) ? "Ready" : loadable(l));
   const linksOf = (links, category) => (links || []).filter((l) => l.category === category).map((l) => l.name);
   // The first of these that is a whole number (0 counts: specials), else null
   const epNum = (...xs) => { for (const x of xs) { const n = typeof x === "string" ? (x.trim() ? Number(x) : NaN) : x; if (Number.isInteger(n) && n >= 0) return n; } return null; };
@@ -64,7 +66,7 @@
         addon: (c.addon && c.addon.manifest && c.addon.manifest.name) || "",
         // Discover for this row (See All)
         discover: (c.deepLinks && c.deepLinks.discover) || null,
-        state: loadable(c.content),
+        state: catalogState(c.content),
         items: c.content && c.content.type === "Ready" ? c.content.content.map(preview) : [],
       })),
     };
@@ -177,7 +179,7 @@
         types: (selectable.types || []).map((t) => ({ type: t.type, selected: !!t.selected, link: (t.deepLinks && t.deepLinks.discover) || null })),
         catalogs: (selectable.catalogs || []).map((c) => ({ name: c.name, addon: (c.addon && c.addon.manifest && c.addon.manifest.name) || "", selected: !!c.selected, link: (c.deepLinks && c.deepLinks.discover) || null })),
         genres: genre ? genre.options.map((o) => o.value).filter((v) => v) : [],
-        state: loadable(content),
+        state: catalogState(content),
         items: content && content.type === "Ready" ? content.content.map(preview) : [],
         nextPage: !!selectable.nextPage,
       };

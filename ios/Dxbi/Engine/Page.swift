@@ -338,6 +338,15 @@ extension Page: WKNavigationDelegate {
         return .cancel
     }
 
+    // No internet at the start: try again until there is
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        guard (error as NSError).code != NSURLErrorCancelled else { return }
+        Task {
+            try? await Task.sleep(for: .seconds(5))
+            webView.load(URLRequest(url: Self.home))
+        }
+    }
+
     // The page's engine crashed, or iOS took its memory back: start it again
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         for (_, answer) in pending { answer.resume(throwing: Failure(message: String(localized: "The page restarted"))) }

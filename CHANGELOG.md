@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### All apps
+- **Empty screens say why, and what to do next.** A search with no results was a blank page on TV and desktop, and a catalog that didn't load showed "Env: Failed to fetch". Now search, Discover, a title, your library, downloads, stats and Live TV each say what happened, with a button: *Try again*, *Browse Discover*, *Show everything*, *Clear filters* or *Find addons*.
+- **No internet isn't "nothing found".** When none of your addons answers, Hank says so and offers *Try again*. On phones, Home no longer waits forever.
+- **Hank recovers from a start without internet.** The Android TV and phone apps stayed stuck until you closed them, even once the connection was back. They now keep trying.
+
+### iPhone
+- **The search box is always there.** Search hid it until you pulled the page down.
+
 ### TV
 - **Something is always highlighted.** Opening a title, going Back or hiding a title left nothing lit until the next press, which then started from the top of the page. Now Home starts on *Play*, a title on its first episode or best stream, and Back returns to the title you opened.
 - **Up from search results reaches the search box.** It did nothing once Home had been open, which is always.

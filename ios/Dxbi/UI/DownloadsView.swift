@@ -8,8 +8,14 @@ struct DownloadsView: View {
     var body: some View {
         List {
             if downloads.items.isEmpty {
-                ContentUnavailableView("No Downloads", systemImage: "arrow.down.circle", description: Text("Download a film or episode from its stream list (hold a stream) to watch it offline."))
-                    .listRowBackground(Color.clear)
+                ContentUnavailableView {
+                    Label("No Downloads", systemImage: "arrow.down.circle")
+                } description: {
+                    Text("Download a film or episode from its stream list (hold a stream) to watch it offline.")
+                } actions: {
+                    Button("Browse Discover") { stremio.browseDiscover() }.buttonStyle(.bordered)
+                }
+                .listRowBackground(Color.clear)
             }
             ForEach(downloads.items) { item in
                 Button { if item.state == .done { stremio.play(download: item) } } label: { row(item) }

@@ -259,7 +259,9 @@ private fun Screens(stremio: Stremio) {
                 }
                 composable(Tab.Discover.route) {
                     // Popular films to start with (the model is there, empty, before anything is chosen)
-                    LaunchedEffect(Unit) { if (stremio.discover.value?.request == null) stremio.discover(CINEMETA, "movie", "top") }
+                    // (once Stremio's page is up: after a start without internet that can take a while)
+                    val ready by stremio.ready.collectAsState()
+                    LaunchedEffect(ready) { if (ready && stremio.discover.value?.request == null) stremio.discover(CINEMETA, "movie", "top") }
                     DiscoverScreen(stremio, stringResource(R.string.tab_discover), onBack = null, onOpen = { nav.openTitle(it) })
                 }
                 composable(
@@ -270,6 +272,7 @@ private fun Screens(stremio: Stremio) {
                         stremio,
                         initial = e.arguments?.getString("q").orEmpty(),
                         focus = e.arguments?.getBoolean("focus") == true,
+                        onBrowse = { nav.switchTo(Tab.Discover) },
                         onOpen = { nav.openTitle(it) },
                     )
                 }
@@ -318,13 +321,13 @@ private fun Screens(stremio: Stremio) {
                         ?: stringResource(if (type == "series") R.string.series else if (type.isNotEmpty()) R.string.films else R.string.browse)
                     DiscoverScreen(stremio, title, onBack = { nav.popBackStack() }, onOpen = { nav.openTitle(it) })
                 }
-                composable("downloads") { com.notdxbi.dxbi.tv.phone.ui.DownloadsScreen(onBack = { nav.popBackStack() }) }
+                composable("downloads") { com.notdxbi.dxbi.tv.phone.ui.DownloadsScreen(onBack = { nav.popBackStack() }, onBrowse = { nav.switchTo(Tab.Discover) }) }
                 // (a tab of its own, or opened from Profile)
-                composable("library") { LibraryScreen(stremio, onBack = if (tab == Tab.Library) null else ({ nav.popBackStack() }), onOpen = { nav.openTitle(it) }) }
+                composable("library") { LibraryScreen(stremio, onBack = if (tab == Tab.Library) null else ({ nav.popBackStack() }), onBrowse = { nav.switchTo(Tab.Discover) }, onOpen = { nav.openTitle(it) }) }
                 composable("customise") { CustomiseHomeScreen(stremio, onBack = { nav.popBackStack() }) }
                 composable("settings") { SettingsScreen(stremio, onBack = { nav.popBackStack() }) }
                 composable("playback") { PlaybackSettingsScreen(stremio, onBack = { nav.popBackStack() }) }
-                composable("stats") { com.notdxbi.dxbi.tv.phone.ui.StatsScreen(stremio, onBack = { nav.popBackStack() }) }
+                composable("stats") { com.notdxbi.dxbi.tv.phone.ui.StatsScreen(stremio, onBack = { nav.popBackStack() }, onSettings = { nav.navigate("settings") }, onBrowse = { nav.switchTo(Tab.Discover) }) }
             }
         }
 

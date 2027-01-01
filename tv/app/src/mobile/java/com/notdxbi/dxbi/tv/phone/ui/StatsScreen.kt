@@ -46,7 +46,7 @@ import java.util.Date
 
 /** Your stats: how long you've watched, what and when (dx.bi's Watch stats, counted on this phone) */
 @Composable
-fun StatsScreen(stremio: Stremio, onBack: () -> Unit) {
+fun StatsScreen(stremio: Stremio, onBack: () -> Unit, onSettings: () -> Unit, onBrowse: () -> Unit) {
     var stats by remember { mutableStateOf<JSONObject?>(null) }
     var loaded by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
@@ -57,15 +57,15 @@ fun StatsScreen(stremio: Stremio, onBack: () -> Unit) {
         ScreenTitle(stringResource(R.string.your_stats), onBack)
         val s = stats
         when {
-            s != null -> StatsList(s)
-            loaded -> Text(stringResource(R.string.stats_off), color = Dx.Muted, modifier = Modifier.padding(Gutter))
+            s != null -> StatsList(s, onBrowse)
+            loaded -> Empty(stringResource(R.string.stats_off), stringResource(R.string.settings), onAction = onSettings)
             else -> Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Dx.Accent) }
         }
     }
 }
 
 @Composable
-private fun StatsList(s: JSONObject) {
+private fun StatsList(s: JSONObject, onBrowse: () -> Unit) {
     val year = s.optString("year")
     LazyColumn(contentPadding = PaddingValues(Gutter, 4.dp, Gutter, 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
@@ -100,7 +100,7 @@ private fun StatsList(s: JSONObject) {
         }
         item { Heading(stringResource(R.string.stats_most_watched, year)) }
         val top = s.optJSONArray("top").objects()
-        if (top.isEmpty()) item { Text(stringResource(R.string.stats_nothing_yet), color = Dx.Muted) }
+        if (top.isEmpty()) item { Empty(stringResource(R.string.stats_nothing_yet), stringResource(R.string.find_something), Modifier, onBrowse) }
         top.forEachIndexed { i, t ->
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {

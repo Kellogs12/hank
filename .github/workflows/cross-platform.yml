@@ -98,6 +98,9 @@ jobs:
       - name: The TV remote always has a place
         run: node tools/tv-remote-test.mjs
 
+      - name: Empty and failed screens offer a next step
+        run: node tools/next-step-test.mjs
+
       - name: The iPhone app's own text in every language
         run: node tools/ios-strings-test.mjs
 
