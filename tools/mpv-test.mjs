@@ -45,7 +45,13 @@ app.stderr.on("data", (d) => { appLog += d; });
 let ws;
 const pending = new Map();
 let nextId = 0;
-const send = (method, params = {}) => new Promise((resolve) => { const id = ++nextId; pending.set(id, resolve); ws.send(JSON.stringify({ id, method, params })); });
+// (a page that closes or freezes never answers: give up, so the test fails instead of hanging)
+const send = (method, params = {}) => new Promise((resolve, reject) => {
+  const id = ++nextId;
+  const timer = setTimeout(() => { pending.delete(id); reject(new Error(`${method}: the page didn't answer`)); }, 30000);
+  pending.set(id, (msg) => { clearTimeout(timer); resolve(msg); });
+  ws.send(JSON.stringify({ id, method, params }));
+});
 async function evaluate(expression) {
   const r = await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
   if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description || "evaluation failed");

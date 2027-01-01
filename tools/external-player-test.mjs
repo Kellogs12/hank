@@ -64,7 +64,13 @@ function launch() {
 let ws;
 const pending = new Map();
 let nextId = 0;
-const send = (method, params = {}) => new Promise((res) => { const id = ++nextId; pending.set(id, res); ws.send(JSON.stringify({ id, method, params })); });
+// (a page that closes or freezes never answers: give up, so the test fails instead of hanging)
+const send = (method, params = {}) => new Promise((done, reject) => {
+  const id = ++nextId;
+  const timer = setTimeout(() => { pending.delete(id); reject(new Error(`${method}: the page didn't answer`)); }, 30000);
+  pending.set(id, (msg) => { clearTimeout(timer); done(msg); });
+  ws.send(JSON.stringify({ id, method, params }));
+});
 async function evaluate(expression) {
   const r = await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
   if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description || "evaluation failed");
@@ -267,7 +273,8 @@ async function main() {
   await mpv(socket, ["set_property", "time-pos", 15]);
   await sleep(2500);
   const leftAt = await mpv(socket, ["get_property", "time-pos"]);
-  await evaluate(`window.close(); true`).catch(() => { /* the page goes */ });
+  // (answers first: a page that has gone can't)
+  await evaluate(`setTimeout(() => window.close()); true`).catch(() => { /* gone already */ });
   await waitFor("Hank to close", () => app.exitCode !== null, 15000).catch((e) => fail(e.message));
   await mpv(socket, ["quit"]).catch(() => { /* quits */ });
   launch();
