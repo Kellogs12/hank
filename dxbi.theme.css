@@ -5219,8 +5219,9 @@ html.dx-tv {
 
 /* Kids profiles and hidden titles (plugin): titles that mustn't show, and rows left with none, are
    out; titles still being checked keep their place but stay unseen. A kids profile has no Addons or
-   Settings tabs (the parental PIN opens them). */
-#app [data-dx-off] {
+   Settings tabs (the parental PIN opens them). #app twice: a row's "show every item" is otherwise
+   stronger, and put them all back. */
+#app#app [data-dx-off] {
     display: none !important;
 }
 
