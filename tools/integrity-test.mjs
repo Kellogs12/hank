@@ -30,7 +30,7 @@ check("theme braces balance", () => {
   for (const [i, ch] of [...noComments].entries()) {
     if (ch === "{") depth++;
     if (ch === "}") depth--;
-    assert.ok(depth >= 0, `a closing brace without an opening one, line ${noComments.slice(0, i).split("\n").length}`);
+    if (depth < 0) assert.fail(`a closing brace without an opening one, line ${noComments.slice(0, i).split("\n").length}`);
   }
   assert.equal(depth, 0, "a rule isn't closed");
 });

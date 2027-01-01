@@ -29,25 +29,25 @@
       st.id = "dxw-settings-style";
       st.textContent = `
         .dxw-settings { padding: 0 0 2.5rem; margin: 0 0 2.5rem; border-bottom: 1px solid var(--dx-line, rgba(255,255,255,.08)); color: #fff; font-family: Inter, system-ui, sans-serif; }
-        .dxw-head { display: flex; align-items: baseline; gap: .75rem; flex-wrap: wrap; margin: 0 0 .5rem; }
+        .dxw-head { display: flex; align-items: baseline; gap: .7rem; flex-wrap: wrap; margin: 0 0 .5rem; }
         .dxw-settings .dxw-head h2 { margin: 0; font: 400 2.4rem/1 "Bebas Neue", Inter, sans-serif !important; letter-spacing: .02em; color: var(--dx-accent, #e50914); }
-        .dxw-head span { color: #8d8d96; font-size: .85rem; }
-        .dxw-group { margin: 1.75rem 0 .5rem; font-size: .75rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #8d8d96; }
-        .dxw-row { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; padding: .85rem 0; border-top: 1px solid var(--dx-line, rgba(255,255,255,.06)); }
+        .dxw-head span { color: #8d8d96; font-size: .88rem; }
+        .dxw-group { margin: 1.75rem 0 .5rem; font-size: .72rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #8d8d96; }
+        .dxw-row { display: flex; align-items: center; justify-content: space-between; gap: 1.6rem; padding: .85rem 0; border-top: 1px solid var(--dx-line, rgba(255,255,255,.06)); }
         .dxw-group + .dxw-row { border-top: 0; }
         .dxw-text { min-width: 0; }
-        .dxw-label { font-size: .95rem; font-weight: 600; }
-        .dxw-desc { margin-top: .25rem; color: #9a9aa3; font-size: .82rem; line-height: 1.45; max-width: 38rem; }
-        .dxw-switch { flex: none; position: relative; width: 2.75rem; height: 1.6rem; border: 0; border-radius: 1rem; background: rgba(255,255,255,.18); cursor: pointer; transition: background-color .2s; }
+        .dxw-label { font-size: 1rem; font-weight: 600; }
+        .dxw-desc { margin-top: .25rem; color: #9a9aa3; font-size: .8rem; line-height: 1.45; max-width: 38rem; }
+        .dxw-switch { flex: none; position: relative; width: 2.75rem; height: 1.6rem; border: 0; border-radius: 14px; background: rgba(255,255,255,.18); cursor: pointer; transition: background-color .2s; }
         .dxw-switch::after { content: ""; position: absolute; top: .2rem; left: .2rem; width: 1.2rem; height: 1.2rem; border-radius: 50%; background: #fff; transition: transform .2s cubic-bezier(.2,.8,.2,1); }
         .dxw-switch[aria-checked="true"] { background: var(--dx-accent, #e50914); }
         .dxw-switch[aria-checked="true"]::after { transform: translateX(1.15rem); }
-        .dxw-select, .dxw-input { flex: none; max-width: 15rem; padding: .55rem .75rem; border: 1px solid rgba(255,255,255,.16); border-radius: .5rem; background: #18181d; color: #fff; font: 500 .9rem Inter, system-ui, sans-serif; }
+        .dxw-select, .dxw-input { flex: none; max-width: 15rem; padding: .55rem .75rem; border: 1px solid rgba(255,255,255,.16); border-radius: 8px; background: #18181d; color: #fff; font: 500 .88rem Inter, system-ui, sans-serif; }
         .dxw-select { width: 13rem; cursor: pointer; }
         .dxw-input { width: 15rem; }
         .dxw-switch:focus-visible, .dxw-select:focus-visible, .dxw-input:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
         @media (max-width: 640px) {
-          .dxw-row { flex-wrap: wrap; gap: .6rem; }
+          .dxw-row { flex-wrap: wrap; gap: .7rem; }
           .dxw-select, .dxw-input { max-width: 100%; width: 100%; }
         }`;
       document.head.append(st);

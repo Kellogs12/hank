@@ -31,7 +31,7 @@
   function rowTitles() {
     // (the title text sits in an inner element on Stremio's current site, straight in the container on
     // the public release dx.bi builds itself)
-    for (const box of document.querySelectorAll('#app [class*="board-row"] [class*="header-container"] [class*="title-container"]')) {
+    for (const box of document.querySelectorAll('#app :is([class*="board-row"], [class*="search-row"]) [class*="header-container"] [class*="title-container"]')) {
       const t = box.querySelector(':scope > [class*="title"]') || box;
       const node = [...t.childNodes].find((n) => n.nodeType === 3 && n.nodeValue.trim());
       if (!node) continue;
@@ -49,6 +49,7 @@
   }
 
   function filterRows() {
+    if (currentRoute() === "search") rowTitles();
     if (currentRoute() !== "board") return;
     rowTitles();
     for (const row of document.querySelectorAll('[class*="board-content-"]:not([class*="board-content-container"]) > [class*="board-row"]')) {

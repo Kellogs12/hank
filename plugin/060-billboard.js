@@ -166,7 +166,7 @@
           return item;
         }));
         // Only keep slides whose backdrop actually loads
-        const checked = await Promise.all(usable.map(async (m) => m.description && this.background(m) && (await preload(this.background(m))) ? m : null));
+        const checked = await Promise.all(usable.map(async (m) => synopsis(m) && this.background(m) && (await preload(this.background(m))) ? m : null));
         if (revision !== this.revision || generation !== metadataSource.generation) { scheduleSync(); return []; }
         this.items = checked.filter(Boolean).slice(0, 6);
         this.retryAt = this.items.length ? 0 : Date.now() + 5000;
@@ -255,7 +255,6 @@
         imdbHtml(m.imdbRating),
         year && `<span>${esc(year)}</span>`,
         m.runtime && `<span>${esc(formatRuntime(m.runtime))}</span>`,
-        `<span class="dx-pill">${esc(type === "series" ? labels.series : labels.movie)}</span>`,
         genres.length && `<span>${genres.map(esc).join(" · ")}</span>`,
       ].filter(Boolean);
       const playHref = type === "movie" ? `/detail/movie/${id}/${id}` : `/detail/series/${id}`;
