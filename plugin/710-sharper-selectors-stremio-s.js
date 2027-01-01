@@ -303,7 +303,7 @@
     store.load().then(() => {
       cloudSync.start();
       stats.load();
-      setTimeout(() => subtitlesStart.apply().catch(() => { /* core not ready */ }), 3000);
+      setTimeout(() => subtitleLook.follow().then(() => subtitlesStart.apply()).catch(() => { /* core not ready */ }), 3000);
       if (!miniPlayer.info) whoIsWatching.maybeShow().catch(() => { /* nothing to show */ });
       // a shared list's link that opened Hank: shown once the intro is out of the way
       setTimeout(() => sharedLists.fromHash(), 2500);

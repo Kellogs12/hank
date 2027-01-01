@@ -400,7 +400,7 @@
             <button class="dxe-who-btn" data-manage>${esc(t(this.managing ? "Done" : "Manage viewers"))}</button>
             ${this.managing ? `<button class="dxe-who-btn" data-pin>${esc(t(parentPin.isSet() ? "Change parental PIN" : "Set parental PIN"))}</button>` : ""}
           </div>
-          <p class="dxe-who-note">${esc(t("Each viewer has their own watch stats, volume, hidden titles and watch-party name. A kids profile only shows titles rated for its age, without Settings or Addons. Each viewer also has their own library and Continue Watching (a new viewer starts empty); addons are shared. Set a parental PIN so kids can't switch profiles."))}</p>
+          <p class="dxe-who-note">${esc(t("Each viewer has their own watch stats, volume, subtitle style, hidden titles and watch-party name. A kids profile only shows titles rated for its age, without Settings or Addons. Each viewer also has their own library and Continue Watching (a new viewer starts empty); addons are shared. Set a parental PIN so kids can't switch profiles."))}</p>
         </div>`;
       this.takeFocus(place);
     },

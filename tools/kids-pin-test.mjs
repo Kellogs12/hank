@@ -28,6 +28,7 @@ const ctx = {
   localStorage: { getItem: () => null, setItem() {} },
   VIEWER_COLOURS: ["#e50914"], stats: { flush() {}, load() {} }, playback: {}, hero: { reset() {} },
   viewerLibrary: { switched() {}, forget() {} },
+  subtitleLook: { follow() {} },
   navigate: (path) => { location.hash = "#" + path; },
   currentRoute: () => location.hash.replace(/^#\/?/, "").split(/[/?]/)[0] || "board",
 };

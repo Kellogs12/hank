@@ -274,6 +274,9 @@
           delete store.data[k];
         }
       }
+      // (the look in use is still that person's)
+      const look = aliases[store.get("subtitleLookOf", null)];
+      if (look) store.set("subtitleLookOf", look);
       store.saveLocal();
     },
 
@@ -344,6 +347,7 @@
       stats.load();
       restrict.apply();
       viewerLibrary.switched();
+      subtitleLook.follow();
       if ([...changed].some((k) => /^(viewers|kidsAllow|hidden:)/.test(k))) hero.reset();
       if (whoIsWatching.el) whoIsWatching.render();
       scheduleSync();

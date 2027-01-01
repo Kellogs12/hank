@@ -18,7 +18,7 @@ function setup(data, viewerCount = 2, local = new Map([["profile", JSON.stringif
   };
   const noop = { apply() {}, load() {}, reset() {}, switched() { calls.push("switched"); } };
   return vm.runInNewContext(code + "\n({ SYNCED, syncMerge, cloudSync })", {
-    store, settings: { profileSync: true }, stats: noop, restrict: noop, viewerLibrary: noop, hero: noop,
+    store, settings: { profileSync: true }, stats: noop, restrict: noop, viewerLibrary: noop, subtitleLook: { follow() {} }, hero: noop,
     whoIsWatching: {}, scheduleSync() {}, log() {}, Date, JSON, Object, Number, Math, Set, Array, String, setTimeout, clearTimeout,
     viewers: { list: () => ({ list: Array.from({ length: viewerCount }, (_, i) => ({ id: "v" + i })) }) },
     localStorage: { getItem: (k) => local.get(k) ?? null, setItem: (k, v) => local.set(k, v), removeItem: (k) => local.delete(k) },
