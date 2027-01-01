@@ -96,7 +96,7 @@
     triggerAt() {
       const v = this.video;
       const credits = skip.segments.find((s) => s.type === "credits");
-      if (credits && credits.start > v.duration * 0.5) return credits.start;
+      if (credits && credits.start > v.duration * 0.5 && credits.start < v.duration) return credits.start; // (a shorter cut can end before them)
       return v.duration - 30;
     },
 

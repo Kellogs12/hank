@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+### TV and desktop
+- **Kids profiles: titles that aren't for them are off Home's rows.** They were still shown there, though opening one was blocked. The same fault kept titles you'd hidden, and watched ones set to *Hide*, in the rows.
+- **Play is on every show's page.** It names the episode: *Play S1 · E1*, or *Resume S2 · E3* where you left off. An episode you've finished moves it on to the next one that's out.
+- **More like this.** A film or show's page offers others of its kind, picked the same way as *Because you watched*. Kids profiles don't have it.
+- **A title's logo sits with its details**, no longer alone at the top of the page.
+- **Search as you type.** Results appear while you're still typing, without pressing Enter, and on desktop the list of suggestions no longer covers them. Before you type, popular films and series are there to browse.
+- **Each viewer has their own recent searches.** They used to be one list for everyone, kids profiles included. *Clear history* still clears them all.
+- **Search results are called *Films* and *Series***, not *Popular Films*: what you searched for isn't a chart.
+- **A PIN pad.** The parental PIN is entered with the remote's arrows, the number keys or a mouse. It's hidden as you type it, and a TV no longer opens its keyboard.
+- **A simpler Who's watching.** Kids profiles are round, and the long explanation only shows while you manage viewers.
+
+### All apps
+- **The same next-episode card in every player.** iPhone now has the countdown, *Play now* and *Watch credits*, and shows the card at the same moment as the others: when the credits start, or 30 seconds before the end. On Android phones and TV, a ring shows the time left.
+- On desktop, the card no longer stays away when the credits' known time is past the end of the video.
+
 ## 3.11.0
 
 ### TV and desktop

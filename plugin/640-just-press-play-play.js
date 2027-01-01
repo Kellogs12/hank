@@ -70,7 +70,18 @@
       this.run();
     },
 
-    // Play on a whole series: the episode the viewer was on, or else the first one
+    // The episode Play means on a whole series: the one the viewer is on (the next, once it's
+    // finished), or else the first
+    upTo(meta, item) {
+      const s = (item && item.state) || {};
+      const aired = meta.videos.filter((v) => v.season > 0 && !(Date.parse(v.released) > Date.now())).sort((a, b) => a.season - b.season || a.episode - b.episode);
+      const on = meta.videos.find((v) => v.id === s.video_id);
+      const next = on && s.duration > 0 && s.timeOffset / s.duration >= 0.92 ? aired[aired.indexOf(on) + 1] : null;
+      return { video: next || on || aired[0] || meta.videos[0], resume: !next && !!on && s.timeOffset > 0 };
+    },
+    pathTo: (meta, video) => `/detail/series/${encodeURIComponent(meta.id)}/${encodeURIComponent(video.id)}`,
+
+    // Play on a whole series: on to that episode
     async openEpisode(intent) {
       const hash = location.hash;
       for (let i = 0; i < 20 && this.intent === intent && location.hash === hash; i++) {
@@ -78,10 +89,7 @@
         const content = state && state.metaItem && state.metaItem.content;
         const meta = content && content.type === "Ready" && content.content;
         if (meta && Array.isArray(meta.videos) && meta.videos.length) {
-          const saved = state.libraryItem && state.libraryItem.state && state.libraryItem.state.video_id;
-          const aired = meta.videos.filter((v) => v.season > 0).sort((a, b) => a.season - b.season || a.episode - b.episode);
-          const video = meta.videos.find((v) => v.id === saved) || aired[0] || meta.videos[0];
-          const path = `/detail/series/${encodeURIComponent(meta.id)}/${encodeURIComponent(video.id)}`;
+          const path = this.pathTo(meta, this.upTo(meta, state.libraryItem).video);
           this.intent = { at: Date.now(), hash: `#${path}` };
           navigate(path);
           return;
@@ -94,18 +102,49 @@
     button() {
       const row = currentRoute() === "detail" ? dpage.actions() : null;
       let btn = document.querySelector(".dxq-play");
-      if (!this.on || !row || !this.videoOf(location.hash)) {
+      // (a series' own page has nothing to choose yet, so Play is there whatever the setting)
+      const series = /^#\/detail\/series\/[^/?]+$/.test(location.hash);
+      if (!row || !(series || (this.on && this.videoOf(location.hash)))) {
         if (btn) btn.remove();
         return;
       }
-      if (btn && btn.parentElement === row) return;
+      if (btn && btn.parentElement === row && btn.dataset.series === String(series)) {
+        if (series) this.name(btn);
+        return;
+      }
       if (btn) btn.remove();
       btn = document.createElement("button");
       btn.className = "dxq-play";
       btn.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 4.8v14.4c0 .8.9 1.3 1.6.9l11.3-7.2c.6-.4.6-1.3 0-1.7L8.6 3.9C7.9 3.5 7 4 7 4.8z"/></svg><span>${esc(t("Play"))}</span>`;
-      btn.addEventListener("click", () => this.run());
+      btn.dataset.series = String(series);
+      btn.addEventListener("click", () => {
+        if (!series) { this.run(); return; }
+        if (!btn.dxPath) return;
+        if (this.on) this.intent = { at: Date.now(), hash: `#${btn.dxPath}` };
+        navigate(btn.dxPath);
+      });
       row.prepend(btn);
       dpage.native(btn, row);
+      if (series) {
+        btn.hidden = true; // until there's an episode to name
+        this.name(btn);
+      }
+    },
+
+    async name(btn) {
+      const hash = location.hash;
+      const state = await core().getState("meta_details").catch(() => null);
+      const content = state && state.metaItem && state.metaItem.content;
+      const meta = content && content.type === "Ready" && content.content;
+      if (!meta || !btn.isConnected || location.hash !== hash || !hash.endsWith(encodeURIComponent(meta.id)) || !(meta.videos || []).length) return;
+      const { video, resume } = this.upTo(meta, state.libraryItem);
+      btn.dxPath = this.pathTo(meta, video);
+      const verb = t(resume ? "Resume" : "Play");
+      const where = Number.isFinite(video.season) && Number.isFinite(video.episode) ? t("S{season} · E{episode}", { season: video.season, episode: video.episode }) : "";
+      const text = [verb, where].filter(Boolean).join(" ");
+      const label = btn.querySelector("span");
+      if (label.textContent !== text) label.textContent = text;
+      if (btn.hidden) btn.hidden = false;
     },
 
     status(text) {

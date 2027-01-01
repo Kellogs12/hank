@@ -89,9 +89,9 @@ console.log("PASS the hover card's poster can't add markup");
 // Row names: Stremio adds the type ("Popular - Movie"); it goes, or reads better, when it says nothing new
 const rowFrom = plugin.indexOf("  const ROW_TYPE_NAMES = ");
 const rowCode = plugin.slice(rowFrom, plugin.indexOf("\n  }\n", rowFrom) + 4);
-const rowName = (name) => {
+const rowName = (name, found = false) => {
   const node = { nodeType: 3, nodeValue: name };
-  const box = { querySelector: () => null, childNodes: [node] };
+  const box = { querySelector: () => null, childNodes: [node], closest: () => (found ? {} : null) };
   new Function("document", `${rowCode}; rowTitles();`)({ querySelectorAll: () => [box] });
   return node.nodeValue;
 };
@@ -100,4 +100,6 @@ for (const [from, to] of [
   ["Live Now: Australia - TV channel", "Live Now: Australia"], ["Star Wars Saga - StarWars", "Star Wars Saga"],
   ["MCU Chronological Order - Marvel", "MCU Chronological Order - Marvel"], ["Top - 日本", "Top - 日本"],
 ]) assert.equal(rowName(from), to);
+assert.equal(rowName("Popular - Movie", true), "Films", "search results aren't a chart");
+assert.equal(rowName("Anime Kitsu - Series", true), "Anime Kitsu");
 console.log("PASS row names drop a type that says nothing new");

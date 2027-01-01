@@ -40,7 +40,8 @@
       const plain = (x) => x.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
       // (a name that already says it, "Public Domain Movies" or "Star Wars Saga - StarWars", keeps just
       // the name; so do channels, whose cards say what they are)
-      if (ROW_TYPE_NAMES[m[2]]) node.nodeValue = /\b(movies?|films?|series|shows?|anime)\b/i.test(m[1]) ? m[1] : `${m[1]} ${ROW_TYPE_NAMES[m[2]]}`;
+      if (ROW_TYPE_NAMES[m[2]] && /^(popular|top|featured|new|trending)$/i.test(m[1]) && box.closest('[class*="search-row"]')) node.nodeValue = ROW_TYPE_NAMES[m[2]]; // (what was found isn't a chart)
+      else if (ROW_TYPE_NAMES[m[2]]) node.nodeValue = /\b(movies?|films?|series|shows?|anime)\b/i.test(m[1]) ? m[1] : `${m[1]} ${ROW_TYPE_NAMES[m[2]]}`;
       else if (m[2] === "TV channel" || (plain(m[2]) && plain(m[1]).includes(plain(m[2])))) node.nodeValue = m[1];
       else continue;
       // (its tooltip too, where it has one)

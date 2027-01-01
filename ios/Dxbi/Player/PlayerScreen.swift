@@ -318,8 +318,8 @@ struct PlayerScreen: View {
                 Spacer()
                 HStack {
                     Spacer()
-                    if !locked, playback.upNextDue, let next = playback.nextTitle {
-                        upNext(next)
+                    if let left = playback.upNextLeft, let next = playback.nextTitle {
+                        upNext(next, left: left).allowsHitTesting(!locked)
                     } else if !locked, let segment = playback.segment {
                         Button { playback.skip() } label: { Text(segment.label).font(.headline).padding(.horizontal, 8).frame(height: 30) }
                             .dxGlassProminentButton()
@@ -397,21 +397,36 @@ struct PlayerScreen: View {
         .accessibilityAddTraits(.isModal)
     }
 
-    private func upNext(_ next: String) -> some View {
-        Button { playback.playNext() } label: {
-            HStack(spacing: 12) {
-                Art(url: playback.nextArt).frame(width: 120, height: 68).clipShape(.rect(cornerRadius: 10))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("UP NEXT").font(.caption2.weight(.bold)).foregroundStyle(Dx.muted)
-                    Text(next).font(.subheadline.weight(.semibold)).lineLimit(2)
-                    Label("Play", systemImage: "play.fill").font(.footnote.weight(.bold))
+    private func upNext(_ next: String, left: Int) -> some View {
+        HStack(spacing: 12) {
+            Art(url: playback.nextArt).frame(width: 128, height: 72)
+                .overlay(.black.opacity(0.35))
+                .overlay {
+                    ZStack {
+                        Circle().stroke(.white.opacity(0.25), lineWidth: 3)
+                        Circle().trim(from: 0, to: Double(left) / Double(max(playback.upNextSeconds, 1)))
+                            .stroke(.white, lineWidth: 3).rotationEffect(.degrees(-90))
+                            .animation(.linear(duration: 1), value: left)
+                        Text("\(left)").font(.headline).monospacedDigit()
+                    }
+                    .frame(width: 42, height: 42)
                 }
-                .frame(width: 170, alignment: .leading)
+                .clipShape(.rect(cornerRadius: 10))
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Next episode").font(.caption.weight(.semibold)).foregroundStyle(Dx.muted)
+                Text(next).font(.subheadline.weight(.bold)).lineLimit(2)
+                HStack(spacing: 8) {
+                    Button { playback.playNext() } label: { Label("Play now", systemImage: "play.fill").padding(.horizontal, 10).frame(height: 32).background(.white, in: .rect(cornerRadius: 8)).foregroundStyle(.black) }
+                    Button { playback.watchCredits() } label: { Text("Watch credits").padding(.horizontal, 10).frame(height: 32).background(.white.opacity(0.14), in: .rect(cornerRadius: 8)) }
+                }
+                .buttonStyle(.plain)
+                .font(.footnote.weight(.bold))
+                .lineLimit(1)
+                .fixedSize()
             }
-            .padding(10)
-            .dxGlass(interactive: true, in: .rect(cornerRadius: 18))
         }
-        .buttonStyle(.plain)
+        .padding(10)
+        .dxGlass(in: .rect(cornerRadius: 14))
     }
 
     private func time(_ seconds: Double) -> String {

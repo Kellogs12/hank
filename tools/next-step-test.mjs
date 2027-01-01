@@ -17,6 +17,7 @@ const ctx = {
   URLSearchParams, location: { hash: "" }, settings: {}, esc: String, ensureExtrasStyle() {},
   t: (s, v = {}) => s.replace(/\{(\w+)\}/g, (_, k) => v[k]),
   currentRoute: () => ctx.location.hash.split(/[/?]/)[1] || "board",
+  search: { query: () => new URLSearchParams(ctx.location.hash.split("?")[1] || "").get("search") || "" },
   core: () => ({ getState: async () => state }),
   document: { createElement: make, querySelectorAll: (q) => (q === ".dx-next" ? blocks : match(q)) },
 };

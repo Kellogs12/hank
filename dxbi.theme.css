@@ -2034,6 +2034,12 @@ html[data-dx-lite] .dx-hero-dot.is-active::after {
     margin-top: 1.75rem;
 }
 
+/* The newer title page: the logo sits with the details, as on the older one */
+#app [class*="details-"] > [class*="content-"] > [class*="hero-"] > [class*="hero-"] > [class*="logo-"] {
+    margin-top: auto;
+    margin-bottom: 1.6rem;
+}
+
 /* Meta preview (detail + discover side panel) */
 #app [class*="meta-preview-container"] [class*="meta-info-container"] {
     padding-right: 1rem;
@@ -4370,6 +4376,24 @@ html[data-dx-rows] [class*="streams-list-container"] [class*="stream-placeholder
     color: #46d369;
 }
 
+.dxq-play[hidden] {
+    display: none !important;
+}
+
+#app .dxq-play[data-dx-native] {
+    background: #fff;
+    color: #000;
+}
+
+#app .dxq-play[data-dx-native] * {
+    color: #000;
+}
+
+#app .dxq-play[data-dx-native]:hover,
+#app .dxq-play[data-dx-native]:focus-visible {
+    background: rgba(255, 255, 255, 0.8);
+}
+
 .dxq-play:not([data-dx-native]) {
     display: inline-flex;
     align-items: center;
@@ -5219,8 +5243,9 @@ html.dx-tv {
 
 /* Kids profiles and hidden titles (plugin): titles that mustn't show, and rows left with none, are
    out; titles still being checked keep their place but stay unseen. A kids profile has no Addons or
-   Settings tabs (the parental PIN opens them). */
-#app [data-dx-off] {
+   Settings tabs (the parental PIN opens them). #app twice: a row's "show every item" is otherwise
+   stronger, and put them all back. */
+#app#app [data-dx-off] {
     display: none !important;
 }
 

@@ -23,7 +23,7 @@ let answer = null; // what the "person" types into a PIN prompt
 const location = { hash: "#/" };
 const ctx = {
   store, location, crypto: globalThis.crypto, TextEncoder,
-  window: { StremioEnhancedAPI: { showPrompt: async (...a) => { prompts.push(a[2]); return answer; }, showAlert: async () => {} } },
+  window: { StremioEnhancedAPI: { showAlert: async () => {} } },
   document: { querySelector: () => null, querySelectorAll: () => [], body: { dataset: {} } }, scheduleSync() {},
   localStorage: { getItem: () => null, setItem() {} },
   VIEWER_COLOURS: ["#e50914"], stats: { flush() {}, load() {} }, playback: {}, hero: { reset() {} },
@@ -34,6 +34,8 @@ const ctx = {
 };
 const { viewers, parentPin, restrict } = vm.runInNewContext(
   `${i18n}\n${section("viewers")}\n${section("parentPin")}\n${section("restrict")}\n({ viewers, parentPin, restrict })`, ctx);
+
+parentPin.ask = async (title, note) => { prompts.push(note); return answer; }; // (the pad itself needs a page)
 
 store.set("viewers", { list: [{ id: "mum" }, { id: "kid", name: "Kid", kids: 7 }], current: "kid" });
 store.set("parentPin", await parentPin.hash("1234"));

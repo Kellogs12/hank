@@ -206,6 +206,7 @@
       this.dispatchRaw = dispatch;
       live.getState = async (model) => {
         const state = await getState(model);
+        try { if (model === "ctx" && state) search.filter(state); } catch (err) { log("recent searches failed", err); }
         try { if (this.on() && state && typeof state === "object") this.filter(model, state); } catch (err) { log("viewer library filter failed", err); }
         return state;
       };
@@ -381,7 +382,7 @@
       const level = (x) => KID_LEVELS.find((l) => l.age === Number(x.kids));
       const tiles = v.list.map((x) => `
         <div class="dxe-who-opts">
-        <button class="dxe-who-tile${x.id === v.current ? " is-current" : ""}" data-viewer="${esc(x.id)}">
+        <button class="dxe-who-tile${x.id === v.current ? " is-current" : ""}${level(x) ? " is-kids" : ""}" data-viewer="${esc(x.id)}">
           <span class="dxe-who-avatar" style="background:${viewerColour(x)}">${esc(initials(x.name))}${this.managing ? `<i data-edit="${esc(x.id)}" title="${esc(t("Rename"))}">${ICONS.pencil}</i>` : ""}${level(x) ? `<b class="dxe-who-kids">${esc(t("Kids"))}</b>` : ""}</span>
           <span class="dxe-who-name">${esc(x.name)}</span>
         </button>
@@ -391,7 +392,7 @@
         </div>`).join("");
       this.el.innerHTML = `
         <div class="dxe-who-inner">
-          <h1>${esc(t("Who's watching?"))}</h1>
+          <h1>${esc(t(this.managing ? "Manage viewers" : "Who's watching?"))}</h1>
           <div class="dxe-who-grid">
             ${tiles}
             ${v.list.length < 8 ? `<button class="dxe-who-tile" data-add><span class="dxe-who-avatar is-add">${ICONS.plus}</span><span class="dxe-who-name">${esc(t("Add viewer"))}</span></button>` : ""}
@@ -400,7 +401,7 @@
             <button class="dxe-who-btn" data-manage>${esc(t(this.managing ? "Done" : "Manage viewers"))}</button>
             ${this.managing ? `<button class="dxe-who-btn" data-pin>${esc(t(parentPin.isSet() ? "Change parental PIN" : "Set parental PIN"))}</button>` : ""}
           </div>
-          <p class="dxe-who-note">${esc(t("Each viewer has their own watch stats, volume, subtitle style, hidden titles and watch-party name. A kids profile only shows titles rated for its age, without Settings or Addons. Each viewer also has their own library and Continue Watching (a new viewer starts empty); addons are shared. Set a parental PIN so kids can't switch profiles."))}</p>
+          ${this.managing || v.list.length < 2 ? `<p class="dxe-who-note">${esc(t("Each viewer has their own watch stats, volume, subtitle style, hidden titles and watch-party name. A kids profile only shows titles rated for its age, without Settings or Addons. Each viewer also has their own library and Continue Watching (a new viewer starts empty); addons are shared. Set a parental PIN so kids can't switch profiles."))}</p>` : ""}
         </div>`;
       this.takeFocus(place);
     },
@@ -485,6 +486,7 @@
             store.set(`stats:${id}`, null);
             store.set(`playback:${id}`, null);
             store.set(`hidden:${id}`, null);
+            store.set(`searches:${id}`, null);
             this.confirming = null;
           } else {
             this.confirming = id;

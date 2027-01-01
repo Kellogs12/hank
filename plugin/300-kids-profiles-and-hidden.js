@@ -437,10 +437,62 @@
     isSet() {
       return !!store.get("parentPin", null);
     },
+    // A pad of digits: the remote's arrows and OK, a mouse, or the number keys. What's typed shows
+    // only while choosing a PIN. Returns the digits, or null when it's closed
+    ask(title, note, { show = false } = {}) {
+      ensureExtrasStyle();
+      return new Promise((done) => {
+        let pin = "";
+        const el = document.createElement("div");
+        el.className = "dxe-modal is-pin";
+        el.innerHTML = `<div class="dxe-sheet" role="dialog" aria-label="${esc(title)}">
+          <h2>${esc(title)}</h2><p>${esc(note)}</p>
+          <div class="dxe-pin" role="status"></div>
+          <div class="dxe-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button data-digit="${n}">${n}</button>`).join("")}<button data-act="wipe" aria-label="${esc(t("Delete"))}">⌫</button><button data-digit="0">0</button><button data-act="ok">${esc(t("OK"))}</button></div>
+          <button class="dxe-btn" data-act="close">${esc(t("Cancel"))}</button>
+        </div>`;
+        const paint = () => {
+          const shown = el.querySelector(".dxe-pin");
+          shown.setAttribute("aria-label", t("{n} digits", { n: pin.length }));
+          shown.innerHTML = Array.from({ length: Math.max(4, pin.length) }, (_, i) => `<i class="${i < pin.length ? "is-on" : ""}">${show && pin[i] ? pin[i] : ""}</i>`).join("");
+        };
+        const finish = (value) => {
+          window.removeEventListener("keydown", onKey, true);
+          el.remove();
+          done(value);
+        };
+        const press = (key) => {
+          if (/^\d$/.test(key) && pin.length < 8) pin += key;
+          else if (key === "wipe") pin = pin.slice(0, -1);
+          paint();
+        };
+        const onKey = (e) => {
+          const digit = /^\d$/.test(e.key);
+          if (!digit && e.key !== "Backspace" && e.key !== "Escape") return; // arrows, Tab and Enter work the buttons
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          if (e.key === "Escape") finish(null);
+          else press(digit ? e.key : "wipe");
+        };
+        el.addEventListener("click", (e) => {
+          const b = e.target.closest("button");
+          if (e.target === el || (b && b.dataset.act === "close")) finish(null);
+          else if (b && b.dataset.act === "ok") finish(pin);
+          else if (b) {
+            press(b.dataset.digit || b.dataset.act);
+            if (!IN_TV && e.detail) el.querySelector('[data-act="ok"]').focus({ preventScroll: true }); // a mouse: Enter still means OK
+          }
+        });
+        window.addEventListener("keydown", onKey, true);
+        document.body.append(el);
+        paint();
+        // (with a keyboard, digits then Enter; with a remote, the middle of the pad)
+        el.querySelector(IN_TV ? '[data-digit="5"]' : '[data-act="ok"]').focus({ preventScroll: true });
+      });
+    },
+
     async set() {
-      const prompt = window.StremioEnhancedAPI && window.StremioEnhancedAPI.showPrompt;
-      if (typeof prompt !== "function") return false;
-      const pin = await prompt("dxbi-viewer", t(this.isSet() ? "Change parental PIN" : "Set a parental PIN"), t("4 to 8 digits. Leave empty to remove the PIN."), "");
+      const pin = await this.ask(t(this.isSet() ? "Change parental PIN" : "Set a parental PIN"), t("4 to 8 digits. Leave empty to remove the PIN."), { show: true });
       if (pin == null) return false;
       const clean = String(pin).replace(/\s/g, "");
       if (!clean) { store.set("parentPin", null); return true; }
@@ -482,9 +534,7 @@
         return false;
       }
       if (typeof given === "string") return this.verify(given, saved);
-      const prompt = window.StremioEnhancedAPI && window.StremioEnhancedAPI.showPrompt;
-      if (typeof prompt !== "function") return false;
-      const pin = await prompt("dxbi-viewer", t("Parental PIN"), why || t("Enter the parental PIN."), "");
+      const pin = await this.ask(t("Parental PIN"), why || t("Enter the parental PIN."));
       if (pin == null) return false;
       if (await this.verify(pin, saved)) return true;
       await window.StremioEnhancedAPI.showAlert?.("warning", t("Wrong PIN"), t("That isn't the parental PIN."), [t("OK")]);

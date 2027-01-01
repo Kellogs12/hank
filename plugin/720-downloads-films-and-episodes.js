@@ -1818,6 +1818,13 @@
       document.removeEventListener("keydown", onDiscoverPick, true);
       document.body.classList.remove("dx-discover-picked");
       document.removeEventListener("click", onStreamDocClick, true);
+      document.removeEventListener("input", search.onInput, true);
+      clearTimeout(search.timer);
+      clearTimeout(search.settle);
+      search.clear();
+      moreLike.close();
+      document.querySelectorAll(".dx-like-btn, .dxq-play").forEach((n) => n.remove());
+      document.body.classList.remove("dx-searching");
       document.removeEventListener("keydown", onSoundKey, true);
       document.removeEventListener("focusin", onSoundFocus, true);
       document.removeEventListener("keydown", keyNav.onKey, true);

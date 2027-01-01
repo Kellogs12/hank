@@ -51,7 +51,7 @@
       if (!row) return null;
       const name = (el) => (el ? el.className : "");
       return {
-        row: name(row),
+        row: name(row).replace(/\bdx-\S+/g, ""), // (without Top 10's numbers)
         head: name(row.querySelector('[class*="header-container"]')),
         titles: name(row.querySelector('[class*="title-container"]')),
         title: name(row.querySelector('[class*="title-container"] > [class*="title-"]')),

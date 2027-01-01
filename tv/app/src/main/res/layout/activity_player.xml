@@ -256,6 +256,19 @@
                 android:layout_height="match_parent"
                 android:scaleType="centerCrop" />
 
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="#59000000" />
+
+            <ProgressBar
+                android:id="@+id/up_next_ring"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="52dp"
+                android:layout_height="52dp"
+                android:layout_gravity="center"
+                android:progressDrawable="@drawable/count_ring" />
+
             <TextView
                 android:id="@+id/up_next_count"
                 android:layout_width="wrap_content"
@@ -264,7 +277,7 @@
                 android:shadowColor="#FF000000"
                 android:shadowRadius="6"
                 android:textColor="@android:color/white"
-                android:textSize="26sp"
+                android:textSize="20sp"
                 android:textStyle="bold" />
         </FrameLayout>
 
@@ -287,7 +300,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
-                android:maxLines="1"
+                android:maxLines="2"
                 android:textColor="@android:color/white"
                 android:textSize="16sp"
                 android:textStyle="bold" />

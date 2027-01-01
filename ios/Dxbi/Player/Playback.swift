@@ -58,6 +58,9 @@ final class Playback: Identifiable {
     var duration: Double = 0
     var paused = false
     var buffering = true
+    /** The next episode's card: seconds left, or nil while it isn't showing */
+    private(set) var upNextLeft: Int?
+    @ObservationIgnored private var upNextDismissed = false
     private var stalled = false
     var speed: Double = 1
     var tracks: [MPV.Track] = []
@@ -138,7 +141,7 @@ final class Playback: Identifiable {
         mpv.onLoaded = { [weak self] in self?.loaded() }
         mpv.onEnd = { [weak self] ended, error in
             guard let self else { return }
-            if ended { self.finish(ended: true, next: self.nextTitle != nil && self.upNextSeconds > 0) }
+            if ended { self.finish(ended: true, next: self.nextTitle != nil && self.upNextSeconds > 0 && !self.upNextDismissed) }
             else { self.finish(ended: false, error: error) }
         }
         let headers = (payload.object("headers") ?? [:]).compactMapValues { $0 as? String }
@@ -180,6 +183,7 @@ final class Playback: Identifiable {
             stremio?.progress(position: position, duration: duration, paused: paused)
         }
         nowPlaying()
+        countUpNext()
     }
 
     // MARK: - Skip intro, up next
@@ -200,11 +204,26 @@ final class Playback: Identifiable {
         if autoSkip == "all" || (autoSkip == "intro" && s.type != "credits") { skip() }
     }
 
-    /** The end credits of an episode with another after it: Up Next shows (from the credits, or the last seconds) */
-    var upNextDue: Bool {
-        guard nextTitle != nil, upNextSeconds > 0, duration > 60 else { return false }
-        if let credits = segments.first(where: { $0.type == "credits" }) { return position >= credits.start }
-        return duration - position <= Double(upNextSeconds) + 20
+    /** The next episode's card, once a second: it comes up with the end credits (or 30 seconds before the
+     *  end), counts down while the episode plays, then opens it. As on the computer and the TV */
+    private func countUpNext() {
+        guard nextTitle != nil, upNextSeconds > 0, duration.isFinite, duration >= 120 else { return }
+        let credits = segments.first { $0.type == "credits" && $0.start > duration / 2 && $0.start < duration }
+        let at = credits?.start ?? duration - 30
+        if position < at - 2 {
+            upNextLeft = nil
+            upNextDismissed = false
+        } else if position >= at, !upNextDismissed {
+            guard let left = upNextLeft else { upNextLeft = upNextSeconds; return }
+            guard !paused, !buffering else { return }
+            upNextLeft = left - 1
+            if left <= 1 { playNext() }
+        }
+    }
+
+    func watchCredits() {
+        upNextDismissed = true
+        upNextLeft = nil
     }
 
     func playNext() { finish(ended: true, next: true) }

@@ -16,6 +16,7 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.ImageView
+import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.annotation.OptIn
@@ -119,7 +120,7 @@ class PlayerActivity : AppCompatActivity() {
             val exo = player ?: return
             if (upNextCard.visibility != View.VISIBLE) return
             if (exo.isPlaying) upNextLeft--
-            findViewById<TextView>(R.id.up_next_count).text = upNextLeft.coerceAtLeast(0).toString()
+            showUpNextLeft()
             if (upNextLeft <= 0) finishWith(next = true) else handler.postDelayed(this, 1000)
         }
     }
@@ -506,7 +507,8 @@ class PlayerActivity : AppCompatActivity() {
         if (controls.visible) controls.hide()
         upNextLeft = upNextSeconds
         findViewById<TextView>(R.id.up_next_title).text = nextTitle
-        findViewById<TextView>(R.id.up_next_count).text = upNextLeft.toString()
+        findViewById<ProgressBar>(R.id.up_next_ring).max = upNextSeconds
+        showUpNextLeft()
         upNextCard.visibility = View.VISIBLE
         findViewById<View>(R.id.up_next_play).requestFocus()
         handler.postDelayed(upNextCount, 1000)
@@ -514,6 +516,12 @@ class PlayerActivity : AppCompatActivity() {
             val art = try { java.net.URL(nextArt).openStream().use { BitmapFactory.decodeStream(it) } } catch (_: Exception) { null }
             if (art != null) runOnUiThread { findViewById<ImageView>(R.id.up_next_art).setImageBitmap(art) }
         }
+    }
+
+    private fun showUpNextLeft() {
+        val left = upNextLeft.coerceAtLeast(0)
+        findViewById<TextView>(R.id.up_next_count).text = left.toString()
+        findViewById<ProgressBar>(R.id.up_next_ring).progress = left
     }
 
     private fun hideUpNext() {
