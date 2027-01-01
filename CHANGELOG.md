@@ -3,7 +3,6 @@
 ## Unreleased
 
 ### TV and desktop
-- **Kids profiles: titles that aren't for them are off Home's rows.** They were still shown there, though opening one was blocked. The same fault kept titles you'd hidden, and watched ones set to *Hide*, in the rows.
 - **Play is on every show's page.** It names the episode: *Play S1 · E1*, or *Resume S2 · E3* where you left off. An episode you've finished moves it on to the next one that's out.
 - **More like this.** A film or show's page offers others of its kind, picked the same way as *Because you watched*. Kids profiles don't have it.
 - **A title's logo sits with its details**, no longer alone at the top of the page.
@@ -16,6 +15,11 @@
 ### All apps
 - **The same next-episode card in every player.** iPhone now has the countdown, *Play now* and *Watch credits*, and shows the card at the same moment as the others: when the credits start, or 30 seconds before the end. On Android phones and TV, a ring shows the time left.
 - On desktop, the card no longer stays away when the credits' known time is past the end of the video.
+
+## 3.11.1
+
+### TV and desktop
+- **Kids profiles: titles that aren't for them are off Home's rows.** They were still shown there, though opening one was blocked. The same fault kept titles you'd hidden, and watched ones set to *Hide*, in the rows.
 
 ## 3.11.0
 

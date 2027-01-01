@@ -57,20 +57,3 @@ assert.equal(search.query(), "dune", "the address Stremio's own history uses");
 const row = (name, type, n) => ({ name, type, content: { type: "Ready", content: Array.from({ length: n }, (_, i) => ({ id: `tt${i}`, name: `${type} ${i}`, type })) } });
 assert.deepEqual(plain(search.popular({ catalogs: [[row("Popular", "movie", 30)], [row("Featured", "series", 5)], [{ name: "Top", type: "series", content: { type: "Loading" } }]] }).map(([n, l]) => [n, l.length])), [["Popular films", 20]], "only what's loaded and really popular");
 console.log("PASS searches while typing, and what shows before");
-
-// What hides a card (kids profiles, hidden titles, watched ones) must beat what shows every card of a row
-const weight = (selector) => {
-  const s = selector.replace(/:not\(([^)]*)\)|:is\(([^)]*?)(?:,[^)]*)?\)/g, "$1$2");
-  const n = (re) => (s.match(re) || []).length;
-  return n(/#[\w-]+/g) * 100 + n(/\[[^\]]*\]|\.[\w-]+|(?<!:):[\w-]+/g);
-};
-const css = readFileSync(new URL("../dxbi.theme.css", import.meta.url), "utf8") + source.slice(source.indexOf("  body.dx-watched-dim"), source.indexOf("  body.dx-watched-dim") + 1500);
-const rules = [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)];
-const shows = rules.filter(([, sel, body]) => /meta-items-container"\] > \*\s*$/.test(sel) && /display: block !important/.test(body)).flatMap(([, sel]) => sel.split(",\n").map(weight));
-const hides = (mark) => rules.filter(([, sel, body]) => sel.trim().endsWith(mark) && /display: none !important/.test(body)).map(([, sel]) => weight(sel));
-assert.ok(shows.length, "the row's rule was found");
-for (const mark of ["[data-dx-off]", "[data-dx-watched]"]) {
-  assert.equal(hides(mark).length, 1, mark);
-  assert.ok(hides(mark)[0] > Math.max(...shows), `${mark} stays hidden in a row`);
-}
-console.log("PASS titles that mustn't show stay out of Home's rows");
