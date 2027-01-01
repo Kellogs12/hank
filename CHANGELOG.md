@@ -6,6 +6,8 @@
 - **Empty screens say why, and what to do next.** A search with no results was a blank page on TV and desktop, and a catalog that didn't load showed "Env: Failed to fetch". Now search, Discover, a title, your library, downloads, stats and Live TV each say what happened, with a button: *Try again*, *Browse Discover*, *Show everything*, *Clear filters* or *Find addons*.
 - **No internet isn't "nothing found".** When none of your addons answers, Hank says so and offers *Try again*. On phones, Home no longer waits forever.
 - **Hank recovers from a start without internet.** The Android TV and phone apps stayed stuck until you closed them, even once the connection was back. They now keep trying.
+- **A setting has one name everywhere.** The phones called Stremio's own settings something else: *Playback & subtitles* on Android and *Playback* on iPhone are now both **Player**, as in Stremio, with Stremio's names inside. Desktop's *Customise* page is now **Hank settings**, as in the other apps, and the download settings read the same on Android as on a computer.
+- **Directions to a setting are right.** Several pointed to a place that no longer exists, such as *Settings → Hank → Plugins → Hank*, or used a page name Stremio doesn't use in your language.
 
 ### iPhone
 - **The search box is always there.** Search hid it until you pulled the page down.

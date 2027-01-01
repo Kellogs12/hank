@@ -105,7 +105,7 @@
 "Debrid Accounts" = "Cuentas debrid";
 "Customise Home" = "Personalizar Inicio";
 "Hank Settings" = "Ajustes de Hank";
-"Playback" = "Reproducción";
+"Player" = "Reproductor";
 "Sign Out" = "Cerrar sesión";
 "Hank %@ · Not affiliated with Stremio." = "Hank %@ · Sin relación con Stremio.";
 "Profile" = "Perfil";
@@ -126,10 +126,11 @@
 /* Hank Settings and Playback */
 "General" = "General";
 "Not set" = "Sin definir";
-"Play videos in" = "Reproducir vídeos en";
+"Play in external player" = "Reproducir en un reproductor externo";
 " (not installed)" = " (no instalada)";
 "Hank's player plays almost anything. Another app keeps no watch progress in Stremio." = "El reproductor de Hank reproduce casi todo. Otra app no guarda tu progreso en Stremio.";
-"Languages" = "Idiomas";
+"Default Audio Track" = "Pista de Audio por defecto";
+"Default Subtitles Language" = "Idioma de subtítulos predeterminado";
 "Streaming server" = "Servidor de streaming";
 "Torrents need Stremio (or Hank) running on a computer: put its address here. Debrid streams play without one." = "Los torrents necesitan Stremio (o Hank) abierto en un ordenador: pon aquí su dirección. Los streams debrid se reproducen sin él.";
 "Default" = "Predeterminado";

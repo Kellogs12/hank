@@ -74,7 +74,7 @@
         }
       }
       const text = a.querySelector('[class*="item-label"]') || a.lastElementChild;
-      if (text) text.textContent = "Hank";
+      if (text) text.textContent = IN_TV ? "Hank" : t("Hank settings");
       group.append(l, a);
       first.before(group);
     },
@@ -108,7 +108,7 @@
       page.className = `${theirs ? theirs.className : ""} dxs-page`;
       const h1 = head && head.querySelector("h1");
       const p = head && head.querySelector("p");
-      page.innerHTML = `<div class="${head ? head.className : ""} dxs-head"><h1 class="${h1 ? h1.className : ""}">Hank</h1><p class="${p ? p.className : ""}">${esc(t(IN_TV ? "Settings, viewers, Home and help" : API ? "Saved by Stremio Enhanced" : "Saved in this browser"))}</p></div>`;
+      page.innerHTML = `<div class="${head ? head.className : ""} dxs-head"><h1 class="${h1 ? h1.className : ""}">${IN_TV ? "Hank" : esc(t("Hank settings"))}</h1><p class="${p ? p.className : ""}">${esc(t(IN_TV ? "Settings, viewers, Home and help" : API ? "Saved by Stremio Enhanced" : "Saved in this browser"))}</p></div>`;
       if (IN_TV) {
         // the TV app fills this (dxbi-tv.js ensureSettingsEntry)
         const list = document.createElement("div");

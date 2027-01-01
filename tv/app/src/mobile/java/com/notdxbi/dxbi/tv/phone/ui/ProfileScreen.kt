@@ -145,7 +145,7 @@ fun ProfileScreen(
                 Line(Icons.Filled.Key, stringResource(R.string.debrid_accounts), stringResource(R.string.profile_debrid_note)) { debrid = true }
                 Line(Icons.Filled.Tune, stringResource(R.string.customise_home), stringResource(R.string.profile_customise_note), onClick = onCustomiseHome)
                 Line(Icons.Filled.Settings, stringResource(R.string.hank_settings), stringResource(R.string.profile_settings_note), onClick = onSettings)
-                Line(Icons.Filled.Subtitles, stringResource(R.string.playback_subtitles), stringResource(R.string.profile_playback_note), onClick = onStremioSettings)
+                Line(Icons.Filled.Subtitles, stringResource(R.string.player), stringResource(R.string.profile_playback_note), onClick = onStremioSettings)
                 Line(Icons.Filled.BugReport, stringResource(R.string.report_problem), stringResource(R.string.profile_report_note)) { reporting = true }
                 // (signing out of a guest session goes back to the sign-in screen)
                 if (account?.signedIn == true) Line(Icons.AutoMirrored.Filled.ExitToApp, stringResource(R.string.sign_out), account?.email) { stremio.signOut() }

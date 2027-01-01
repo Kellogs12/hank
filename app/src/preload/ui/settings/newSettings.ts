@@ -6,7 +6,7 @@
  * section (a long scrolling block appended under Stremio's categories) has nowhere to go any more,
  * so dx.bi gets its own menu group instead:
  *
- *   DX.BI   Customise · Themes · Plugins · App
+ *   DX.BI   Hank settings · Themes · Plugins · App
  *
  * Each item opens #/settings/dxbi-<page>. Stremio doesn't know those pages (it quietly draws
  * Interface underneath, which we hide), so the address, the Back button and the menu all behave like
@@ -24,7 +24,7 @@ import { getLogger } from "../../../utils/logger";
 const logger = getLogger("NewSettings");
 
 export const PAGES = [
-    { id: "customise", label: "Customise", scope: "Hank on this computer" },
+    { id: "customise", label: "Hank settings", scope: "Hank on this computer" },
     { id: "themes", label: "Themes", scope: "Looks you can apply" },
     { id: "plugins", label: "Plugins", scope: "Add-on features" },
     { id: "about", label: "App", scope: "Updates, window and playback" },
