@@ -12,13 +12,15 @@
 - **Screen readers and keyboards can use Hank.** Dialogs have names, take the focus, keep Tab inside and give the focus back when they close. In the desktop app, the switches and buttons on Hank's own settings pages can be reached and pressed from the keyboard. On phones, switches, tabs and filters say whether they're on, posters are read by name, and the page working behind the app is no longer read out.
 - **Reduce motion is respected.** With it on, Home's featured titles stop turning by themselves, and trailers don't start on their own. The same goes for phones with a screen reader on.
 - **About Hank.** Every app now has a page with its version, what Hank is and isn't, and the terms, privacy policy, licence and source code. It's in the profile menu, and in Settings on TV, where a code opens the full texts on your phone.
+- **The Hank entry in Settings is called Hank everywhere.** Pointing at it, or a screen reader, said *Interface*.
 
 ### iPhone
 - **The search box is always there.** Search hid it until you pulled the page down.
 
 ### TV
+- **Much less blank screen after a video.** With a launcher such as Projectivy on the TV, closing the player left the screen blank for seconds on a title with a long stream list: Android had the whole page described to the launcher again each time. Screen readers still get the page.
 - **Something is always highlighted.** Opening a title, going Back or hiding a title left nothing lit until the next press, which then started from the top of the page. Now Home starts on *Play*, a title on its first episode or best stream, and Back returns to the title you opened.
-- **Up from search results reaches the search box.** It did nothing once Home had been open, which is always.
+- **Up from search results reaches the top bar.** It did nothing once Home had been open, which is always.
 - **The remote follows the sorted stream list.** With the streams sorted, Up from the top one jumped down a row, and the sort and filter buttons couldn't be reached.
 
 ## 3.9.1

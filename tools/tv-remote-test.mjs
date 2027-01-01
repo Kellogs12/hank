@@ -43,7 +43,29 @@ const { heroButton, keyNav, highlight } = ctx.api;
 const later = (ms) => { for (let t = 0; t < ms; t += 250) { now += 250; highlight.check(); } };
 const lose = () => { document.activeElement = body; };
 
-const play = node("play", 400), a = node("a", 100, { href: "#/detail/a" }), b = node("b", 200, { href: "#/detail/b" });
+// A slow start: the top bar is there first, then Home's billboard, before anything is pressed
+const play = node("play", 400), search = node("search", 10);
+seen = [search];
+keyNav.lastPress = -Infinity;
+search.focus();
+later(5000);
+assert.equal(document.activeElement, search);
+hero = play;
+later(250);
+assert.equal(document.activeElement, play, "Home starts on Play, however late it comes");
+search.focus();
+later(750);
+assert.equal(document.activeElement, search, "only once");
+highlight.landed = false;
+keyNav.lastPress = now;
+later(750);
+assert.equal(document.activeElement, search, "and not after a press");
+keyNav.lastPress = 0;
+hero = null;
+highlight.spots.clear();
+lose();
+
+const a = node("a", 100, { href: "#/detail/a" }), b = node("b", 200, { href: "#/detail/b" });
 seen = [play, a, b];
 later(750);
 assert.equal(document.activeElement, play, "a screen starts with something highlighted");

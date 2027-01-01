@@ -3338,6 +3338,7 @@
     tries: 0,
     timer: 0,
     pointer: -Infinity,
+    landed: false, // Home's first highlight is settled
     lit: null, // known to be a real highlight: not measured again on every check
 
     start() {
@@ -3379,6 +3380,7 @@
     },
 
     check() {
+      if (!this.landed) this.land();
       if (this.lit && document.activeElement === this.lit) return;
       const route = currentRoute();
       // (an air mouse is moving its own pointer: no highlight until a direction is pressed)
@@ -3401,9 +3403,24 @@
       if (!next.closest(".dx-hero")) next.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
     },
 
+    // A slow TV has the top bar or a poster up before Home's billboard: Play takes over when it
+    // comes, unless something has been pressed by then
+    land() {
+      if (keyNav.lastPress > -Infinity || this.pointer > -Infinity || currentRoute() !== "board") return void (this.landed = true);
+      const play = heroButton();
+      if (!play || document.querySelector(".dx-splash") || this.dialog()) return;
+      this.landed = true;
+      play.focus({ preventScroll: true });
+      play.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+    },
+
+    dialog() {
+      return [...document.querySelectorAll(this.DIALOGS)].some((n) => n.checkVisibility({ visibilityProperty: true, opacityProperty: true }));
+    },
+
     pick(spot) {
       const drawn = (n) => n.isConnected && n.checkVisibility({ visibilityProperty: true });
-      if (!spot || [...document.querySelectorAll(this.DIALOGS)].some((n) => n.checkVisibility({ visibilityProperty: true, opacityProperty: true }))) return keyNav.start();
+      if (!spot || this.dialog()) return keyNav.start();
       if (drawn(spot.el)) return spot.el;
       const far = (n) => { const r = n.getBoundingClientRect(); return Math.hypot(r.left + r.width / 2 - spot.x, r.top + r.height / 2 - spot.y); };
       const nearest = (list) => list.reduce((a, b) => (a && far(a) <= far(b) ? a : b), null);
@@ -8503,7 +8520,9 @@
         }
       }
       const text = a.querySelector('[class*="item-label"]') || a.lastElementChild;
-      if (text) text.textContent = IN_TV ? "Hank" : t("Hank settings");
+      // (the copied item's title would still say Interface)
+      a.title = IN_TV ? "Hank" : t("Hank settings");
+      if (text) text.textContent = a.title;
       group.append(l, a);
       first.before(group);
     },
