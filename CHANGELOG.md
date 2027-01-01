@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.11.1
+
+### TV and desktop
+- **Kids profiles: titles that aren't for them are off Home's rows.** They were still shown there, though opening one was blocked. The same fault kept titles you'd hidden, and watched ones set to *Hide*, in the rows.
+
 ## 3.11.0
 
 ### TV and desktop

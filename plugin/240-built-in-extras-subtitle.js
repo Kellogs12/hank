@@ -451,7 +451,7 @@
 
   body.dx-watched-dim:is([data-dx-route="discover"], [data-dx-route="search"], [data-dx-route="board"]) #app [data-dx-watched] { opacity: .38; transition: opacity .2s ease; }
   body.dx-watched-dim:is([data-dx-route="discover"], [data-dx-route="search"], [data-dx-route="board"]) #app [data-dx-watched]:hover, body.dx-watched-dim:is([data-dx-route="discover"], [data-dx-route="search"], [data-dx-route="board"]) #app [data-dx-watched]:focus-visible { opacity: 1; }
-  body.dx-watched-hide:is([data-dx-route="discover"], [data-dx-route="search"], [data-dx-route="board"]) #app [data-dx-watched] { display: none !important; }
+  body.dx-watched-hide:is([data-dx-route="discover"], [data-dx-route="search"], [data-dx-route="board"]) #app#app [data-dx-watched] { display: none !important; }
   `;
 
   function ensureExtrasStyle() {
