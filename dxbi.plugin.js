@@ -12498,7 +12498,10 @@
         if (kids) document.body.dataset.dxKids = String(kids);
         else delete document.body.dataset.dxKids;
       }
+      // Titles coming back would push a row along: the browser keeps the title at its edge in place
+      const tracks = [...document.querySelectorAll("#app [class*='meta-items-container']")].filter((n) => n.querySelector("[data-dx-off]")).map((n) => [n, n.scrollLeft]);
       document.querySelectorAll("#app [data-dx-off], #app [data-dx-pending]").forEach((n) => { n.removeAttribute("data-dx-off"); n.removeAttribute("data-dx-pending"); });
+      for (const [track, left] of tracks) track.scrollTo({ left, behavior: "instant" });
       document.querySelectorAll("#app [class*='meta-item-container']").forEach((c) => { delete c.dataset.dxKey; });
       scheduleSync();
     },

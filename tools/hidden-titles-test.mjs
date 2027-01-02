@@ -22,3 +22,16 @@ for (const mark of ["[data-dx-off]", "[data-dx-watched]"]) {
   assert.ok(Math.min(...hides) > Math.max(...shows), `${mark} stays hidden in a row`);
 }
 console.log("PASS titles that mustn't show stay out of Home's rows");
+
+// Leaving a kids profile: the titles that come back don't push a row along (the Top 10 began at 7)
+const kids = read(`plugin/${readdirSync(new URL("plugin/", root)).find((f) => f.startsWith("300-"))}`);
+const from = kids.indexOf("    apply() {");
+let hidden = true;
+const track = { scrollLeft: 0, querySelector: () => hidden || null, scrollTo({ left }) { this.scrollLeft = left; } };
+const card = { dataset: {}, removeAttribute() { hidden = false; track.scrollLeft = 2340; } }; // what the browser does
+const document = { body: { dataset: {} }, querySelectorAll: (q) => (q.includes("meta-items-container") ? [track] : q.includes("data-dx-off") ? [card] : []) };
+const restrict = new Function("document", "scheduleSync", `return { kidsAge: () => 0, ${kids.slice(from, kids.indexOf("\n    },\n", from))}\n} };`)(document, () => {});
+restrict.apply();
+assert.equal(hidden, false);
+assert.equal(track.scrollLeft, 0, "the row stays at its first title");
+console.log("PASS rows keep their place when hidden titles come back");

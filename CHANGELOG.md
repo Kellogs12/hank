@@ -11,6 +11,7 @@
 - **Search results are called *Films* and *Series***, not *Popular Films*: what you searched for isn't a chart.
 - **A PIN pad.** The parental PIN is entered with the remote's arrows, the number keys or a mouse. It's hidden as you type it, and a TV no longer opens its keyboard.
 - **A simpler Who's watching.** Kids profiles are round, and the long explanation only shows while you manage viewers.
+- **Home's rows start at the beginning after a kids profile.** Switching from one to another viewer left some rows partway along, so the Top 10 could begin at 7.
 
 ### All apps
 - **The same next-episode card in every player.** iPhone now has the countdown, *Play now* and *Watch credits*, and shows the card at the same moment as the others: when the credits start, or 30 seconds before the end. On Android phones and TV, a ring shows the time left.
