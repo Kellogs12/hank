@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.12.0
 
 ### TV and desktop
 - **Play is on every show's page.** It names the episode: *Play S1 · E1*, or *Resume S2 · E3* where you left off. An episode you've finished moves it on to the next one that's out.
