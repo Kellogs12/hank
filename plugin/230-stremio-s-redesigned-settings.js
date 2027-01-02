@@ -162,9 +162,9 @@
     if (currentRoute() === "detail") steps.push(() => tracking.ensure().catch(() => {}), () => { streamHealth.refresh().catch(() => { /* next sync */ }); }, () => streamTools.ensure(), () => streamHealth.mark(), () => streamRows.ensure(), () => quickPlay.ensure(), () => webTorrents.ensure(), () => debridCache.ensure());
     if (!IN_TV) steps.push(() => downloads.ensure());
     steps.push(() => { quickPlay.note().catch(() => { /* next sync */ }); }, () => { streamHealth.ensure().catch(() => { /* next sync */ }); }, () => reminders.check());
-    steps.push(() => reviews.ensure(), () => hideButton.ensure(), () => { endsAt.ensure().catch(() => { /* next sync */ }); }, () => { calendarFill.ensure().catch(() => { /* next sync */ }); }, () => { restrict.guard().catch(() => { /* next sync */ }); });
+    steps.push(() => reviews.ensure(), () => moreLike.ensure(), () => hideButton.ensure(), () => { endsAt.ensure().catch(() => { /* next sync */ }); }, () => { calendarFill.ensure().catch(() => { /* next sync */ }); }, () => { restrict.guard().catch(() => { /* next sync */ }); });
     if (currentRoute() !== "player") {
-      steps.push(() => castTo.leftPlayer(), () => cloudSync.watch(), () => hero.ensure(), filterRows, () => homeLayout.ensure(), () => myList.ensure(), () => forYou.ensure(), () => debridCloud.ensure(), () => letterboxd.ensure(), updateAllArrows, syncCards, () => librarySort.ensure(), () => surprise.ensure(), () => libraryWatched.ensure(), () => libraryFolders.ensure(), applyWatchedTitles);
+      steps.push(() => search.ensure(), () => castTo.leftPlayer(), () => cloudSync.watch(), () => hero.ensure(), filterRows, () => homeLayout.ensure(), () => myList.ensure(), () => forYou.ensure(), () => debridCloud.ensure(), () => letterboxd.ensure(), updateAllArrows, syncCards, () => librarySort.ensure(), () => surprise.ensure(), () => libraryWatched.ensure(), () => libraryFolders.ensure(), applyWatchedTitles);
     }
     steps.push(() => { nextStep.ensure().catch(() => { /* next sync */ }); });
     // One failing step must never stop the others
@@ -176,7 +176,7 @@
   const mo = new MutationObserver((records) => {
     for (const r of records) {
       // Ignore changes we made ourselves
-      if (r.target.closest && r.target.closest(".dx-hero, .dx-next, .dx-preview, .dx-row-pages, .dxe-airing, .dxe-upnext, .dxe-playhelp, .dxe-placeholder, .dxe-skip, .dxe-trailer, .dx-wide-art, .dx-player-title, .dx-player-flash, .dx-streambar, .dx-stream-empty, .dx-scrub, .dx-enhance-subs, .dx-player-toast, .dxp-nav-btn, .dxp-player-btn, .dxt-panel, .dx-sub2, .dxl-tools, .dxe-theatre, .dx-scores, .dx-reviews-btn, .dx-hide-btn, .dxe-kids-block, .dxe-toast, .dx-ends, .dx-cal-item, .dxe-report, .dxl-empty, .dxw-settings, .dxs-page")) continue;
+      if (r.target.closest && r.target.closest(".dx-hero, .dx-suggest, .dx-next, .dx-preview, .dx-row-pages, .dxe-airing, .dxe-upnext, .dxe-playhelp, .dxe-placeholder, .dxe-skip, .dxe-trailer, .dx-wide-art, .dx-player-title, .dx-player-flash, .dx-streambar, .dx-stream-empty, .dx-scrub, .dx-enhance-subs, .dx-player-toast, .dxp-nav-btn, .dxp-player-btn, .dxt-panel, .dx-sub2, .dxl-tools, .dxe-theatre, .dx-scores, .dx-reviews-btn, .dx-hide-btn, .dxe-kids-block, .dxe-toast, .dx-ends, .dx-cal-item, .dxe-report, .dxl-empty, .dxw-settings, .dxs-page")) continue;
       if (IN_TV && onlyCardMarks(r)) continue;
       scheduleSync();
       // Library's watched filters hide titles in the same frame Stremio draws them (a whole sync

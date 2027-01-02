@@ -49,14 +49,19 @@
       return results.map((r, i) => ({ id: ids[i] && ids[i].imdb_id, name: r.title || r.name, poster: r.poster_path ? `https://image.tmdb.org/t/p/w342${r.poster_path}` : "" })).filter((m) => m.id);
     },
 
-    async load(seed, sig) {
+    // Titles like this one. [also]: ids to leave out as well
+    async similar(seed, also = []) {
       const json = (path) => fetch(`${this.BASE}${path}`, { signal: AbortSignal.timeout(10000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
       const real = await this.recommended(seed).catch(() => null);
       const meta = real && real.length ? null : await json(`/meta/${seed.type}/${encodeURIComponent(seed._id)}.json`);
       const genres = ((meta && meta.meta && (meta.meta.genres || meta.meta.genre)) || []).slice(0, 2);
       const lists = await Promise.all(genres.map((g) => json(`/catalog/${seed.type}/top/genre=${encodeURIComponent(g)}.json`)));
-      const skip = new Set([seed._id, ...stremioLibrary().map((i) => i._id), ...(store.get(viewers.key("hidden"), null) || []).map((x) => String(x.key).split(":").slice(1).join(":"))]);
-      const list = this.pick(real && real.length ? [real] : lists.map((l) => (l && l.metas) || []), skip).map((m) => ({ _id: m.id, type: seed.type, name: m.name, poster: m.poster }));
+      const skip = new Set([seed._id, ...also, ...(store.get(viewers.key("hidden"), null) || []).map((x) => String(x.key).split(":").slice(1).join(":"))]);
+      return this.pick(real && real.length ? [real] : lists.map((l) => (l && l.metas) || []), skip).map((m) => ({ _id: m.id, type: seed.type, name: m.name, poster: m.poster }));
+    },
+
+    async load(seed, sig) {
+      const list = await this.similar(seed, stremioLibrary().map((i) => i._id));
       try { localStorage.setItem("dxbi.forYou", JSON.stringify({ sig, t: Date.now(), name: seed.name, list })); } catch (_) { /* full */ }
       this.built = null;
       this.loading = null;

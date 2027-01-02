@@ -277,6 +277,7 @@
     document.addEventListener("pointerdown", onDiscoverPick, true);
     document.addEventListener("keydown", onDiscoverPick, true);
     document.addEventListener("click", onStreamDocClick, true);
+    document.addEventListener("input", search.onInput, true);
     document.addEventListener("click", externalDefault.onClick, true);
     document.addEventListener("click", facebookLogin.onClick, true);
     document.addEventListener("keydown", onSoundKey, true);

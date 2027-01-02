@@ -1208,6 +1208,8 @@
   // ---------------------------------------------------------------------------
   tv.back = () => {
     if (openModal) { closeModal(); return true; }
+    const pad = document.querySelector(".dxe-modal.is-pin [data-act=close]"); // (over Who's watching)
+    if (pad) { pad.click(); return true; }
     const who = window.__dxbi && window.__dxbi.whoIsWatching;
     if (who && who.el) { who.back(); return true; }
     const sheet = document.querySelector(".dxe-modal");

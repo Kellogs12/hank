@@ -275,6 +275,29 @@
   .dxe-hidden-row { display: flex; align-items: center; gap: .9rem; padding: .5rem; border-radius: 8px; background: rgba(255,255,255,.05); color: #fff; text-align: left; }
   .dxe-hidden-row img { width: 2.6rem; height: 3.9rem; object-fit: cover; border-radius: 4px; background: #222; }
   .dxe-hidden-row span { flex: 1; font: 600 1rem Inter, system-ui, sans-serif !important; }
+  .dxe-who-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .9rem; }
+  /* a kids profile is round, so it's told apart at a glance */
+  .dxe-who-tile.is-kids .dxe-who-avatar, .dxe-who-tile.is-kids .dxe-who-avatar i { border-radius: 50%; }
+  .dxe-modal.is-pin { z-index: 100004; background: rgba(0,0,0,.8); }
+  .is-pin .dxe-sheet { width: 22rem; align-items: center; gap: .9rem; padding: 2rem; color: #fff; text-align: center; }
+  .is-pin h2 { margin: 0; font: 700 1.35rem/1.2 Inter, system-ui, sans-serif !important; }
+  .is-pin p { margin: 0; color: rgba(255,255,255,.7); font: 500 .88rem/1.5 Inter, system-ui, sans-serif !important; }
+  .dxe-pin { display: flex; flex-wrap: wrap; justify-content: center; gap: .7rem; min-height: 2rem; align-items: center; }
+  .dxe-pin i { min-width: 1rem; height: 1rem; border: 2px solid rgba(255,255,255,.45); border-radius: 50%; font: 700 1.35rem/1 Inter, system-ui, sans-serif !important; font-style: normal !important; }
+  .dxe-pin i.is-on { border-color: #fff; background: #fff; }
+  .dxe-pin i:not(:empty) { height: auto; border: 0; border-radius: 0; background: none; }
+  .dxe-pad { display: grid; grid-template-columns: repeat(3, 4rem); gap: .7rem; }
+  .dxe-pad button { height: 3.2rem; border: 1px solid rgba(255,255,255,.12); border-radius: 8px; background: rgba(255,255,255,.08); color: #fff; font: 600 1.2rem Inter, system-ui, sans-serif !important; cursor: pointer; }
+  .dxe-pad button:hover, .dxe-pad button:focus-visible { border-color: #fff; background: rgba(255,255,255,.2); }
+  .dx-like-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: .9rem .35rem; padding: .9rem .5rem .5rem; }
+  .dx-like-grid a { display: flex; flex-direction: column; gap: .5rem; padding: .35rem; border-radius: 8px; color: rgba(255,255,255,.8); font: 600 .88rem/1.3 Inter, system-ui, sans-serif !important; text-decoration: none; }
+  .dx-like-grid a:hover, .dx-like-grid a:focus-visible { color: #fff; }
+  .dx-like-grid img { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 8px; background: #222; transition: transform .2s ease; }
+  .dx-like-grid a:hover img, .dx-like-grid a:focus-visible img { transform: scale(1.03); }
+  .dx-suggest { margin-bottom: 2rem; }
+  [class*="search-content"].has-suggest [class*="search-hints-wrapper"] { display: none !important; }
+  /* results are already on the page: the list of suggestions would only cover them */
+  body.dx-searching:not(.dx-tv) [class*="search-bar"] [class*="menu-container"] { display: none !important; }
   .dxe-who-note { margin: 0; max-width: 34rem; color: rgba(255,255,255,.62); font: 500 .8rem/1.5 Inter, system-ui, sans-serif !important; }
 
   /* (the same title, edges, gap and card size as Stremio's own wide rows) */

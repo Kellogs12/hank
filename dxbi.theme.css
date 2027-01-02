@@ -2034,6 +2034,12 @@ html[data-dx-lite] .dx-hero-dot.is-active::after {
     margin-top: 1.75rem;
 }
 
+/* The newer title page: the logo sits with the details, as on the older one */
+#app [class*="details-"] > [class*="content-"] > [class*="hero-"] > [class*="hero-"] > [class*="logo-"] {
+    margin-top: auto;
+    margin-bottom: 1.6rem;
+}
+
 /* Meta preview (detail + discover side panel) */
 #app [class*="meta-preview-container"] [class*="meta-info-container"] {
     padding-right: 1rem;
@@ -4368,6 +4374,29 @@ html[data-dx-rows] [class*="streams-list-container"] [class*="stream-placeholder
 
 .dxv-state.is-ready {
     color: #46d369;
+}
+
+.dxq-play[hidden] {
+    display: none !important;
+}
+
+/* (and Stremio's own "Resume S1 E2", which goes straight back to the last stream) */
+#app .dxq-play[data-dx-native],
+#app [class*="actions-"] > a[class*="play-button"] {
+    background: #fff;
+    color: #000;
+}
+
+#app .dxq-play[data-dx-native] *,
+#app [class*="actions-"] > a[class*="play-button"] * {
+    color: #000;
+}
+
+#app .dxq-play[data-dx-native]:hover,
+#app .dxq-play[data-dx-native]:focus-visible,
+#app [class*="actions-"] > a[class*="play-button"]:hover,
+#app [class*="actions-"] > a[class*="play-button"]:focus-visible {
+    background: rgba(255, 255, 255, 0.8);
 }
 
 .dxq-play:not([data-dx-native]) {

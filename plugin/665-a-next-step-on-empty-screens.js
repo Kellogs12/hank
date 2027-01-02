@@ -43,7 +43,7 @@
       const offline = t("Check your internet connection, then try again.");
       const route = currentRoute();
       if (route === "search" || route === "board") {
-        const query = new URLSearchParams(location.hash.split("?")[1] || "").get("search");
+        const query = search.query();
         const into = shown(route === "search" ? '#app [class*="search-content"]' : '#app [class*="board-content-"]:not([class*="board-content-container"])');
         if (!into || (route === "search" && !query) || [...into.querySelectorAll('[class*="meta-item-container"]')].some((n) => n.checkVisibility())) return null;
         const says = this.rowsSay(await core().getState(route).catch(() => null));
