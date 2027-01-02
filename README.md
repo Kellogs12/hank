@@ -53,13 +53,23 @@
 <table>
   <tr>
     <td><img src="screenshots/preview.jpg" alt="Hover preview"></td>
-    <td><img src="screenshots/player.jpg" alt="Player"></td>
-    <td><img src="screenshots/tv-home.jpg" alt="TV Home"></td>
+    <td><img src="screenshots/series.jpg" alt="A show's page"></td>
+    <td><img src="screenshots/search.jpg" alt="Search as you type"></td>
   </tr>
   <tr>
     <td align="center"><sub>Hover preview</sub></td>
-    <td align="center"><sub>Player with seek-bar preview</sub></td>
-    <td align="center"><sub>Hank on TV</sub></td>
+    <td align="center"><sub>A show's page</sub></td>
+    <td align="center"><sub>Search as you type</sub></td>
+  </tr>
+  <tr>
+    <td><img src="screenshots/player.jpg" alt="Player"></td>
+    <td><img src="screenshots/tv-home.jpg" alt="Home on TV"></td>
+    <td><img src="screenshots/tv-series.jpg" alt="A show's page on TV"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Player</sub></td>
+    <td align="center"><sub>Home on TV</sub></td>
+    <td align="center"><sub>A show's page on TV</sub></td>
   </tr>
 </table>
 
